@@ -10,9 +10,9 @@
 | Matériau (nom dans le fichier) | Conifer Tree Green |
 | Enregistré avec | Blender 4.5 |
 | Source | BlendKit probable (propriété `blenderkit`) |
-| Adresse | à confirmer par Kévin |
-| Auteur | à confirmer par Kévin |
-| Licence | à confirmer par Kévin |
+| Adresse | non relevé |
+| Auteur | non relevé |
+| Licence | **Royalty Free** (confirmé par Kévin le 2026-12-13) |
 | asset_base_id (référence) | ecc7e944-5681-42d8-9876-ca79f989903a (propriété `blenderkit`) |
 | id de version | f9bb52de-24d5-471b-9b32-b471a8e4f6d9 |
 | Date d'ajout | 2026-12-13 (déposé par Kévin, rangé en C08) |

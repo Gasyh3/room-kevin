@@ -10,9 +10,9 @@
 | Matériau (nom dans le fichier) | Procedural Sky |
 | Enregistré avec | Blender 4.5 |
 | Source | BlendKit probable (propriété `blenderkit`) |
-| Adresse | à confirmer par Kévin |
-| Auteur | à confirmer par Kévin |
-| Licence | à confirmer par Kévin |
+| Adresse | non relevé |
+| Auteur | non relevé |
+| Licence | **Royalty Free** (confirmé par Kévin le 2026-12-13) |
 | asset_base_id (référence) | fc205047-9b98-43ef-8e02-49d494fe8c91 (propriété `blenderkit`) |
 | id de version | 90f5b9cf-cad8-4845-81ca-9d99d8592031 |
 | Date d'ajout | 2026-12-13 (déposé par Kévin, rangé en C08) |

@@ -12,7 +12,7 @@
 | Source | BlendKit (propriété `asset_data` du matériau) |
 | Adresse | https://www.blenderkit.com/api/v1/assets/3cdc6078-9a71-4a92-8715-82b869966ef1/ (adresse d'API lue dans le fichier, par id de version) |
 | Auteur | Steffen (`asset_data.author.fullName`, id auteur 40946) |
-| Licence | Royalty Free (`royalty_free`, lue dans `asset_data.license` et dans les étiquettes) |
+| Licence | **Royalty Free** (confirmé par Kévin le 2026-12-13) ; également lue dans le fichier (`royalty_free`, `asset_data.license` et étiquettes) |
 | asset_base_id (référence) | f642ebff-1eda-4c28-8a69-6b811e39fc5c |
 | id de version | 3cdc6078-9a71-4a92-8715-82b869966ef1 (versionNumber 1) |
 | Date d'ajout | 2026-12-13 (déposé par Kévin, rangé en C08) |

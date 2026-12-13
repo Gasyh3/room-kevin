@@ -10,9 +10,9 @@
 | Matériau (nom dans le fichier) | Proceural Painted Brick Wall (faute d'origine : « Proceural ») |
 | Enregistré avec | Blender 4.3 |
 | Source | BlendKit probable (propriété `blenderkit` du matériau) |
-| Adresse | à confirmer par Kévin |
-| Auteur | à confirmer par Kévin |
-| Licence | à confirmer par Kévin |
+| Adresse | non relevé |
+| Auteur | non relevé |
+| Licence | **Royalty Free** (confirmé par Kévin le 2026-12-13) |
 | asset_base_id (référence) | 384678ce-fd4c-4854-9ad5-2f82d5ccef44 (propriété `blenderkit`) |
 | id de version | c6e574fa-fa1b-4cfd-a626-f5203fb91b5d |
 | Date d'ajout | 2026-12-13 (déposé par Kévin, rangé en C08) |

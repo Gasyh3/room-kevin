@@ -10,9 +10,9 @@
 | Matériau (nom dans le fichier) | Ocean water with waves and foam |
 | Enregistré avec | Blender 3.4 |
 | Source | BlendKit probable (propriété `blenderkit`) |
-| Adresse | à confirmer par Kévin |
-| Auteur | à confirmer par Kévin |
-| Licence | à confirmer par Kévin |
+| Adresse | non relevé |
+| Auteur | non relevé (l'`asset_data` du fichier décrit un autre asset, « Stone ») |
+| Licence | **Royalty Free** (confirmé par Kévin le 2026-12-13) |
 | asset_base_id (référence) | d144e644-3e5d-48c0-a336-0da27d14c9df (propriété `blenderkit`) |
 | id de version | b1457d44-f7e5-4c04-a1c8-edad1af9c7df |
 | Date d'ajout | 2026-12-13 (déposé par Kévin, rangé en C08) |

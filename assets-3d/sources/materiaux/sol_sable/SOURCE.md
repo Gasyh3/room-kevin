@@ -9,12 +9,12 @@
 | SHA-256 (identique avant et après le déplacement) | `f4879cc0d876ae776ad7d4e77fa0f562000789181de6246ea291f1911e7d0814` |
 | Matériau (nom dans le fichier) | Stylized Sand |
 | Enregistré avec | Blender 5.0 |
-| Source | à confirmer par Kévin (nom de fichier au format des téléchargements BlendKit, mais aucune métadonnée) |
-| Adresse | à confirmer par Kévin |
-| Auteur | à confirmer par Kévin |
-| Licence | à confirmer par Kévin |
-| asset_base_id (référence) | à confirmer par Kévin |
-| id de version | à confirmer par Kévin |
+| Source | non relevé (nom de fichier au format des téléchargements BlendKit, mais aucune métadonnée) |
+| Adresse | non relevé |
+| Auteur | non relevé |
+| Licence | **Royalty Free** (confirmé par Kévin le 2026-12-13) |
+| asset_base_id (référence) | non relevé |
+| id de version | non relevé |
 | Date d'ajout | 2026-12-13 (déposé par Kévin, rangé en C08) |
 
 ## Description

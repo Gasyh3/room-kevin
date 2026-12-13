@@ -2,6 +2,39 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-13 — C09 Cuisson et compression PBR (briques peintes, tuiles teintées violet)
+
+**Résumé.** Décor C04 (sol 3 × 3 m, mur 2 × 2,5 m, toit à deux pans) refait en réaliste PBR. Mur
+`mur_briques_peintes` (procédural) cuit en textures 1K répétables (couleur, normale OpenGL, rugosité) : briques
+≈ 22,1 × 6,5 cm, joint ≈ 1 cm, 13 × 40 par répétition de 3 m. Toit `toit_tuiles_terre_cuite` réduit 2K → 1K et teinté
+en OKLab : moyenne #DD7048 → #6E4A9E, détail conservé (corrélation des clartés 1,0000). AO cuite par objet sur un
+second canal UV ; soleil, ombres et lampes en temps réel. Densité 341,3 px/m partout. Export WebP + meshopt ; KTX2
+non produit (`ktx` de KTX-Software ≥ 4.4.0 absent, rien installé). Page de test `labs/c09` (R3F, AgX, ombres temps
+réel), 12 captures + planche. Détail : `docs/rapports/C09.md`.
+
+**Commande** (deux exécutions → mêmes SHA-256) :
+
+```bash
+bash assets-3d/c09.sh --zero
+```
+
+**Triangles / poids** : 156 (sol 44, mur 44, toit 68) · brut 6 656 876 o → `export/c09_webp.glb` 345 344 o (textures
+332 478 o, 7 images 1K) · mémoire graphique des textures 39,1 Mo en WebP (≈ 8,4 Mo estimés en KTX2).
+
+**Écarts**
+- 7 images au lieu de 9 : l'exporteur glTF regroupe AO (R, uv 1) et rugosité (G, uv 0) en une image ORM par matériau.
+- `c04.sh` rejoué : GLB identiques ; ses deux PNG suivis changent seulement par les métadonnées Date/RenderTime
+  (octets d'origine remis).
+- Page : vue « coin mur-toit » élargie (1,5 → 2,4 m) ; ciel de nuit #3A4785 → #4A3F85 (toit trop bleu).
+- Licences des 9 matériaux C08 : Royalty Free (confirmé par Kévin) ; mur C04 marqué retiré, toit C04 remplacé.
+
+**Leçons**
+1. Couper les métadonnées PNG de Blender (`use_stamp*`), sinon aucun SHA-256 d'aperçu n'est reproductible.
+2. Un procédural se rend répétable en échantillonnant ses bruits sur un tore 4D et en choisissant un nombre entier
+   de motifs par répétition.
+3. Brancher le relief (bump) seulement pour la cuisson de la normale : trois fois plus rapide.
+4. Dans three, `aoMap` n'agit que sur la lumière indirecte : l'AO cuite se voit peu sous un soleil fort.
+
 ## 2026-12-13 — C08 Analyse et rangement des nouveaux matériaux
 
 **Résumé.** Les 9 `.blend` déposés par Kévin dans `assets-3d/new-resources/` (et non à la racine du dépôt) sont tous

@@ -10,9 +10,9 @@
 | Matériau (nom dans le fichier) | Nebula Galaxy Material |
 | Enregistré avec | Blender 4.4 |
 | Source | BlendKit probable (propriété `blenderkit`) |
-| Adresse | à confirmer par Kévin |
-| Auteur | à confirmer par Kévin |
-| Licence | à confirmer par Kévin |
+| Adresse | non relevé |
+| Auteur | non relevé |
+| Licence | **Royalty Free** (confirmé par Kévin le 2026-12-13) |
 | asset_base_id (référence) | e383cbd4-a0c5-4836-81e7-65001a84a487 (propriété `blenderkit`) |
 | id de version | 4bec59ba-e32f-45d7-a5d5-c3e373c30344 |
 | Date d'ajout | 2026-12-13 (déposé par Kévin, rangé en C08) |

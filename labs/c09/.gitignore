@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.tsbuildinfo
+# Transcodeur KTX2 (Basis) : copié depuis node_modules/three par `npm run transcodeur` (prédev / prébuild)
+public/basis/

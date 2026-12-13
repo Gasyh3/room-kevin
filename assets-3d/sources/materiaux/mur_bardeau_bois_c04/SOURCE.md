@@ -1,6 +1,7 @@
 # Source — `mur_bardeau_bois_c04`
 
-> **C04, probablement remplacé** (par `mur_briques_peintes`, proposé en C08). Encore lu par `scripts/c04_test.py`.
+> **Statut : retiré le 2026-12-13, plus utilisé** (décision de Kévin, C09 ; le mur du projet est `mur_briques_peintes`).
+> Fichier conservé : encore lu par `scripts/c04_test.py`, seulement pour reproduire C04.
 
 | Champ | Valeur |
 |---|---|
