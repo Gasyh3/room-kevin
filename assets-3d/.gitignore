@@ -1,0 +1,22 @@
+# Produits régénérables par les scripts (C04) : jamais versionnés
+blend/
+export/brut/
+controle/
+# Fichiers temporaires
+*.tmp
+*.tmp.glb
+*.blend1
+*.blend@
+__pycache__/
+*.pyc
+
+# Sources BlendKit et textures d'origine (C08) : jamais versionnées, le dépôt est public.
+# Seuls les SOURCE.md (un par matériau) et sources/LICENCES.md sont suivis.
+sources/materiaux/**
+!sources/materiaux/**/
+!sources/materiaux/**/SOURCE.md
+# Filet de sécurité : aucun .blend source, où qu'il soit sous sources/
+sources/**/*.blend
+sources/**/*.blend1
+# Dépôt de Kévin pour les nouveaux matériaux : à ranger dans sources/materiaux/, jamais versionné tel quel
+new-resources/
