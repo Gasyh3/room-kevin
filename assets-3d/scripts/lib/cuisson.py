@@ -208,7 +208,7 @@ def ao_objets(objets, nom_uv, prefixe, dossier, taille, reglages=AO_DEFAUT, coll
     """AO propre à chaque objet (méthode de C09), pour des objets à PLUSIEURS matériaux.
 
     - Les objets s'occultent entre eux ; tout ce qui n'est pas dans `collections_visibles` (noms de collections
-      de premier niveau) est masqué au rendu pendant la cuisson (une maquette posée au même endroit fausserait
+      de premier rang) est masqué au rendu pendant la cuisson (une maquette posée au même endroit fausserait
       l'AO). Les zones de clic doivent être masquées par l'appelant (hide_render).
     - Chaque emplacement de matériau est remplacé, le temps de la cuisson, par un diffus blanc OPAQUE portant
       l'image cible (un matériau transparent ou « Is Camera Ray » donnerait AO = 1 partout) ; les matériaux

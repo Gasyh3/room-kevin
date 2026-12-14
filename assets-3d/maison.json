@@ -1,104 +1,107 @@
 {
-  "version": 1,
-  "description": "Plan de Kevin's Room (A00) : maison de 10 x 7 m à deux niveaux. Coordonnées de Blender (X vers l'est, Y vers le nord, Z vers le haut), en mètres. Origine : centre de l'emprise, au sol fini du rez-de-chaussée. Chaque niveau est un plateau ouvert, sans aucun mur intérieur (décision de Kévin, 2026-12-14). Les « pièces » sont des zones : emprise, niveau, couleur de sol, cible de caméra, points de passage, lumières ; une zone = un GLB, construit à son étape. Les seuls murs sont les murs extérieurs (20 cm) ; chaque tronçon appartient à la seule zone qu'il borde. Lire CONVENTIONS.md §3 et §4.",
+  "version": 2,
+  "description": "Plan de Kevin's Room, version 2 (A00b, 2026-12-14) : trois pièces indépendantes en diorama « mur coupé » (salon, bureau, chambre), chacune dans sa propre scène, avec son propre GLB et son propre repère ; plus une scène extérieure à part (volume simple de maison, l'île viendra en phase 3). Chaque pièce n'a que deux murs de fond (nord et ouest), épais, avec un dessus sombre (chapeau) et une bande LED chaude dessous ; pas de mur côté caméra, rien au-dessus ; sol en bois sur une dalle dont on voit l'épaisseur sur les bords coupés (sud et est). Coordonnées de Blender (X vers l'est, Y vers le nord, Z vers le haut), en mètres. Lire CONVENTIONS.md §3, §4 et §5.",
   "unite": "m",
   "axes": {
     "blender": "X est, Y nord, Z haut",
     "gltf": "x = X, y = Z, z = -Y (export +Y up)",
     "nord": "+Y Blender = -z glTF"
   },
-  "origine": "centre de l'emprise, sol fini du rez-de-chaussée (Z = 0) ; l'île sera posée sous la maison en phase 3",
-  "emprise": { "x": [-5.0, 5.0], "y": [-3.5, 3.5] },
-  "murs": {
-    "exterieur_epaisseur": 0.2,
-    "chanfrein_structure": 0.0
-  },
-  "niveaux": [
-    { "id": 0, "nom": "rdc", "sol_z": 0.0, "hauteur_sous_plafond": 2.8, "dalle_epaisseur": 0.2 },
-    { "id": 1, "nom": "etage", "sol_z": 3.0, "hauteur_sous_plafond": 2.8, "dalle_epaisseur": 0.2 }
-  ],
+  "origine_piece": "centre de l'emprise utile, sol fini (Z = 0) ; chaque pièce a son propre repère, il n'y a pas de repère commun",
   "camera_interieure": {
-    "description": "Isométrique vraie, placée au sud-est (+X, -Y) et au-dessus. Tronçons de murs extérieurs nord et ouest d'une zone : murs de fond, toujours visibles. Tronçons sud et est : masquables.",
-    "rotation_blender_deg": [54.736, 0.0, 45.0],
-    "vers_camera_blender": [0.57735, -0.57735, 0.57735],
-    "vers_camera_gltf": [0.57735, 0.57735, 0.57735],
-    "murs_de_fond": ["nord", "ouest"],
-    "murs_masquables": ["sud", "est"]
+    "description": "Caméra orthographique au sud-est (+X, -Y), au-dessus. Azimut et élévation au sens de THREE.Spherical, comme dans le projet 3D gestion : azimut mesuré autour de l'axe vertical, depuis +z glTF (sud) vers +x glTF (est) ; élévation au-dessus de l'horizontale (angle polaire = 90 - élévation). ortho_hauteur = hauteur visible du cadre, en mètres.",
+    "azimut_deg": 45.0,
+    "elevation_deg": 30.0,
+    "format": [16, 9],
+    "marge": 0.08,
+    "murs_de_fond": ["nord", "ouest"]
+  },
+  "style_coupe": {
+    "description": "Diorama « mur coupé » (maison de poupée) commun aux trois pièces.",
+    "mur": {
+      "epaisseur": 0.3,
+      "hauteur": 2.8,
+      "chanfrein": 0.01,
+      "pose": "à l'extérieur de l'emprise utile (l'emprise reste la surface utile) ; le mur nord prend l'angle nord-ouest"
+    },
+    "chapeau": {
+      "epaisseur": 0.04,
+      "couleur": "#3B2A22",
+      "rugosite": 0.9,
+      "chanfrein": 0.01,
+      "description": "dessus des murs, nœud séparé, compris dans la hauteur de 2,8 m"
+    },
+    "led": {
+      "hauteur": 0.03,
+      "saillie": 0.012,
+      "couleur": "#FFA957",
+      "temperature_k": 2700,
+      "intensite": 4.0,
+      "lumiere": { "type": "zone", "puissance": 6.0, "unite": "nit", "portee_m": 6.0, "inclinaison_deg": 60.0,
+                   "description": "une lumière temps réel par mur (__lumiere_led_<mur>), au milieu de la bande, tournée vers le bas et l'intérieur ; créée par l'application" },
+      "description": "bande émissive sous le chapeau, côté intérieur, sur les deux murs ; intensité réglable par l'application"
+    },
+    "dalle": {
+      "epaisseur": 0.2,
+      "debord_sous_murs": 0.3,
+      "chanfrein": 0.01,
+      "couleur_tranche": "#5E5048",
+      "description": "sous le sol fini, débordant sous les murs, coupée net côtés sud et est"
+    },
+    "sol": {
+      "couleur": "#A8754A",
+      "rugosite": 0.55,
+      "description": "bois chaud uni en A00b ; les lames cuites viendront en A01"
+    }
   },
   "pieces": [
     {
-      "nom": "salon", "niveau": 0, "x": [-5.0, 1.0], "y": [-3.5, 3.5],
-      "glb": "salon.glb", "etape": "A01", "couleur_plan": "#D9B68C",
-      "description": "Pièce principale, entrée au sud, grande fenêtre à l'ouest."
+      "nom": "salon", "glb": "salon.glb", "etape": "A01",
+      "emprise": { "x": [-3.0, 3.0], "y": [-3.5, 3.5] },
+      "ouvertures": [
+        { "nom": "fenetre_salon", "type": "fenetre", "mur": "ouest", "centre": 0.0, "largeur": 2.0, "hauteur": 1.4, "allege": 0.9,
+          "note": "Trou seul ; la fenêtre est modélisée en A01." }
+      ],
+      "led_ambiances": ["crepuscule", "nuit"],
+      "description": "Pièce principale (guitare, manga ?) : 6 × 7 m utiles."
     },
     {
-      "nom": "bureau", "niveau": 0, "x": [1.0, 5.0], "y": [-3.5, 0.5],
-      "glb": "bureau.glb", "etape": "à fixer", "couleur_plan": "#9FBBD0",
-      "description": "Zone bureau (jeux vidéo, guitare ?), ouverte sur le salon."
+      "nom": "bureau", "glb": "bureau.glb", "etape": "à fixer",
+      "emprise": { "x": [-2.25, 2.25], "y": [-2.25, 2.25] },
+      "ouvertures": [
+        { "nom": "fenetre_bureau", "type": "fenetre", "mur": "nord", "centre": 0.6, "largeur": 1.4, "hauteur": 1.3, "allege": 1.0 }
+      ],
+      "led_ambiances": ["crepuscule", "nuit"],
+      "description": "Bureau (jeux vidéo) : 4,5 × 4,5 m utiles."
     },
     {
-      "nom": "escalier", "niveau": 0, "x": [1.0, 5.0], "y": [0.5, 3.5],
-      "glb": "escalier.glb", "etape": "à fixer", "couleur_plan": "#B8A5D6",
-      "description": "Zone de l'escalier : volée droite le long du mur nord, départ côté salon."
-    },
-    {
-      "nom": "chambre", "niveau": 1, "x": [-5.0, 1.0], "y": [-3.5, 3.5],
-      "glb": "chambre.glb", "etape": "à fixer", "couleur_plan": "#E3A9A0",
-      "description": "Chambre, partie « About me », au-dessus du salon."
-    },
-    {
-      "nom": "palier", "niveau": 1, "x": [1.0, 5.0], "y": [0.5, 3.5],
-      "glb": "palier.glb", "etape": "à fixer", "couleur_plan": "#CFC79A",
-      "description": "Palier au-dessus de l'escalier, avec la trémie et son garde-corps ; ouvert sur la chambre et la réserve."
-    },
-    {
-      "nom": "reserve", "niveau": 1, "x": [1.0, 5.0], "y": [-3.5, 0.5],
-      "glb": "reserve.glb", "etape": "phase 2", "couleur_plan": "#BDBDBD",
-      "description": "Zone de 4 x 4 m au-dessus du bureau, réservée : usage choisi en phase 2. Ouverte sur le palier et la chambre."
+      "nom": "chambre", "glb": "chambre.glb", "etape": "à fixer",
+      "emprise": { "x": [-2.5, 2.5], "y": [-2.5, 2.5] },
+      "ouvertures": [
+        { "nom": "fenetre_chambre", "type": "fenetre", "mur": "ouest", "centre": 0.5, "largeur": 1.4, "hauteur": 1.3, "allege": 0.9 }
+      ],
+      "led_ambiances": ["crepuscule", "nuit"],
+      "description": "Chambre, partie « About me » : 5 × 5 m utiles."
     }
   ],
-  "ouvertures": [
-    {
-      "nom": "porte_entree", "type": "porte", "niveau": 0, "plan": { "axe": "y", "valeur": -3.5 },
-      "centre": -2.0, "largeur": 1.0, "hauteur": 2.2, "allege": 0.0, "pieces": ["salon", "exterieur"]
-    },
-    {
-      "nom": "fenetre_salon", "type": "fenetre", "niveau": 0, "plan": { "axe": "x", "valeur": -5.0 },
-      "centre": 0.0, "largeur": 2.0, "hauteur": 1.4, "allege": 0.9, "pieces": ["salon", "exterieur"],
-      "note": "Trou seul ; la fenêtre est modélisée en A01."
-    }
-  ],
-  "escalier": {
-    "piece": "escalier",
-    "type": "volée droite",
-    "contremarches": 15,
-    "giron": 0.235,
-    "largeur": 0.9,
-    "depart_x": 1.05,
-    "y": [2.35, 3.25],
-    "sens": "+x",
-    "blondel_min": 0.60,
-    "blondel_max": 0.65,
-    "echappee_min": 2.0,
-    "description": "Départ à X = 1,05 (5 cm après la limite avec le salon) ; montée vers l'est ; arrivée dans l'axe sur le palier (0,46 m devant le mur est). 15 contremarches de 20 cm (choix de Kévin, A00 ; 16 × 18,75 cm laissait 0,225 m)."
-  },
-  "tremie": {
-    "niveau": 1, "piece": "palier", "x": [1.70, 4.34], "y": [2.35, 3.3],
-    "description": "Trou dans la dalle du palier au-dessus de la volée. Bord ouest calculé pour l'échappée (voir escalier.echappee_min), bord est = nez de la dernière contremarche.",
-    "garde_corps": {
-      "piece": "palier", "hauteur": 1.0, "epaisseur": 0.05, "cotes": ["ouest", "sud"],
-      "description": "Proposition A00, à valider à l'œil par Kévin : volume plein de 1,0 m posé sur la dalle, au bord de la trémie. Nord : longe le mur extérieur, rien à ajouter. Est : arrivée de la volée, laissée ouverte. Appartient à la zone palier (dans palier__statique)."
-    }
-  },
-  "toit": {
-    "glb": "toit.glb",
-    "type": "deux pans",
-    "pente_deg": 35.0,
-    "faitage": "x",
-    "debord_egout": 0.3,
-    "debord_pignon": 0.3,
-    "epaisseur": 0.12,
-    "chanfrein": 0.02,
-    "description": "Repose sur le haut des murs de l'étage (sol de l'étage + hauteur sous plafond). Le dessous des pans passe par l'arête extérieure du haut des murs gouttereaux (nord et sud). Pignons est et ouest en briques, dans toit.glb."
+  "exterieur": {
+    "nom": "exterieur", "glb": "exterieur.glb", "etape": "phase 3 (île)",
+    "description": "Scène extérieure provisoire : un volume simple de maison, sans intérieur, sur un sol plat ; ses dimensions ne sont PAS celles des pièces. Sert à tester les caméras (vue d'ensemble au démarrage, glissement vers une fenêtre avant le fondu vers une pièce).",
+    "emprise": { "x": [-3.0, 3.0], "y": [-2.5, 2.5] },
+    "hauteur_murs": 5.6,
+    "hauteur_etage": 2.8,
+    "mur_chanfrein": 0.01,
+    "toit": { "pente_deg": 35.0, "faitage": "x", "debord_egout": 0.3, "debord_pignon": 0.3, "epaisseur": 0.12, "chanfrein": 0.02 },
+    "sol_provisoire": { "demi_cote": 8.0, "epaisseur": 0.1, "couleur": "#C9B98F", "rugosite": 0.9 },
+    "vitre": { "couleur": "#2B3440", "rugosite": 0.25, "saillie": 0.02 },
+    "ouvertures": [
+      { "nom": "porte_entree", "type": "porte", "facade": "sud", "centre": 1.4, "largeur": 1.0, "hauteur": 2.2, "allege": 0.0 },
+      { "nom": "fenetre_salon", "type": "fenetre", "facade": "sud", "centre": -1.4, "largeur": 1.6, "hauteur": 1.3, "allege": 0.9, "piece": "salon" },
+      { "nom": "fenetre_bureau", "type": "fenetre", "facade": "est", "centre": 0.0, "largeur": 1.2, "hauteur": 1.2, "allege": 1.0, "piece": "bureau" },
+      { "nom": "fenetre_chambre", "type": "fenetre", "facade": "sud", "centre": -1.4, "largeur": 1.4, "hauteur": 1.2, "allege": 3.7, "piece": "chambre" }
+    ],
+    "entree_vue": { "azimut_deg": 45.0, "elevation_deg": 30.0, "ortho_hauteur": 2.6,
+                    "description": "vue rapprochée sur la fenêtre de la pièce, avant le fondu" },
+    "enseigne": { "facade": "sud", "centre": 1.4, "hauteur": 2.75, "description": "ancre de l'enseigne KEVIN HOUSE, au-dessus de la porte ; aucun texte 3D" }
   }
 }

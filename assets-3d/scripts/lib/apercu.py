@@ -116,7 +116,7 @@ def cadrer(cam, objets, taille=TAILLE, marge=1.08, coupe_z=None):
     else:
         cam.location = Vector((centre.x, centre.y, coupe_z))
         cam.data.clip_start = 0.001
-        cam.data.clip_end = coupe_z + 50.0     # voit jusqu'au niveau du dessous (escalier par la trémie)
+        cam.data.clip_end = coupe_z + 50.0     # voit loin sous la coupe
 
 
 def rendre(scene, cam, chemin, visibles):

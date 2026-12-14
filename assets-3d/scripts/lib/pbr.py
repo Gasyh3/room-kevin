@@ -82,7 +82,7 @@ def luminance(rgb_lineaire):
 
 
 def moyenne_couleur(srgb):
-    """Couleur moyenne d'une image sRGB (h, w, 3) : moyenne en lumière linéaire (ce que donne le dernier niveau
+    """Couleur moyenne d'une image sRGB (h, w, 3) : moyenne en lumière linéaire (ce que donne le dernier mip
     de mipmap d'une texture sRGB) et, pour information, moyenne directe des valeurs encodées."""
     lin = srgb_vers_lineaire(srgb[:, :, :3]).reshape(-1, 3).mean(0)
     return srgb_vers_hex(lineaire_vers_srgb(lin)), srgb_vers_hex(srgb[:, :, :3].reshape(-1, 3).mean(0))
@@ -187,7 +187,7 @@ def indice_raccord(px, centile=99):
 
 
 def ecart_couture(px):
-    """Écart moyen à la couture (dernière / première colonne, dernière / première ligne), en niveaux sur 255."""
+    """Écart moyen à la couture (dernière / première colonne, dernière / première ligne), en valeurs sur 255."""
     p = px[:, :, :3] if px.ndim == 3 else px[:, :, None]
     return (float(np.abs(p[:, 0] - p[:, -1]).mean() * 255), float(np.abs(p[0, :] - p[-1, :]).mean() * 255))
 

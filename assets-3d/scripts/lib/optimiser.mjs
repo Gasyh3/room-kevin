@@ -54,12 +54,12 @@ const racine = doc.getRoot();
 console.log(`[optimiser] ${versions.join(" · ")}`);
 console.log(`[optimiser] ${entree} → ${sortie}`);
 
-// Options de meshopt() niveau « high » (functions 4.5.1, src/meshopt.ts), recopiées telles quelles.
+// Options de meshopt() réglage « high » (functions 4.5.1, src/meshopt.ts), recopiées telles quelles.
 const options = { ...MESHOPT_DEFAULTS, encoder: MeshoptEncoder };
 const pattern = /^(POSITION|TEXCOORD|JOINTS|WEIGHTS|COLOR)(_\d+)?$/;
 const patternTargets = /^(POSITION|TEXCOORD|JOINTS|WEIGHTS|COLOR|NORMAL|TANGENT)(_\d+)?$/;
 const quantizeNormal = Math.min(options.quantizeNormal, 8);
-if (options.level !== "high") throw new Error(`niveau meshopt inattendu : ${options.level}`);
+if (options.level !== "high") throw new Error(`réglage meshopt inattendu : ${options.level}`);
 
 await doc.transform(reorder({ encoder: MeshoptEncoder, target: "size" }));
 

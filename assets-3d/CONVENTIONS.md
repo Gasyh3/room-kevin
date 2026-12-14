@@ -1,7 +1,8 @@
 # Conventions — assets 3D de Kevin's Room
 
-Règles de tous les assets 3D du projet, posées en A00 (2026-12-14). Elles s'appliquent à chaque script `aXX`
-et à l'application (§12). Toute exception est écrite ici et dans `JOURNAL.md`. Les valeurs « à valider à l'œil »
+Règles de tous les assets 3D du projet, posées en A00 et passées en **version 2 en A00b** (2026-12-14 : trois
+pièces indépendantes en coupe et une scène extérieure). Elles s'appliquent à chaque script `aXX` et à
+l'application (§12). Toute exception est écrite ici et dans `JOURNAL.md`. Les valeurs « à valider à l'œil »
 sont signalées ; Kévin tranche.
 
 ## §1 Exécution
@@ -10,7 +11,7 @@ Blender **5.3** pour Windows, appelé depuis WSL, sans interface, depuis la **ra
 à Blender sont relatifs ; il voit le dépôt par `\\wsl.localhost\...`) :
 
 ```bash
-"/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 --python assets-3d/scripts/a00_test.py
+"/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 --python assets-3d/scripts/a00b_test.py
 ```
 
 - `--factory-startup` : aucun réglage ni add-on de l'utilisateur ; **aucun add-on** n'est utilisé (les sources
@@ -40,7 +41,8 @@ jamais une source.
 assets-3d/
   CONVENTIONS.md  JOURNAL.md  maison.json  reconstruire.sh   versionnés
   c04.sh  c09.sh                                              tests de cadrage (versionnés)
-  scripts/a00_test.py …                                       un script par étape (versionnés)
+  scripts/a00b_test.py …                                      un script par étape (versionnés ; a00_test.py,
+                                                              socle v1, gardé mais retiré de la chaîne)
   scripts/lib/                                                bibliothèque commune (versionnée)
     outils.py  maison.py  materiaux.py  cuisson.py  pbr.py  palette.py
     export.py  apercu.py  verification.py  optimiser.sh  optimiser.mjs
@@ -62,8 +64,8 @@ Bibliothèque (`scripts/lib/`) :
 | Module | Rôle |
 |---|---|
 | `outils.py` | scène vide, collections (`collection`, `vider_collection`), `boite` (chanfrein optionnel), `empty` (extras), `fusionner`, `appliquer_modificateurs`, `triangles`, `compter_triangles(objets, budget)` (ERREUR au-delà), `erreur`, `sauvegarder` |
-| `maison.py` | lecture de `maison.json` : `pieces()`, `piece(nom)`, `murs(nom)`, `ouvertures()`, `escalier()`, `tremie()`, `toit()` ; seule source des dimensions de la maison |
-| `materiaux.py` | sources sans add-on, textures répétables cuites (méthode C09), teinte vers une moyenne cible, cache, matériaux PBR (`pbr_materiau`, `avec_ao`) |
+| `maison.py` | lecture de `maison.json` (version 2) : `pieces()`, `piece(nom)`, `elements(nom)`, `ouvertures(nom)`, `camera_piece(nom)`, `cadrage()`, `vers_camera()`, `exterieur()`, `controler(nom)` ; seule source des dimensions des pièces et de l'extérieur ; sans Blender |
+| `materiaux.py` | sources sans add-on, textures répétables cuites (méthode C09), teinte vers une moyenne cible, cache, matériaux PBR (`pbr_materiau`, `materiau_emissif`, `avec_ao`) |
 | `cuisson.py` | Cycles, UV répétées (`uv_repetees`) et uniques (`uv_uniques`), AO par objet (`ao_objets`, multi-matériaux) |
 | `pbr.py` | numpy : couleurs, OKLab, teinte, réduction 2×, raccords, convention des normales |
 | `palette.py` | couleurs du projet (hex sRGB) |
@@ -75,124 +77,130 @@ Bibliothèque (`scripts/lib/`) :
 `c04_test.py` et `c09_test.py` gardent leur propre code (recopié et paramétré dans `lib/`, pas déplacé) : leurs
 GLB restent identiques au bit près. Seul ajout dans `c04_test.py` : les métadonnées PNG coupées (§8).
 
-## §3 Unités, axes, origine commune, conversion
+## §3 Unités, axes, repère de chaque scène, conversion
 
 - **1 unité = 1 m.** Blender : X vers l'**est**, Y vers le **nord**, Z vers le **haut**.
-- **Origine commune** de toute la maison : centre de l'emprise (X = 0, Y = 0), **sol fini du rez-de-chaussée**
-  (Z = 0). Tous les objets de structure sont modélisés **en coordonnées de la maison**, transformation identité :
-  chaque GLB de pièce se pose à l'origine de la scène, sans déplacement. L'île (phase 3) sera posée **sous** la
-  maison.
+- **Un repère par scène** (version 2, A00b) : chaque pièce est une scène indépendante, avec son propre GLB et
+  son propre repère, **origine au centre de son emprise utile, sol fini Z = 0**. Il n'y a plus de repère commun
+  aux pièces : deux pièces ne sont jamais affichées ensemble. La scène extérieure a son propre repère (origine au
+  centre du volume de la maison, sol Z = 0) ; l'île (phase 3) sera posée sous ce volume.
+- Les objets de structure sont modélisés **dans le repère de leur scène**, transformation identité : chaque GLB
+  se pose à l'origine, sans déplacement.
 - Export glTF **+Y up** : glTF `x = X`, `y = Z`, `z = −Y`. Le nord (+Y Blender) est donc −z glTF / Three.js ;
   l'est reste +x ; le haut est +y.
 - Empties orientés (lumières spot / zone, ancres, slots) : l'axe **−Y local** de Blender devient **+Z local** glTF
   = direction du regard ou de l'émission.
+- **Caméra** : azimut et élévation au sens de `THREE.Spherical`, comme dans le projet 3D gestion : azimut θ
+  autour de l'axe vertical, mesuré depuis **+z glTF (sud) vers +x glTF (est)** ; élévation e au-dessus de
+  l'horizontale (angle polaire = 90° − e). Direction vers la caméra : glTF (cos e·sin θ, sin e, cos e·cos θ),
+  Blender (cos e·sin θ, −cos e·cos θ, sin e). θ = 45°, e = 30° : caméra au **sud-est**, au-dessus, qui regarde
+  vers le nord-ouest. Rotation Blender d'une caméra équivalente : (90° − e, 0, θ). `lib/maison.vers_camera`.
 - Origine des objets : au sol, au centre de la base, sauf `__anim_*` (origine = pivot de l'animation).
 
-## §4 Plan des deux niveaux
+## §4 Pièces en coupe et scène extérieure
 
-**Source unique : `assets-3d/maison.json`** (version 1), lu par `lib/maison.py`. Aucune dimension de la maison
-n'est écrite dans un script. Résumé (valeurs à valider à l'œil par Kévin sur `apercus/a00/`) :
+**Source unique : `assets-3d/maison.json`** (version 2), lu par `lib/maison.py` (`pieces()`, `piece(nom)`,
+`elements(nom)`, `ouvertures(nom)`, `camera_piece(nom)`, `exterieur()`, `controler(nom)`). Aucune dimension de
+pièce ni de l'extérieur n'est écrite dans un script. La version 1 (maison à deux étages) reste dans l'historique
+Git.
+
+**Style « mur coupé »** (diorama, maison de poupée), commun aux trois pièces (`style_coupe`) :
 
 | Élément | Valeur |
 |---|---|
-| Emprise | 10 × 7 m : X −5 → +5, Y −3,5 → +3,5 |
-| Niveaux | RDC sol Z = 0 ; étage sol Z = 3,0 ; hauteur sous plafond 2,8 m ; dalle 0,2 m |
-| Murs | **extérieurs seulement**, 0,2 m ; chaque tronçon appartient à la seule zone qu'il borde. **Aucun mur intérieur** : chaque niveau est un plateau ouvert (décision de Kévin, 2026-12-14) |
-| Zones | les « pièces » de `maison.json` sont des **zones** : emprise, niveau, couleur de sol, `camera_cible`, points de passage, lumières ; une zone = un GLB |
-| RDC (zones) | salon X −5 → +1 (6 × 7) ; bureau X +1 → +5, Y −3,5 → +0,5 (4 × 4) ; escalier X +1 → +5, Y +0,5 → +3,5 (4 × 3) |
-| Étage (zones) | chambre au-dessus du salon (6 × 7) ; palier au-dessus de l'escalier (4 × 3, trémie et garde-corps) ; réserve au-dessus du bureau (4 × 4, usage en phase 2) |
-| Escalier | volée droite, 15 contremarches de 20 cm, 14 girons de 23,5 cm (2h + g = 0,635 m), largeur 0,9 m, de X = 1,05 à 4,34, Y 2,35 → 3,25, montée vers l'est, arrivée dans l'axe (0,46 m devant le mur est) |
-| Trémie | X 1,70 → 4,34, Y 2,35 → 3,3 (échappée 2,05 m au bord ouest) |
-| Garde-corps | proposition à valider à l'œil : volume plein de 1,0 m × 0,05 m, côtés **ouest et sud** de la trémie (nord : mur extérieur ; est : arrivée de la volée, ouverte) ; zone **palier** (dans `palier__statique`) |
-| Toit | deux pans à 35°, faîtage selon X à Z ≈ 8,25 m, débord 0,3 m (égouts et pignons), épaisseur 0,12 m, posé sur Z = 5,8 |
-| Ouvertures | murs extérieurs seulement : `porte_entree` (sud) et `fenetre_salon` (ouest), trous rectangulaires sans menuiserie |
+| Murs de fond | **nord et ouest seulement** ; pas de mur côté caméra (sud, est), rien au-dessus ; 0,3 m d'épaisseur, 2,8 m au-dessus du sol fini, **posés à l'extérieur de l'emprise utile** ; le mur nord prend l'angle nord-ouest, le mur ouest s'arrête contre lui (un seul maillage en L : angle fermé, sans trou ni chevauchement) |
+| Chapeau | dessus des murs, 4 cm (compris dans les 2,8 m), brun foncé mat **#3B2A22**, nœud séparé `__chapeau` |
+| Bande LED | 3 cm sous le chapeau, côté intérieur, sur les deux murs, saillie 1,2 cm ; émissive chaude **#FFA957 (≈ 2 700 K)**, intensité 4 (réglable par l'application), nœud `__led` ; une lumière temps réel `__lumiere_led_<mur>` par mur (`led.lumiere` : zone, 6 nit, portée 6 m, inclinée de 60° vers le bas et l'intérieur) |
+| Dalle | 0,2 m sous le sol fini, débord de 0,3 m sous les murs (nord, ouest), **coupée net au sud et à l'est** (bord de l'emprise) ; tranche sombre #5E5048 visible sur les bords coupés |
+| Sol | bois chaud uni #A8754A (le dessus de la dalle) ; les lames cuites viendront en A01 |
+| Arêtes | chanfrein de 1 cm (Bevel d'un segment) sur les arêtes visibles ; pas sur les arêtes posées (pied des murs, dessous du chapeau, dessous de la dalle) |
+| Ouvertures | sur un mur de fond, décrites dans `maison.json` (mur, centre, largeur, hauteur, allège), trous sans menuiserie |
 
-**Règle des angles** (`maison.murs`) : une zone ne reçoit que les tronçons de murs extérieurs qu'elle borde
-(0 à 4). Les tronçons nord et sud font toute la longueur de la zone et prennent les coins ; les tronçons est et
-ouest vont entre eux (ou jusqu'à la limite de la zone s'il n'y en a pas). Chaque tronçon appartient à une seule
-zone : aucun mur en double, aucun trou entre deux zones, façade continue. Hauteur : du dessous de la dalle (RDC :
-Z = −0,2) au sol du niveau suivant (il couvre le chant de la dalle). Sol (dalle) et plafond d'une zone : entre
-les faces intérieures des murs extérieurs et la **limite exacte** de la zone voisine ; plafond : surface à une
-face tournée vers le bas. Les sols et plafonds de deux zones voisines se touchent sans chevauchement ni jour
-(pas de z-fighting) : `maison.controle_plan()` le vérifie sur le plan, `a00_test.raccords()` sur la géométrie
-construite (lignes `PLAN` et `RACCORDS` du journal).
-
-**Rez-de-chaussée** (1 caractère ≈ 0,25 m ; `.` = limite de zone, sans mur) :
+**Pièces** (1 caractère ≈ 0,25 m ; `#` = mur de fond, `=` = chapeau vu de dessus, `:` = LED, `.` = bord coupé
+de la dalle, sans mur) :
 
 ```
-          X=-5                    X=+1             X=+5
- Y=+3.5    +-----------------------+-----------------+
-           |                       .=|=|=|=|=|=|=>   |   volée droite, 15 contremarches, monte vers +X (est),
-           |                       .   ESCALIER 4x3  |   départ X = 1.05 (5 cm après la limite du salon)
-           |                       .                 |
-           |                       . . . . . . . . . |   Y=+0.5
-  fenêtre  ]       SALON 6 x 7     .                 |
-  salon    ]       (A01)           .   BUREAU 4x4    |
-  (ouest,  ]                       .                 |
-  allège   |                       .                 |
-  0.9 m)   |                       .                 |
- Y=-3.5    +-------[ entrée ]------+-----------------+
-                   X -2.5..-1.5                           ^  caméra intérieure : au SUD-EST (+X, -Y), au-dessus,
-                                                         /   regarde vers le nord-ouest
+SALON 6 x 7 m (emprise X -3..+3, Y -3.5..+3.5)          BUREAU 4,5 x 4,5 m (X -2.25..+2.25, Y -2.25..+2.25)
+     ##########################                              ######[ fenêtre ]####
+     #::::::::::::::::::::::::: Y=+3.5                       #:::::::::::::::::::  Y=+2.25
+     #:                       .                              #:                 .  fenêtre_bureau : mur nord,
+     #:                       .                              #:     BUREAU      .  centre X +0.6, 1.4 x 1.3 m,
+  ]  #:        SALON          .   fenêtre_salon : mur        #:                 .  allège 1.0
+  ]  #:                       .   ouest, centre Y 0,         #:                 .
+  ]  #:                       .   2.0 x 1.4 m, allège 0.9    #. . . . . . . . . .  Y=-2.25
+     #:                       .
+     #:                       .                         CHAMBRE 5 x 5 m (X -2.5..+2.5, Y -2.5..+2.5)
+     #:                       .                              ######################
+     #:                       .                              #:::::::::::::::::::::  Y=+2.5
+     #. . . . . . . . . . . . .  Y=-3.5                  ]   #:                    .  fenêtre_chambre : mur ouest,
+    X=-3                    X=+3                         ]   #:      CHAMBRE       .  centre Y +0.5, 1.4 x 1.3 m,
+                                  ^ caméra au sud-est        #:                    .  allège 0.9
+                                 /  (+X, -Y), regarde        #. . . . . . . . . . .  Y=-2.5
+                                    vers le nord-ouest
 ```
 
-**Étage** :
+**Contrôles** (`maison.controler`, lignes `CONTROLE` du journal) : angle nord-ouest fermé, aucun chevauchement
+entre dalle, murs, chapeaux et LED (volume commun nul), dalle sous les murs et coupée au sud et à l'est, chapeaux
+posés sur les murs, LED sous le chapeau sur la face intérieure, ouvertures dans leur mur.
+
+**Caméra de chaque pièce** (`camera_interieure`, `maison.camera_piece`) : orthographique, azimut 45°, élévation
+30°. `__camera_cible` au centre utile (x, y) ; sa hauteur est choisie pour centrer verticalement la pièce dans
+l'image. `ortho_hauteur` (hauteur visible du cadre, m) = max(hauteur occupée, largeur occupée × 9/16) / (1 − 2 ×
+0,08) : les huit coins de la dalle, des murs, des chapeaux et des LED, projetés sur les axes de l'image, tiennent
+dans un écran 16:9 avec 8 % de marge de chaque côté.
+
+**Scène extérieure** (`exterieur`, provisoire, **pas aux dimensions des pièces**) : volume simple de 6 × 5 m
+(X −3 → +3, Y −2,5 → +2,5), murs en briques #E3DED6 de 5,6 m (deux étages de 2,8 m suggérés), toit à deux pans
+violet #6E4A9E à 35° (faîtage selon X à Z ≈ 7,35 m, débords 0,3 m, épaisseur 0,12 m), sans intérieur, posé sur un
+sol plat provisoire de 16 × 16 m. Fenêtres et porte : boîtes sombres en saillie de 2 cm sur la façade.
 
 ```
-          X=-5                    X=+1             X=+5
- Y=+3.5    +-----------------------+-----------------+
-           |                       .  |##########x   |   ### trémie X 1.70..4.34, Y 2.35..3.3 ; x = arrivée
-           |                       .  +----------    |   de la volée (dans l'axe, 0,46 m devant le mur est)
-           |                       .   PALIER 4x3    |   | et - : garde-corps 1,0 m, côtés ouest et sud
-           |                       . . . . . . . . . |   Y=+0.5
-           |      CHAMBRE 6 x 7    .                 |
-           |      (About me)       .  RESERVE 4x4    |   usage choisi en phase 2
-           |                       .  (phase 2)      |
-           |                       .                 |
- Y=-3.5    +-----------------------+-----------------+
-                                                          ^  caméra au sud-est
-                                                         /
+        X=-3                         X=+3
+ Y=+2.5  +-----------------------------+
+         |                             |
+         |                             ]  fenêtre du bureau (est, centre Y 0, allège 1.0) -> entree_bureau
+         |                             ]
+         |                             |
+ Y=-2.5  +---[fenêtre]-------[porte]---+
+            X -1.4          X +1.4        fenêtre du salon (sud, allège 0.9) -> entree_salon
+            + fenêtre de l'étage          porte d'entrée, ancre de l'enseigne au-dessus (Z 2.75)
+              (allège 3.7) -> entree_chambre
 ```
 
-**Caméra intérieure** : isométrique vraie (rotation Blender 54,736° / 0 / 45°), au sud-est. Direction vers la
-caméra : (1, −1, 1)/√3 dans Blender, **(1, 1, 1)/√3 en glTF**. Tronçons de murs extérieurs **nord et ouest**
-d'une zone : murs de fond, toujours visibles, fusionnés dans `__statique`. Tronçons **sud et est** : nœuds séparés
-`__mur_sud`, `__mur_est`, masquables. Une zone sans tronçon d'un côté n'a pas le nœud correspondant.
-
-## §5 Nommage et contrat 3D ↔ application
+## §5 Nommage et contrat 3D ↔ application (version 2)
 
 L'application lit les **noms** et les **extras** glTF (`export_extras=True`) ; elle ne devine rien.
 
-- **Une collection par pièce**, en majuscules : `PIECE_SALON`, `PIECE_BUREAU`, `PIECE_ESCALIER`,
-  `PIECE_CHAMBRE`, `PIECE_PALIER`, `PIECE_RESERVE`, `PIECE_TOIT` (et `PIECE_TEST` en A00). Collections de travail :
-  `MAQUETTE`, `APERCU_<étape>`, `OUTILS_<étape>`, `CUISSON_*` (jamais exportées).
-- **Un GLB par pièce** : `export/<pièce>.glb` — `salon`, `bureau`, `escalier`, `chambre`, `palier`, `reserve`,
-  `toit` (l'extérieur viendra en phase 3). En A00 : seulement `piece_test.glb`.
-- Tous les nœuds s'appellent `<pièce>__<rôle>` (snake_case, sans accent, uniques) :
+- **Une scène par GLB** : `salon.glb`, `bureau.glb`, `chambre.glb`, `exterieur.glb` (`export/<scène>.glb`). En
+  A00b : `salon_test.glb`, `bureau_test.glb`, `chambre_test.glb`, `exterieur_test.glb` (maquettes sans objet).
+- **Une collection par scène** : `PIECE_SALON`, `PIECE_BUREAU`, `PIECE_CHAMBRE`, `EXTERIEUR`. Collections de
+  travail : `APERCU_<étape>`, `OUTILS_<étape>`, `CUISSON_*` (jamais exportées).
+- Tous les nœuds s'appellent `<scène>__<rôle>` (snake_case, sans accent, uniques) :
 
 | Nœud | Type | Extras | Règle |
 |---|---|---|---|
-| `<pièce>__racine` | empty, **seule racine** | `piece`, `niveau` (0 ou 1 ; toit : 2), `maison_version` (= `maison.json` › `version`), `emprise` (`{x: [x0, x1], y: [y0, y1]}`, mètres, repère Blender) ; `type` facultatif | à l'origine, identité ; parent de tout le reste |
-| `<pièce>__statique` | maillage | — | structure **fusionnée** : sol et plafond de la zone, tronçons de murs extérieurs **nord et ouest** qui la bordent (une zone qui n'en touche aucun n'en a pas), garde-corps et marches s'il y en a |
-| `<pièce>__mur_<côté>` | maillage | `masquable` = true, `cote` | tronçon de mur extérieur **sud ou est** qui borde la zone : un nœud par côté, absent si la zone ne touche pas ce côté |
-| `<pièce>__camera_cible` | empty | `vers_camera` (glTF), `cadrage_m`, `vue` | point visé par la vue intérieure ; `cadrage_m` = hauteur conseillée du cadre orthographique |
-| `<pièce>__wp_<nom>` | empty | `wp` = `<nom>`, `voisins` (liste de `wp`), `zone_voisine` ou `ouverture` facultatives | points de passage du personnage, au sol ; au moins l'entrée de la zone (côté de la zone voisine d'où l'on vient). L'escalier : `wp_bas`, `wp_haut` |
-| `<pièce>__lumiere_<nom>` | empty | `type` (`point` / `spot` / `zone`), `couleur` (#RRGGBB), `puissance`, `unite` (`cd`), `portee_m`, `ombres` | **l'application crée la lumière** ; spot et zone éclairent selon +Z local glTF |
-| `<pièce>__zone_clic[_<nom>]` | maillage simple, **sans matériau** | `cliquable` = true, `cible` | volume de clic d'un hobby ; jamais dessiné, jamais cuit |
-| `<pièce>__ancre_<nom>` | empty | `ancre` = `<nom>` | point d'accroche (texte, enseigne KEVIN HOUSE, étiquette) ; **aucun texte 3D modélisé** ; +Z local glTF = sens de lecture |
-| `<pièce>__slot_NN` | empty | `pose` | emplacement du personnage (assis, debout…) ; +Z local glTF = regard |
-| `<pièce>__anim_<nom>` | maillage, **sans enfant** | `anim` (`rotation` / `translation`), `axe_gltf`, `amplitude_deg` ou `amplitude_m`, `pivot` (texte) | origine = pivot de l'animation ; échelle 1 ; positions en float32 (§9) ; origine contrôlée avant / après optimisation |
+| `<scène>__racine` | empty, **seule racine** | `piece`, `scene` (nom de la scène), `maison_version` (= 2), `emprise` (`{x: [x0, x1], y: [y0, y1]}`, mètres, repère Blender de la scène) ; `type` facultatif (`test`) | à l'origine, identité ; parent de tout le reste |
+| `<pièce>__statique` | maillage | — | **fusionnés** : dalle (dessus en bois = sol fini, tranche sombre) et les deux murs de fond, percés de leurs ouvertures. Extérieur : murs, pignons, toit, fenêtres, porte et sol provisoire |
+| `<pièce>__chapeau` | maillage | — | dessus des murs de fond, nœud séparé (matériau sombre mat) |
+| `<pièce>__led` | maillage | `led` = true, `ambiances` (liste, ex. `["crepuscule", "nuit"]`), `couleur`, `temperature_k`, `intensite` | bande LED, matériau **émissif** (`emissiveFactor`, `KHR_materials_emissive_strength`) ; l'application règle `emissiveIntensity` selon l'ambiance (0 hors `ambiances`) |
+| `<scène>__camera_cible` | empty | `azimut_deg`, `elevation_deg`, `ortho_hauteur`, `vers_camera` (glTF, information) | point visé ; caméra orthographique (§3, §4) |
+| `<pièce>__wp_apparition` | empty | `wp` = `apparition`, `voisins` | **obligatoire** : le personnage apparaît ici dans la pièce affichée |
+| `<pièce>__wp_<nom>` | empty | `wp` = `<nom>`, `voisins` (liste de `wp`) | autres points de passage, au sol |
+| `<pièce>__lumiere_<nom>` | empty | `type` (`point` / `spot` / `zone`), `couleur` (#RRGGBB), `puissance`, `unite` (`cd`, ou `nit` pour `zone`), `portee_m`, `ombres` ; zone : `largeur_m`, `hauteur_m` ; LED : `led` = true, `ambiances` | **l'application crée la lumière** ; spot et zone éclairent selon +Z local glTF. `__lumiere_led_nord`, `__lumiere_led_ouest` : une par mur, au milieu de la bande, tournées vers le bas (60°) et l'intérieur |
+| `<pièce>__zone_clic[_<nom>]` | maillage simple, **sans matériau** | `cliquable` = true, `cible` | volume de clic ; jamais dessiné, jamais cuit |
+| `<scène>__ancre_<nom>` | empty | `ancre` = `<nom>` (+ `texte` facultatif) | point d'accroche ; **aucun texte 3D** ; +Z local glTF = sens de lecture |
+| `<pièce>__slot_NN` | empty | `pose` | emplacement du personnage ; +Z local glTF = regard |
+| `<pièce>__anim_<nom>` | maillage, **sans enfant** | `anim`, `axe_gltf`, `amplitude_deg` ou `amplitude_m`, `pivot` | origine = pivot ; échelle 1 ; positions en float32 (§9) |
+| `exterieur__entree_<pièce>` | empty | `piece`, `ouverture`, `azimut_deg`, `elevation_deg`, `ortho_hauteur` | point de la maison (milieu de la fenêtre de la pièce) vers lequel la caméra glisse avant le fondu ; extras = vue rapprochée. Un par pièce |
+| `exterieur__ancre_enseigne` | empty | `ancre` = `enseigne`, `texte` = `KEVIN HOUSE` | au-dessus de la porte ; texte posé par l'application |
 
-**Partage de la structure entre zones** : chaque tronçon de mur extérieur appartient à une seule zone (règle des
-angles, §4) ; sols et plafonds s'arrêtent à la limite exacte de la zone voisine. Aucun mur en double, aucun trou,
-aucun chevauchement.
+**Supprimés en version 2** : murs à masquer côté caméra (`__mur_<côté>` et leur extra), surface du dessus de la
+pièce, numéro d'étage de la racine, `cadrage_m` (remplacé par `ortho_hauteur`), points de passage entre étages,
+scène du toit.
 
 Matériaux : `MAT_<matériau>` ; avec l'AO d'un objet : `MAT_<matériau>__<rôle de l'objet>`. Images :
-`<matériau>_<carte>` (`mur_briques_couleur`…), AO : `<pièce>_<rôle>_ao`.
-
-**Structure** : arêtes vives (`maison.json` › `murs.chanfrein_structure` = 0) : un chanfrein creuserait une
-rainure sur la façade à chaque limite entre deux GLB de zone. Chanfrein léger (1 à 2 cm) pour les objets et le
-toit.
+`<matériau>_<carte>` (`mur_briques_couleur`…), AO : `<scène>_<rôle>_ao`. AO cuite sur `__statique` et
+`__chapeau` ; pas d'AO sur la LED (émissive, pas de couche UV).
 
 ## §6 Matériaux et cuisson PBR
 
@@ -222,7 +230,7 @@ Décor **réaliste** : Principled BSDF standard exporté en PBR glTF métal / ru
 | `toit_tuiles` | `toit_tuiles_terre_cuite` (images 2K) | réduction 2K → 1K exacte | **#6E4A9E** violet (source #DD7048) |
 
 **Teinte** (`materiaux.teinter`, `pbr.teinter_vers`) : en OKLab, clarté multipliée (contrastes relatifs gardés),
-écarts de chroma tournés et mis à l'échelle, calage itératif sur la **moyenne linéaire** (= dernier niveau de
+écarts de chroma tournés et mis à l'échelle, calage itératif sur la **moyenne linéaire** (= dernier mip de
 mipmap du GPU). Contrôles bloquants : corrélation des clartés ≥ 0,98, contraste des joints à ± 0,05, ≤ 1 % de
 pixels écrêtés.
 
@@ -233,12 +241,19 @@ qu'on ait cuit ou lu.
 
 ## §7 Budgets (provisoires, revus quand KTX2 sera testé)
 
-| Quoi | Budget | A00 (`piece_test`) |
-|---|---|---|
-| Structure d'une zone (statique + murs masquables) | ≤ 3 000 triangles | 36 |
-| GLB d'une zone (optimisé) | ≤ 1,5 Mo | 248 972 o |
-| Mémoire graphique des textures d'une pièce | **calculée et notée**, cible ≤ 64 Mo en WebP | 44,7 Mo (8 images 1024²) |
-| Objets | fixés à leur étape | — |
+Budgets **par scène** (inchangés depuis A00 ; une scène = une pièce ou l'extérieur) :
+
+| Quoi | Budget | A00b salon / bureau / chambre (maquettes) | A00b extérieur |
+|---|---|---|---|
+| Structure (statique + chapeau + led) | ≤ 3 000 triangles | 216 / 216 / 216 | 164 |
+| GLB optimisé | ≤ 1,5 Mo | 185 552 / 186 952 / 186 600 o | 364 540 o |
+| Mémoire graphique des textures | **calculée et notée**, cible ≤ 64 Mo en WebP | 28,0 Mo chacune (5 images 1024²) | 39,1 Mo (7 images) |
+| Objets | fixés à leur étape | — | — |
+
+**Total des trois pièces à surveiller** : 559 104 o de GLB et 84 Mo de mémoire graphique si les trois sont
+résidentes en même temps (les textures communes, couleur et normale du mur, sont dupliquées d'un GLB à l'autre :
+three ne les partage pas). Une seule scène est affichée à la fois (§12) ; le préchargement ne coûte que le
+téléchargement tant que la scène n'est pas rendue. Chaque pièce meublée (A01…) devra rester ≤ 64 Mo à elle seule.
 
 Mémoire graphique estimée : WebP et PNG sont décompressés en RGBA8 : 1024² × 4 o × 4/3 (mipmaps) = **5,59 Mo
 par image**. Une pièce en briques coûte : couleur + normale du mur, une ORM par mur en briques, une AO par autre
@@ -246,16 +261,17 @@ objet. En KTX2 (estimation C09) : ≈ 0,7 Mo (ETC1S) à 1,4 Mo (UASTC) par image
 
 ## §8 Aperçus
 
-- `apercus/<étape>/*.png`, rendus Eevee par `lib/apercu.py`, 1280 × 800, PNG RGB 8 bits, **≤ 600 Ko**
-  (ERREUR au-delà).
+- `apercus/<étape>/*.png`, rendus Eevee par `lib/apercu.py`, PNG RGB 8 bits, **≤ 600 Ko** (ERREUR au-delà) ;
+  1280 × 720 (16:9, le cadre de l'application) depuis A00b, 1280 × 800 avant.
 - **Aucune métadonnée variable** : tous les `render.use_stamp*` coupés (sinon Date et RenderTime changent le
   SHA-256 à chaque rendu, constaté en C09). Corrigé aussi dans `c04_test.py` en A00 (rendu fait après l'export :
   GLB inchangés).
 - Vue AgX (comme l'application), fond = ciel, éclairage d'ambiance neutre séparé, soleil du sud-est.
 - Ombres des aperçus : seules les faces avant projettent une ombre (`use_backface_culling_shadow`, l'équivalent
   de `shadowSide = FrontSide` recommandé à l'application, §12).
-- Caméra isométrique au sud-est (celle de l'application) ou de dessus (plans : coupe horizontale à 1,5 m au-dessus
-  du sol du niveau, matière coupée en gris foncé), cadrage automatique.
+- Vue d'une pièce ou de l'extérieur **par sa `__camera_cible`** (azimut, élévation, `ortho_hauteur` : exactement
+  le cadre de l'application) ; plans vus de dessus, cadrage automatique. `led_nuit.png` : monde sombre, sans
+  soleil, lampes rectangulaires de Blender aux empties `__lumiere_led_*`.
 - Les aperçus sont **ouverts et décrits** dans le rapport de chaque étape.
 
 ## §9 Export, optimisation, compression
@@ -276,13 +292,13 @@ couleurs de sommet, pas d'animation.
    échelle du nœud rétablies**. Repris du projet frère « Maternelle 3D ».
 
 Pourquoi (leçon des autres projets) : `quantize()` ramène chaque maillage dans [−1, 1] autour du centre de sa
-boîte et reporte ce centre et l'échelle dans la translation et l'échelle du nœud. En A00, `piece_test__anim_test`
+boîte et reporte ce centre et l'échelle dans la translation et l'échelle du nœud. En A00, l'objet animé de test
 aurait reçu T (1,90 ; 0,45 ; −0,385), S 0,45 au lieu de T (1,65 ; 0 ; −0,40), S 1 : son pivot n'aurait plus été sa
 charnière. **Conséquence pour l'application : ne jamais réécrire la position ni l'échelle des nœuds maillés
 quantifiés** (§12).
 
 **Compression des textures** : **WebP aujourd'hui** (petit fichier, mais décompressé en RGBA8 dans le GPU).
-**KTX2 plus tard** : la branche existe dans `optimiser.sh --ktx2` (ETC1S pour la couleur, UASTC niveau 2 + RDO +
+**KTX2 plus tard** : la branche existe dans `optimiser.sh --ktx2` (ETC1S pour la couleur, UASTC qualité 2 + RDO +
 zstd pour normale, ORM et AO), **désactivée et jamais lancée** (non testée). Pour l'activer :
 
 1. installer **KTX-Software ≥ 4.4.0** (commande `ktx` ; gltf-transform 4.5.1 n'utilise plus `toktx`) dans WSL
@@ -296,9 +312,11 @@ zstd pour normale, ORM et AO), **désactivée et jamais lancée** (non testée).
 `lib/verification.py`, lancé par `reconstruire.sh` sur chaque GLB optimisé (attentes par pièce dans le tableau
 `ATTENTES` de `reconstruire.sh`). ERREUR et code 1 à la moindre violation :
 
-1. **contrat** (§5) : une scène, une racine `<pièce>__racine`, extras égaux à `maison.json` (version, niveau,
-   emprise) ; noms préfixés, uniques, snake_case, rôles connus ; `__statique` unique ; murs masquables attendus
-   avec `masquable` ; `__camera_cible` ; nombre minimal de `__wp_*` (voisins existants), de `__lumiere_*` (type,
+1. **contrat v2** (§5) : une scène, une racine `<scène>__racine`, extras égaux à `maison.json` (piece, scene,
+   version, emprise) ; noms préfixés, uniques, snake_case, rôles connus ; `__statique` unique ; pièce : `__chapeau`
+   et `__led` (extras `led`, `ambiances`, matériau émissif) ; `__camera_cible` avec `azimut_deg`, `elevation_deg`,
+   `ortho_hauteur` et position égaux au calcul de `maison.py` (à 1 mm) ; `__wp_apparition` dans chaque pièce ;
+   extérieur : une `__entree_<pièce>` par pièce ; nombre minimal de `__wp_*` (voisins existants), de `__lumiere_*` (type,
    couleur, puissance), de `__zone_clic*` (`cliquable`) et de `__anim_*` (sans enfant, POSITION float32,
    échelle 1, **origine identique au brut à 1 mm**) ; ancres et slots sans maillage ;
 2. **extensions** : meshopt, quantification, WebP requis ; ni `KHR_materials_unlit`, ni lumière glTF, ni caméra ;
@@ -323,10 +341,8 @@ graphique, écarts, leçons. Le détail et les preuves vont dans `docs/rapports/
 - `outputColorSpace = SRGBColorSpace` ; **tone mapping AgX** donné explicitement (R3F impose ACES sinon :
   `gl={{ toneMapping: AgXToneMapping, outputColorSpace: SRGBColorSpace }}`), exposition 1,0.
 - **Ombres temps réel** : `shadows="soft"` (PCF doux), soleil directionnel `castShadow`, carte 2048, bias
-  −0,0003, normalBias 0,015 (valeurs de `labs/c09`), caméra d'ombre ajustée à la maison (≈ ± 8 m).
-- Recommandé : `material.shadowSide = THREE.FrontSide` sur la structure, pour que le **plafond** (surface à une
-  face tournée vers le bas, dans `__statique`) ne masque pas le soleil en vue en coupe. Sans cela, l'intérieur
-  coupé est dans l'ombre du plafond (question ouverte, rapport A00).
+  −0,0003, normalBias 0,015 (valeurs de `labs/c09`), caméra d'ombre ajustée à la scène affichée (≈ ± 6 m pour le salon).
+- Recommandé : `material.shadowSide = THREE.FrontSide` sur la structure (comme dans les aperçus, §8).
 - **Quelques lumières temps réel** seulement : celles des empties `__lumiere_*` (`PointLight`, `SpotLight`,
   `RectAreaLight` selon `type` ; `color` = `couleur`, `intensity` = `puissance` en candela, `distance` =
   `portee_m`, `decay` = 2, `castShadow` = `ombres`), plus le soleil et l'hémisphérique de l'ambiance.
@@ -343,26 +359,33 @@ graphique, écarts, leçons. Le détail et les preuves vont dans `docs/rapports/
 - **KTX2, le jour venu** : `KTX2Loader.setTranscoderPath("/basis/")` avec les fichiers du transcodeur **copiés
   en local** depuis `node_modules/three/examples/jsm/libs/basis/` (aucun CDN), `detectSupport(renderer)`.
 
-**Scène**
-- Chaque GLB de pièce est posé **tel quel à l'origine** : **ne transformer aucune pièce** (position, rotation,
-  échelle de la racine = identité ; toutes les pièces partagent l'origine de la maison). Ne jamais réécrire la
-  position ni l'échelle des nœuds maillés (corrections de quantification, §9).
-- Lire les **extras** dans `object.userData` (GLTFLoader) et les **noms** (`<pièce>__<rôle>`, inchangés par
+**Scène** (version 2 : une scène affichée à la fois)
+- **Une seule scène chargée et affichée à la fois** : l'extérieur (vue d'ensemble au démarrage) ou une pièce
+  (`salon`, `bureau`, `chambre`). Les autres GLB peuvent être **préchargés** (cache de `useGLTF`), jamais affichés
+  ensemble : chaque pièce a son propre repère (§3).
+- Chaque GLB est posé **tel quel à l'origine** : ne transformer aucune racine. Ne jamais réécrire la position ni
+  l'échelle des nœuds maillés (corrections de quantification, §9).
+- Lire les **extras** dans `object.userData` (GLTFLoader) et les **noms** (`<scène>__<rôle>`, inchangés par
   la normalisation de three : ni espace, ni point, ni deux-points).
-- `maison.json` est la carte des zones : niveaux, emprises, caméra, escalier, trémie (P02 le lit tel quel).
-- **Vue en coupe** (vue intérieure d'une zone R de niveau n) : masquer **tous les GLB de niveau > n et le toit**
-  (en vue du rez-de-chaussée, tout l'étage est masqué) ; masquer les nœuds `userData.masquable === true` de
-  **toutes les zones du niveau n** ; vue extérieure : tout visible. Sans mur intérieur, la vue d'une zone montre aussi
-  les zones voisines du même niveau : c'est voulu (plateau ouvert) ; la caméra cadre R (`__camera_cible`,
-  `cadrage_m`).
-- **Lumières et plateau ouvert** : les lumières d'une zone éclairent tout le plateau (aucun mur ne les arrête).
-  P05 compte les lumières **par niveau**, pas par zone, pour tenir le budget de lumières temps réel.
-- **Caméra intérieure** : orthographique, position = `__camera_cible` + `vers_camera` × d, cadre de hauteur
-  `cadrage_m` ; vue extérieure : orbite à 360°.
+- `maison.json` est la carte des scènes (pièces, style en coupe, caméras, extérieur) ; P02 peut le lire tel quel,
+  mais tout ce qui sert à l'affichage est aussi dans les extras des GLB.
+- **Caméra** : orthographique. Pour une scène : cible = position de `__camera_cible`, position = cible +
+  direction (`THREE.Spherical(d, (90 − elevation_deg)°, azimut_deg°)`, comme 3D gestion) ; hauteur visible du cadre
+  = `ortho_hauteur` (`camera.top − camera.bottom`, largeur selon le format de l'écran). Calculé pour un 16:9 avec
+  8 % de marge : sur un écran plus étroit, élargir `ortho_hauteur` pour garder la largeur.
+- **Navigation** (comme 3D gestion, codée en P02) : vue d'ensemble au démarrage (`exterieur__camera_cible`) ;
+  transitions animées de la caméra, barre en bas, flèches et Échap. **De l'extérieur vers une pièce** : glissement
+  de la caméra vers `exterieur__entree_<pièce>` (cible = position de l'empty, vue = ses extras), **fondu**, chargement
+  ou affichage de la pièce, caméra de `<pièce>__camera_cible`. Retour : fondu, puis vue d'ensemble.
+- **Plus aucun mur à masquer** : le côté caméra n'est pas modélisé (style « mur coupé »).
+- **LED** : `__led` (matériau émissif) et les lumières `__lumiere_led_*` sont **pilotées par l'ambiance** :
+  allumées si l'ambiance courante est dans `userData.ambiances` (crépuscule, nuit), éteintes sinon
+  (`emissiveIntensity` = 0 et lumière `visible = false`). L'intensité de départ est `userData.intensite` ; un léger
+  bloom en post-traitement est possible mais facultatif.
+- **Personnage** : il apparaît dans la pièce affichée, à `__wp_apparition`, et circule par le graphe des `__wp_*`
+  (`userData.voisins`).
 - **Zones de clic** : `mesh.visible = false`, gardées dans le lancer de rayons (le `Raycaster` de three ne teste
   pas `visible`), `userData.cliquable`.
-- **Points de passage** : graphe des `__wp_*` par `userData.voisins` (et `zone_voisine` pour relier deux zones
-  d'un même plateau) ; le personnage va au point de la zone montrée par la caméra.
 - **Objets animés** : animer le nœud `__anim_*` lui-même, autour de son origine, axe `userData.axe_gltf` ;
   son échelle vaut 1.
 - **Ancres** : poser un plan ou une texture (enseigne KEVIN HOUSE, titres) sur `__ancre_*`, face au lecteur

@@ -510,6 +510,17 @@ def pbr_materiau(nom, textures=None, couleur=None, rugosite=0.8, image_ao=None):
     return m
 
 
+def materiau_emissif(nom, couleur, intensite, rugosite=0.4):
+    """Matériau émissif (bande LED, A00b) : Principled BSDF dont l'émission (couleur hex sRGB × intensité) est
+    exportée en glTF comme emissiveFactor (+ KHR_materials_emissive_strength au-delà de 1). Reste un matériau PBR
+    standard (pas d'unlit) ; l'application règle l'intensité selon l'ambiance (extras du nœud `__led`)."""
+    m = pbr_materiau(nom, couleur=couleur, rugosite=rugosite)
+    bsdf = m.node_tree.nodes["BSDF"]
+    bsdf.inputs["Emission Color"].default_value = palette.hex_vers_lineaire(couleur)
+    bsdf.inputs["Emission Strength"].default_value = intensite
+    return m
+
+
 def avec_ao(m, image_ao, suffixe):
     """Copie du matériau `m` avec l'AO propre à un objet (un matériau par objet et par matériau de base)."""
     copie = m.copy()

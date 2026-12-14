@@ -2,6 +2,46 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-14 — A00b Socle v2 : trois pièces en coupe et scène extérieure
+
+**Résumé.** Passage du socle en **version 2** (décisions de Kévin) : plus de maison à deux étages, mais **trois
+pièces indépendantes** (salon 6 × 7 m, bureau 4,5 × 4,5 m, chambre 5 × 5 m), chacune dans sa scène, son GLB et
+son repère (origine au centre du sol fini), en diorama **« mur coupé »** : deux murs de fond (nord, ouest) de
+0,3 × 2,8 m posés hors de l'emprise, chapeau brun #3B2A22 en nœud séparé, bande LED émissive #FFA957 (≈ 2 700 K)
+sous le chapeau, sol bois uni sur une dalle de 0,2 m visible sur les bords coupés (sud, est), chanfreins de 1 cm.
+Plus une **scène extérieure** provisoire (volume 6 × 5 m, deux étages suggérés, toit violet, sol plat) avec la
+caméra de vue d'ensemble, une entrée par pièce et l'ancre de l'enseigne. `maison.json` version 2, `lib/maison.py`
+réécrit (pièces, éléments, ouvertures, cadrage `ortho_hauteur`, contrôles v2), `verification.py` au contrat v2,
+`materiaux.materiau_emissif`, `reconstruire.sh` (chaîne `a00b_test`, `--zero` limité à ses produits).
+`a00_test.py` (v1) gardé mais retiré de la chaîne. Maquettes `export/{salon,bureau,chambre,exterieur}_test.glb`,
+8 aperçus `apercus/a00b/`. Détail : `docs/rapports/A00b.md`.
+
+**Commande** (deux exécutions, la première avec `--zero` → mêmes SHA-256 pour les 4 GLB et les 8 PNG) :
+
+```bash
+bash assets-3d/reconstruire.sh --zero
+```
+
+**Triangles / poids / mémoire** : structure 216 triangles par pièce (statique 140, chapeau 56, LED 20), 164 pour
+l'extérieur (budget 3 000) · GLB 185 552 / 186 952 / 186 600 o (pièces), 364 540 o (extérieur) ; budget 1,5 Mo ·
+mémoire graphique 28,0 Mo par pièce (5 images 1024²), 39,1 Mo pour l'extérieur ; total des trois pièces 559 104 o
+et 84 Mo si toutes résidentes (à surveiller).
+
+**Caméras** (azimut 45°, élévation 30°, 16:9, marge 8 %) : `ortho_hauteur` salon 8,817 m, bureau 7,134 m,
+chambre 7,554 m, extérieur 11,406 m ; cible à Z 1,422 m dans les pièces (centrage vertical), 3,286 m dehors.
+Élévation de 30° confirmée par Kévin (la pièce occupe ≈ 61 % de la largeur du 16:9 : accepté).
+
+**Écarts / leçons**
+- `appliquer_modificateurs` remplace le maillage de l'objet : relire `obj.data` après (sinon « StructRNA of type
+  Mesh has been removed »).
+- La différence booléenne EXACT ajoute un emplacement de matériau vide (outil sans matériau) : nettoyé avant
+  la cuisson (`nettoyer_emplacements`).
+- Lampes d'aperçu posées au centre de la bande LED (volume fermé) : elles s'y occultaient (`led_nuit` noir) ;
+  avancées de 4 cm.
+- `avec_ao` nomme les copies `MAT_<matériau>__<scène>_<rôle>` (sinon `.001`, `.002` d'une pièce à l'autre).
+- L'AO du chapeau a une moyenne de 0,44 sur l'image : îlots fins dans une texture 1024² surtout vide (valeur
+  plancher). 5,6 Mo de mémoire pour peu de texels : piste d'optimisation (AO plus petite).
+
 ## 2026-12-14 — A00 Socle et plan des assets 3D
 
 **Résumé.** Règles (`CONVENTIONS.md` §1 à §12), plan des deux niveaux (`maison.json` version 1, lu par

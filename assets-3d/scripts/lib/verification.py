@@ -2,14 +2,18 @@
 (CONVENTIONS §10). Lancé par reconstruire.sh, une fois par pièce.
 
   blender.exe -b --factory-startup --python-exit-code 1 --python assets-3d/scripts/lib/verification.py -- \
-      assets-3d/export/piece_test.glb --brut assets-3d/export/brut/piece_test.glb --piece piece_test \
-      --emprise-de bureau --wp 2 --lumieres 1 --zones 1 --anims 1 --masquables sud,est
+      assets-3d/export/salon_test.glb --brut assets-3d/export/brut/salon_test.glb --piece salon \
+      --wp 2 --lumieres 2 --zones 1 --anims 0
 
+Contrat v2 (maison.json version 2) : une scène par pièce (salon, bureau, chambre) et une scène extérieure.
 Contrôles (ERREUR au premier écart, code de retour 1 à la fin s'il y en a eu) :
-  1. contrat de nommage (§5) : une scène, une seule racine `<piece>__racine` avec ses extras (piece, niveau,
+  1. contrat de nommage (§5) : une scène, une seule racine `<piece>__racine` avec ses extras (piece, scene,
      maison_version = maison.json, emprise = maison.json) ; tous les nœuds `<piece>__<rôle>`, sans doublon, rôle
-     connu ; `__statique` maillé ; `__mur_<côté>` maillés, `masquable` = true, côtés attendus ; `__camera_cible`
-     sans maillage avec `vers_camera` ; `__wp_*` (nombre minimal, extras `wp`, `voisins` existants) ;
+     connu ; `__statique` maillé ; pièce : `__chapeau` maillé et `__led` maillé (extras led = true, ambiances,
+     matériau émissif) ; `__camera_cible` sans maillage avec azimut_deg, elevation_deg, ortho_hauteur égaux au
+     calcul de maison.py ; `__wp_*` (nombre minimal, `__wp_apparition` pour une pièce, extras `wp`, `voisins`
+     existants) ; extérieur : `__entree_<pièce>` (une par pièce de maison.json, extras piece, azimut_deg,
+     elevation_deg, ortho_hauteur) ;
      `__lumiere_*` (type point / spot / zone, couleur hex, puissance > 0) ; `__zone_clic*` maillé, `cliquable` ;
      `__anim_*` maillé, sans enfant, POSITION float32, échelle 1, origine identique au brut à 1 mm près ;
      `__ancre_*` et `__slot_*` sans maillage ;
@@ -17,7 +21,7 @@ Contrôles (ERREUR au premier écart, code de retour 1 à la fin s'il y en a eu)
   3. matériaux PBR métal/rugosité (métal = 0) ; textures WebP ; occlusion sur TEXCOORD_1 et attribut présent ;
   4. textures décodées : taille, mémoire graphique estimée (RGBA8 + mipmaps = 4 o/px × 4/3), couleur moyenne des
      couleurs de base, convention des normales (OpenGL : corrélation avec la carte de hauteur du cache, C09) ;
-  5. budgets : triangles de la structure (statique + murs), taille du fichier, mémoire graphique ;
+  5. budgets : triangles de la structure (statique + chapeau + led), taille du fichier, mémoire graphique ;
   6. réimport du brut et de l'optimisé dans des scènes vides : mêmes objets, mêmes triangles, mêmes boîtes
      englobantes monde à 1 mm près, origines des `__anim_*` identiques à 1 mm près.
 """
@@ -39,9 +43,11 @@ import pbr  # noqa: E402
 ASSETS = os.path.normpath(os.path.join(ICI, "..", ".."))
 CACHE = os.path.join(ASSETS, "blend", "textures")
 TOLERANCE_M = 0.001
-ROLES = ("racine", "statique", "mur_", "camera_cible", "wp_", "lumiere_", "zone_clic", "anim_", "ancre_", "slot_")
+ROLES = ("racine", "statique", "chapeau", "led", "camera_cible", "wp_", "lumiere_", "zone_clic", "anim_", "ancre_",
+         "slot_", "entree_")
 TYPES_LUMIERE = ("point", "spot", "zone")
 EXTENSIONS_REQUISES = {"EXT_meshopt_compression", "KHR_mesh_quantization", "EXT_texture_webp"}
+TOLERANCE_CAMERA = 1e-3
 erreurs = []
 
 
@@ -60,9 +66,9 @@ def arguments():
     def val(nom, defaut=None):
         return args[args.index(nom) + 1] if nom in args else defaut
     return {
-        "glb": args[0], "brut": val("--brut"), "piece": val("--piece"), "emprise_de": val("--emprise-de"),
+        "glb": args[0], "brut": val("--brut"), "piece": val("--piece"),
         "wp": int(val("--wp", 1)), "lumieres": int(val("--lumieres", 0)), "zones": int(val("--zones", 0)),
-        "anims": int(val("--anims", 0)), "masquables": [c for c in val("--masquables", "").split(",") if c],
+        "anims": int(val("--anims", 0)),
         "budget_structure": int(val("--budget-structure", 3000)),
         "taille_max": int(val("--taille-max", 1_500_000)),
         "memoire_max_mo": float(val("--memoire-max-mo", 64)),
@@ -160,9 +166,15 @@ def controler_contrat(g, a):
 
     # racine
     ex = noeuds[racines[0]].get("extras", {})
-    p = maison.piece(a["emprise_de"] or piece)
-    attendu = {"piece": piece, "niveau": p["niveau"], "maison_version": maison.version(),
-               "emprise": {"x": list(p["x"]), "y": list(p["y"])}}
+    exterieur = piece == "exterieur"
+    if exterieur:
+        e = maison.exterieur()
+        emprise, camera = e["emprise"], e["camera"]
+    else:
+        p = maison.piece(piece)
+        emprise, camera = {"x": list(p["x"]), "y": list(p["y"])}, maison.camera_piece(piece)
+    attendu = {"piece": piece, "scene": piece, "maison_version": maison.version(),
+               "emprise": {"x": list(emprise["x"]), "y": list(emprise["y"])}}
     def normal(v):   # 1 et 1.0 sont le même nombre (l'exporteur écrit les flottants entiers sans décimale)
         if isinstance(v, dict):
             return {k: normal(x) for k, x in v.items()}
@@ -188,27 +200,52 @@ def controler_contrat(g, a):
 
     if len(un("statique", True)) != 1:
         erreur("un seul __statique attendu")
-    murs = un("mur", True)
-    cotes = sorted(noeuds[i]["name"].split("__mur_")[1] for i in murs)
-    if sorted(a["masquables"]) != cotes:
-        erreur(f"murs masquables : {cotes} (attendu {sorted(a['masquables'])})")
-    for i in murs:
-        if noeuds[i].get("extras", {}).get("masquable") is not True:
-            erreur(f"{noeuds[i]['name']} : extra masquable = true absent")
-    ok(f"murs masquables : {cotes}")
+    chapeau, led = un("chapeau", True), un("led", True)
+    if exterieur:
+        if chapeau or led:
+            erreur("l'extérieur n'a ni __chapeau ni __led")
+    else:
+        if len(chapeau) != 1 or len(led) != 1:
+            erreur(f"__chapeau ({len(chapeau)}) et __led ({len(led)}) : un de chaque attendu")
+        else:
+            exl = noeuds[led[0]].get("extras", {})
+            if exl.get("led") is not True or not exl.get("ambiances"):
+                erreur(f"__led : extras led = true et ambiances attendus ({exl})")
+            mats_led = [g["materials"][pr["material"]] for pr in g["meshes"][noeuds[led[0]]["mesh"]]["primitives"]]
+            emissif = all(max(m.get("emissiveFactor", [0, 0, 0])) > 0 for m in mats_led)
+            force = [m.get("extensions", {}).get("KHR_materials_emissive_strength", {}).get("emissiveStrength", 1.0)
+                     for m in mats_led]
+            if not emissif:
+                erreur("__led : matériau sans émission (emissiveFactor nul)")
+            else:
+                ok(f"chapeau {noeuds[chapeau[0]]['name']} · led {noeuds[led[0]]['name']} : extras "
+                   f"{json.dumps(exl, ensure_ascii=False)} · émissif {[m.get('emissiveFactor') for m in mats_led]} "
+                   f"× {force}")
     cam = un("camera_cible", False)
     if len(cam) != 1:
         erreur("un seul __camera_cible attendu")
     else:
-        exc = noeuds[cam[0]].get("extras", {})
-        if len(exc.get("vers_camera", [])) != 3 or not exc.get("cadrage_m"):
-            erreur(f"__camera_cible : extras vers_camera / cadrage_m manquants ({exc})")
+        n = noeuds[cam[0]]
+        exc = n.get("extras", {})
+        manquants = [k for k in ("azimut_deg", "elevation_deg", "ortho_hauteur") if k not in exc]
+        if manquants:
+            erreur(f"__camera_cible : extras {manquants} manquants ({exc})")
         else:
-            ok(f"camera_cible : {json.dumps(exc, ensure_ascii=False)}")
+            ecarts = [abs(float(exc[k]) - float(camera[k])) for k in ("azimut_deg", "elevation_deg", "ortho_hauteur")]
+            t = n.get("translation", [0, 0, 0])
+            cible_gltf = (camera["cible"][0], camera["cible"][2], -camera["cible"][1])
+            ecart_pos = max(abs(x - y) for x, y in zip(t, cible_gltf))
+            if max(ecarts) > TOLERANCE_CAMERA or ecart_pos > TOLERANCE_CAMERA:
+                erreur(f"__camera_cible : {exc} / position {t} (maison.py : {camera})")
+            else:
+                ok(f"camera_cible : {json.dumps(exc, ensure_ascii=False)} · position glTF "
+                   f"{[round(x, 3) for x in t]} = maison.py")
     wps = un("wp", False)
     noms_wp = {noeuds[i].get("extras", {}).get("wp") for i in wps}
     if len(wps) < a["wp"]:
         erreur(f"{len(wps)} points de passage (au moins {a['wp']})")
+    if not exterieur and "apparition" not in noms_wp:
+        erreur("__wp_apparition absent (point d'apparition du personnage)")
     for i in wps:
         exw = noeuds[i].get("extras", {})
         if exw.get("wp") != noeuds[i]["name"].split("__wp_")[1]:
@@ -235,6 +272,21 @@ def controler_contrat(g, a):
             erreur(f"{noeuds[i]['name']} : extra cliquable = true absent")
     un("ancre", False)
     un("slot", False)
+    entrees = un("entree", False)
+    if exterieur:
+        vues = {}
+        for i in entrees:
+            exe = noeuds[i].get("extras", {})
+            if exe.get("piece") not in maison.pieces() or any(k not in exe for k in
+                                                              ("azimut_deg", "elevation_deg", "ortho_hauteur")):
+                erreur(f"{noeuds[i]['name']} : extras d'entrée invalides {exe}")
+            vues[exe.get("piece")] = exe
+        if sorted(vues) != sorted(maison.pieces()):
+            erreur(f"entrées : {sorted(vues)} (une par pièce attendue : {sorted(maison.pieces())})")
+        else:
+            ok(f"entrées : {json.dumps(vues, ensure_ascii=False, sort_keys=True)}")
+    elif entrees:
+        erreur("une pièce n'a pas de __entree_ (réservé à l'extérieur)")
     anims = un("anim", True)
     if len(anims) < a["anims"]:
         erreur(f"{len(anims)} objets animés (au moins {a['anims']})")
@@ -279,7 +331,7 @@ def controler_materiaux(g, binaire, a):
         erreur(f"extensions requises manquantes : {sorted(EXTENSIONS_REQUISES - requises)}")
     else:
         ok("extensions requises (meshopt, quantification, WebP)")
-    interdites = {"KHR_materials_unlit", "KHR_lights_punctual"} & utilisees
+    interdites = {"KHR_materials_unlit", "KHR_lights_punctual"} & utilisees     # émissif autorisé (LED)
     if interdites or g.get("cameras"):
         erreur(f"interdit : {sorted(interdites)} caméras {len(g.get('cameras', []))}")
     else:
@@ -372,7 +424,7 @@ def main():
 
     tri = {g["nodes"][i]["name"]: triangles_maillage(g, g["nodes"][i]["mesh"])
            for i in range(len(g["nodes"])) if "mesh" in g["nodes"][i]}
-    structure = sum(v for k, v in tri.items() if k.endswith("__statique") or "__mur_" in k)
+    structure = sum(v for k, v in tri.items() if k.split("__", 1)[1] in ("statique", "chapeau", "led"))
     print("TRIANGLES " + " · ".join(f"{k.split('__', 1)[1]} {v}" for k, v in tri.items())
           + f" · total {sum(tri.values())} · structure {structure} / budget {a['budget_structure']}")
     if structure > a["budget_structure"]:
