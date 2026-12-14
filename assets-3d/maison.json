@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "description": "Plan de Kevin's Room (A00) : maison de 10 x 7 m à deux niveaux. Coordonnées de Blender (X vers l'est, Y vers le nord, Z vers le haut), en mètres. Origine : centre de l'emprise, au sol fini du rez-de-chaussée. Chaque niveau est un plateau ouvert, sans aucun mur intérieur (décision de Kévin, 2026-12-14). Les « pièces » sont des zones : emprise, niveau, couleur de sol, cible de caméra, points de passage, lumières ; une zone = un GLB, construit à son étape. Les seuls murs sont les murs extérieurs (20 cm) ; chaque tronçon appartient à la seule zone qu'il borde. Lire CONVENTIONS.md §3 et §4.",
+  "unite": "m",
+  "axes": {
+    "blender": "X est, Y nord, Z haut",
+    "gltf": "x = X, y = Z, z = -Y (export +Y up)",
+    "nord": "+Y Blender = -z glTF"
+  },
+  "origine": "centre de l'emprise, sol fini du rez-de-chaussée (Z = 0) ; l'île sera posée sous la maison en phase 3",
+  "emprise": { "x": [-5.0, 5.0], "y": [-3.5, 3.5] },
+  "murs": {
+    "exterieur_epaisseur": 0.2,
+    "chanfrein_structure": 0.0
+  },
+  "niveaux": [
+    { "id": 0, "nom": "rdc", "sol_z": 0.0, "hauteur_sous_plafond": 2.8, "dalle_epaisseur": 0.2 },
+    { "id": 1, "nom": "etage", "sol_z": 3.0, "hauteur_sous_plafond": 2.8, "dalle_epaisseur": 0.2 }
+  ],
+  "camera_interieure": {
+    "description": "Isométrique vraie, placée au sud-est (+X, -Y) et au-dessus. Tronçons de murs extérieurs nord et ouest d'une zone : murs de fond, toujours visibles. Tronçons sud et est : masquables.",
+    "rotation_blender_deg": [54.736, 0.0, 45.0],
+    "vers_camera_blender": [0.57735, -0.57735, 0.57735],
+    "vers_camera_gltf": [0.57735, 0.57735, 0.57735],
+    "murs_de_fond": ["nord", "ouest"],
+    "murs_masquables": ["sud", "est"]
+  },
+  "pieces": [
+    {
+      "nom": "salon", "niveau": 0, "x": [-5.0, 1.0], "y": [-3.5, 3.5],
+      "glb": "salon.glb", "etape": "A01", "couleur_plan": "#D9B68C",
+      "description": "Pièce principale, entrée au sud, grande fenêtre à l'ouest."
+    },
+    {
+      "nom": "bureau", "niveau": 0, "x": [1.0, 5.0], "y": [-3.5, 0.5],
+      "glb": "bureau.glb", "etape": "à fixer", "couleur_plan": "#9FBBD0",
+      "description": "Zone bureau (jeux vidéo, guitare ?), ouverte sur le salon."
+    },
+    {
+      "nom": "escalier", "niveau": 0, "x": [1.0, 5.0], "y": [0.5, 3.5],
+      "glb": "escalier.glb", "etape": "à fixer", "couleur_plan": "#B8A5D6",
+      "description": "Zone de l'escalier : volée droite le long du mur nord, départ côté salon."
+    },
+    {
+      "nom": "chambre", "niveau": 1, "x": [-5.0, 1.0], "y": [-3.5, 3.5],
+      "glb": "chambre.glb", "etape": "à fixer", "couleur_plan": "#E3A9A0",
+      "description": "Chambre, partie « About me », au-dessus du salon."
+    },
+    {
+      "nom": "palier", "niveau": 1, "x": [1.0, 5.0], "y": [0.5, 3.5],
+      "glb": "palier.glb", "etape": "à fixer", "couleur_plan": "#CFC79A",
+      "description": "Palier au-dessus de l'escalier, avec la trémie et son garde-corps ; ouvert sur la chambre et la réserve."
+    },
+    {
+      "nom": "reserve", "niveau": 1, "x": [1.0, 5.0], "y": [-3.5, 0.5],
+      "glb": "reserve.glb", "etape": "phase 2", "couleur_plan": "#BDBDBD",
+      "description": "Zone de 4 x 4 m au-dessus du bureau, réservée : usage choisi en phase 2. Ouverte sur le palier et la chambre."
+    }
+  ],
+  "ouvertures": [
+    {
+      "nom": "porte_entree", "type": "porte", "niveau": 0, "plan": { "axe": "y", "valeur": -3.5 },
+      "centre": -2.0, "largeur": 1.0, "hauteur": 2.2, "allege": 0.0, "pieces": ["salon", "exterieur"]
+    },
+    {
+      "nom": "fenetre_salon", "type": "fenetre", "niveau": 0, "plan": { "axe": "x", "valeur": -5.0 },
+      "centre": 0.0, "largeur": 2.0, "hauteur": 1.4, "allege": 0.9, "pieces": ["salon", "exterieur"],
+      "note": "Trou seul ; la fenêtre est modélisée en A01."
+    }
+  ],
+  "escalier": {
+    "piece": "escalier",
+    "type": "volée droite",
+    "contremarches": 15,
+    "giron": 0.235,
+    "largeur": 0.9,
+    "depart_x": 1.05,
+    "y": [2.35, 3.25],
+    "sens": "+x",
+    "blondel_min": 0.60,
+    "blondel_max": 0.65,
+    "echappee_min": 2.0,
+    "description": "Départ à X = 1,05 (5 cm après la limite avec le salon) ; montée vers l'est ; arrivée dans l'axe sur le palier (0,46 m devant le mur est). 15 contremarches de 20 cm (choix de Kévin, A00 ; 16 × 18,75 cm laissait 0,225 m)."
+  },
+  "tremie": {
+    "niveau": 1, "piece": "palier", "x": [1.70, 4.34], "y": [2.35, 3.3],
+    "description": "Trou dans la dalle du palier au-dessus de la volée. Bord ouest calculé pour l'échappée (voir escalier.echappee_min), bord est = nez de la dernière contremarche.",
+    "garde_corps": {
+      "piece": "palier", "hauteur": 1.0, "epaisseur": 0.05, "cotes": ["ouest", "sud"],
+      "description": "Proposition A00, à valider à l'œil par Kévin : volume plein de 1,0 m posé sur la dalle, au bord de la trémie. Nord : longe le mur extérieur, rien à ajouter. Est : arrivée de la volée, laissée ouverte. Appartient à la zone palier (dans palier__statique)."
+    }
+  },
+  "toit": {
+    "glb": "toit.glb",
+    "type": "deux pans",
+    "pente_deg": 35.0,
+    "faitage": "x",
+    "debord_egout": 0.3,
+    "debord_pignon": 0.3,
+    "epaisseur": 0.12,
+    "chanfrein": 0.02,
+    "description": "Repose sur le haut des murs de l'étage (sol de l'étage + hauteur sous plafond). Le dessous des pans passe par l'arête extérieure du haut des murs gouttereaux (nord et sud). Pignons est et ouest en briques, dans toit.glb."
+  }
+}

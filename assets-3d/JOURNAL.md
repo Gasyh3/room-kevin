@@ -2,6 +2,66 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-14 — A00 Socle et plan des assets 3D
+
+**Résumé.** Règles (`CONVENTIONS.md` §1 à §12), plan des deux niveaux (`maison.json` version 1, lu par
+`lib/maison.py` : aucune dimension de la maison dans les scripts), bibliothèque `scripts/lib/` (outils, maison,
+materiaux, cuisson, pbr, palette, export, apercu, verification, optimiser.sh + optimiser.mjs), chaîne
+`reconstruire.sh` (`--zero`). **Plateaux ouverts** (décision de Kévin, 2026-12-14) : aucun mur intérieur, les
+pièces sont des zones (emprise, niveau, sol, caméra, points de passage, lumières) ; seuls murs : les murs
+extérieurs, chaque tronçon à une seule zone. Maquette `scripts/a00_test.py` : toute la maison en volumes simples
+(murs extérieurs percés de la porte d'entrée et de la fenêtre, dalles, trémie avec garde-corps ouest et sud de
+1,0 m, volée droite de 15 marches, toit à deux pans), briques teintées blanc cassé, toit violet, intérieurs gris,
+un sol coloré par zone ; pièce test
+`export/piece_test.glb` (emprise du bureau) selon le contrat ; 6 aperçus `apercus/a00/`. Détail :
+`docs/rapports/A00.md`.
+
+**Commande** (deux exécutions, la première avec `--zero` → mêmes SHA-256 pour le GLB et les 6 PNG) :
+
+```bash
+bash assets-3d/reconstruire.sh --zero
+```
+
+**Triangles / poids** : structure de `piece_test` 36 (budget 3 000 ; 76 avec les cloisons), `piece_test`
+complet 60 ; maquette complète 548 (744 avec les cloisons) · `export/piece_test.glb` 248 972 o (brut
+4 152 928 o, budget 1,5 Mo) · mémoire graphique des textures 44,7 Mo (8 images 1024² en WebP, cible 64 Mo).
+
+**Raccords** (plan et géométrie) : par niveau, sols et plafonds = 63,36 m² (60,852 avec la trémie), chevauchement
+0, façades continues (7 tronçons par niveau), aucun mur en double.
+
+**Couleurs mesurées** (moyenne linéaire, = mipmap du GPU) : mur #CCC0B1 → **#E3DED6** (corrélation des clartés
+1,0000, contraste des joints 1,110 → 1,109, 0 % écrêté ; #E3DED6 relu après WebP) ; toit #DD7048 → **#6E4A9E**.
+
+**Escalier** : 15 × 20 cm, giron 23,5 cm, 2h + g = 0,635 m ; volée de 3,29 m dans 3,75 m utiles, arrivée dans
+l'axe (0,46 m devant le mur est) ; trémie X 1,70 → 4,34, échappée 2,047 m. Choix de Kévin : la première version
+(16 × 18,75 cm) arrivait à 0,225 m du mur est, avec une sortie latérale.
+
+**Écarts**
+- `optimiser.mjs` (repris du projet frère) au lieu de `--compress meshopt` : la CLI ne sait pas exclure un
+  maillage de la quantification ; `__anim_*` en float32, origine identique au brut (0,000 mm).
+- Zones ajoutées au plan : `palier` et `reserve` (étage) ont leur entrée et leur GLB prévu. `porte_chambre`
+  (ajoutée d'abord parce qu'une cloison fermait la chambre) a disparu avec les cloisons, comme les deux
+  ouvertures intérieures du RDC.
+- Garde-corps : proposition (côtés ouest et sud ; côté est laissé ouvert pour l'arrivée de la volée), à valider
+  à l'œil.
+- `c04_test.py` : métadonnées PNG coupées (rendu après l'export) ; GLB C04 et C09 inchangés (SHA-256 comparés).
+- Structure à arêtes vives (chanfrein seulement sur le toit et les objets).
+
+**Leçons**
+1. `Mesh.materials.clear()` remet à 0 l'indice de matériau de chaque face : remplacer les emplacements un par un
+   (`materials[i] = m`). Sinon un mur extérieur perd ses briques sans erreur.
+2. Le plafond (surface à une face tournée vers le bas) n'est pas vu d'au-dessus, mais **projette une ombre** :
+   dans une vue en coupe l'intérieur est dans le noir. Aperçus : `use_backface_culling_shadow` ; application :
+   `shadowSide = FrontSide` (à trancher).
+3. Une caméra de plan posée dans l'épaisseur des murs ne voit rien d'eux (faces arrière masquées) : faces arrière
+   rendues en gris foncé pour figurer la coupe.
+4. Les boîtes englobantes des textes Blender (FONT) ne sont à jour qu'après `view_layer.update()`.
+5. Blender exporte 1.0 en `1` dans les extras : comparer les nombres, pas leur écriture JSON.
+6. Une empreinte d'idempotence doit couvrir la géométrie (sommets, faces, matériaux), pas seulement les noms :
+   la première version n'a pas vu le changement d'escalier.
+7. Raccords entre GLB voisins : les contrôler par calcul (aire totale = attendu et chevauchement nul) sur le plan
+   **et** sur la géométrie construite ; un aperçu ne montre pas un recouvrement de 1 mm.
+
 ## 2026-12-13 — C09 Cuisson et compression PBR (briques peintes, tuiles teintées violet)
 
 **Résumé.** Décor C04 (sol 3 × 3 m, mur 2 × 2,5 m, toit à deux pans) refait en réaliste PBR. Mur

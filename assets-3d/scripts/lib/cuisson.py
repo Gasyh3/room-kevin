@@ -200,3 +200,64 @@ def cuire_ao(objets, nom_uv, prefixe, dossier, taille, reglages=AO_DEFAUT):
         o.data.materials.clear()
         bpy.data.materials.remove(m)
     return images
+
+
+# ------------------------------------------------------------------ A00 (ajout ; rien de ce qui précède n'a changé)
+
+def ao_objets(objets, nom_uv, prefixe, dossier, taille, reglages=AO_DEFAUT, collections_visibles=None):
+    """AO propre à chaque objet (méthode de C09), pour des objets à PLUSIEURS matériaux.
+
+    - Les objets s'occultent entre eux ; tout ce qui n'est pas dans `collections_visibles` (noms de collections
+      de premier niveau) est masqué au rendu pendant la cuisson (une maquette posée au même endroit fausserait
+      l'AO). Les zones de clic doivent être masquées par l'appelant (hide_render).
+    - Chaque emplacement de matériau est remplacé, le temps de la cuisson, par un diffus blanc OPAQUE portant
+      l'image cible (un matériau transparent ou « Is Camera Ray » donnerait AO = 1 partout) ; les matériaux
+      d'origine sont remis ensuite, dans le même ordre (les indices de faces ne bougent pas).
+    - Résultat traité (plancher, flou), écrit en PNG dans `dossier`, puis RELU depuis le PNG.
+    Renvoie {rôle: image}."""
+    scene = bpy.context.scene
+    regler_cycles(scene, reglages["echantillons"], reglages["distance"])
+    caches = []
+    if collections_visibles is not None:
+        for c in scene.collection.children:
+            if c.name not in collections_visibles and not c.hide_render:
+                c.hide_render = True
+                caches.append(c)
+    origine = {}
+    images = {}
+    for role, o in objets.items():
+        o.data.uv_layers.active = o.data.uv_layers[nom_uv]
+        img = image(f"{prefixe}_{role}_ao_cuisson", taille, non_couleur=True)
+        m = materiau_opaque_cible(f"CUISSON_ao_{prefixe}_{role}", img)
+        # Remplacement emplacement par emplacement : materials.clear() remettrait à 0 l'indice de matériau de
+        # chaque face (piège rencontré en A00).
+        origine[role] = list(o.data.materials)
+        if not o.data.materials:
+            o.data.materials.append(m)
+        for i in range(len(o.data.materials)):
+            o.data.materials[i] = m
+        images[role] = img
+    res = {}
+    for role, o in objets.items():
+        cuire([o], "AO")
+        mini, moy = traiter_ao(images[role], reglages["plancher"], reglages["flou"])
+        chemin = enregistrer(images[role], dossier, f"{prefixe}_{role}_ao.png")
+        print(f"[cuisson] AO {prefixe} {role} : min {mini:.3f} moyenne {moy:.3f} -> {os.path.basename(chemin)}")
+        if mini > 0.95:
+            erreur(f"AO {prefixe} {role} uniforme (min {mini:.3f}) : rayons non occultés ?")
+    for role, o in objets.items():
+        m = o.data.materials[0]
+        if origine[role]:
+            for i, mo in enumerate(origine[role]):
+                o.data.materials[i] = mo
+        else:
+            o.data.materials.pop()
+        bpy.data.materials.remove(m)
+        bpy.data.images.remove(images[role])
+        img = bpy.data.images.load(os.path.join(dossier, f"{prefixe}_{role}_ao.png"), check_existing=False)
+        img.name = f"{prefixe}_{role}_ao"
+        img.colorspace_settings.name = "Non-Color"
+        res[role] = img
+    for c in caches:
+        c.hide_render = False
+    return res

@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Reconstruit les assets 3D de Kevin's Room (CONVENTIONS §1, §9, §10) :
+#   1. les scripts Blender aXX dans l'ordre (chacun écrit son .blend, ses aperçus et export/brut/<pièce>.glb) ;
+#   2. l'optimisation de chaque GLB brut vers export/<pièce>.glb (scripts/lib/optimiser.sh : gltf-transform
+#      optimize sans compression de géométrie, textures WebP, puis optimiser.mjs : meshopt, __anim_* en float32) ;
+#   3. la vérification de chaque GLB optimisé par réimport (scripts/lib/verification.py) et `inspect` ;
+#   4. le contrôle des aperçus (≤ 600 Ko) et les SHA-256 de tout ce qui est produit.
+# S'arrête au premier problème (code de retour ≠ 0). c04.sh et c09.sh restent à part (tests de cadrage).
+#
+# Usage, depuis n'importe quel dossier (WSL2) :
+#   bash assets-3d/reconstruire.sh           # reconstruction (textures répétables lues dans le cache si valides)
+#   bash assets-3d/reconstruire.sh --zero    # supprime d'abord tout ce que produisent les étapes aXX, puis reconstruit
+# Blender : variable BLENDER si l'emplacement par défaut ne convient pas.
+# Journaux : assets-3d/controle/journaux/ (non versionnés).
+
+set -euo pipefail
+
+GLTF_TRANSFORM_VERSION="4.5.1"   # @gltf-transform/cli, épinglée (même version dans scripts/lib/optimiser.sh)
+
+ICI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ICI/.."   # racine du dépôt : chemins relatifs passés à Blender (il voit \\wsl.localhost\...)
+
+if [[ -z "${BLENDER:-}" ]]; then
+  for candidat in \
+      "/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" \
+      "$(command -v blender || true)"; do
+    if [[ -n "$candidat" && -x "$candidat" ]]; then BLENDER="$candidat"; break; fi
+  done
+fi
+[[ -n "${BLENDER:-}" ]] || { echo "ERREUR Blender introuvable : définir BLENDER" >&2; exit 1; }
+version_blender="$("$BLENDER" --version 2>/dev/null | head -1 | tr -d '\r')"
+[[ "$version_blender" =~ ^Blender\ 5\. ]] || { echo "ERREUR Blender 5.x attendu, trouvé : $version_blender" >&2; exit 1; }
+if command -v ktx > /dev/null 2>&1; then KTX="$(ktx --version 2>&1 | head -1)"; else KTX="absent"; fi
+echo "=== $version_blender · @gltf-transform/cli $GLTF_TRANSFORM_VERSION · node $(node --version) · ktx $KTX"
+
+JOURNAUX="assets-3d/controle/journaux"
+BRUT="assets-3d/export/brut"
+EXPORT="assets-3d/export"
+
+# Scripts Blender, dans l'ordre.
+SCRIPTS=(
+  a00_test
+)
+# Pièces exportées (un GLB par pièce), dans l'ordre d'optimisation et de vérification, avec leurs attentes
+# (arguments de verification.py). Un GLB brut sans attentes fait échouer la reconstruction.
+PIECES=(
+  piece_test
+)
+declare -A ATTENTES=(
+  [piece_test]="--piece piece_test --emprise-de bureau --wp 2 --lumieres 1 --zones 1 --anims 1 --masquables sud,est --budget-structure 3000 --taille-max 1500000 --memoire-max-mo 64"
+)
+# Compression des textures : WebP (KTX2 gardé dans lib/optimiser.sh, désactivé : KTX-Software non installé).
+OPTION_TEXTURES=""
+
+if [[ "${1:-}" == "--zero" ]]; then
+  echo "=== --zero : suppression des produits des étapes aXX (blend/a*.blend, blend/textures/, blend/ao_a*/," \
+       "export/brut/<pièces>, export/<pièces>, apercus/a*/, $JOURNAUX/) ; rien de C04 ni de C09"
+  rm -rf assets-3d/blend/textures assets-3d/blend/ao_a[0-9][0-9] "$JOURNAUX" assets-3d/apercus/a[0-9][0-9]
+  rm -f assets-3d/blend/a[0-9][0-9]_*.blend assets-3d/blend/a[0-9][0-9]_*.blend1
+  for piece in "${PIECES[@]}"; do rm -f "$BRUT/$piece.glb" "$EXPORT/$piece.glb"; done
+fi
+mkdir -p "$JOURNAUX" "$BRUT"
+
+lancer_blender() {  # $1 = nom du journal, la suite = arguments de Blender
+  local nom="$1"; shift
+  local journal="$JOURNAUX/$nom.log"
+  local statut=0
+  "$BLENDER" -b --factory-startup --python-exit-code 1 "$@" > "$journal" 2>&1 || statut=$?
+  sed -i 's/\r$//' "$journal"
+  if [[ $statut -ne 0 ]] || grep -aqE "Traceback|^ERREUR" "$journal"; then
+    grep -aE "^ERREUR|Traceback|Error" "$journal" >&2 || true
+    echo "ERREUR $nom (code $statut) : voir $journal" >&2
+    exit 1
+  fi
+}
+
+for s in "${SCRIPTS[@]}"; do
+  echo "=== $s (Blender)"
+  debut=$SECONDS
+  lancer_blender "$s" --python "assets-3d/scripts/$s.py"
+  grep -aE "^(ESCALIER|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|\[uv\]|\[export\]|\[apercu\])" \
+    "$JOURNAUX/$s.log"
+  echo "durée Blender : $((SECONDS - debut)) s"
+done
+
+echo "=== optimisation (gltf-transform $GLTF_TRANSFORM_VERSION, textures ${OPTION_TEXTURES:-WebP})"
+for piece in "${PIECES[@]}"; do
+  [[ -n "${ATTENTES[$piece]+x}" ]] || { echo "ERREUR $piece : pas d'attentes de vérification (ATTENTES)" >&2; exit 1; }
+  # shellcheck disable=SC2086
+  JOURNAL="$JOURNAUX" bash assets-3d/scripts/lib/optimiser.sh "$BRUT/$piece.glb" "$EXPORT/$piece.glb" $OPTION_TEXTURES
+done
+for brut in "$BRUT"/*.glb; do   # aucun GLB brut orphelin (seulement ceux des étapes aXX : c04_*, c09 à part)
+  nom="$(basename "$brut" .glb)"
+  [[ "$nom" =~ ^c0[0-9] ]] && continue
+  [[ " ${PIECES[*]} " =~ " $nom " ]] || { echo "ERREUR $brut : pièce inconnue de reconstruire.sh" >&2; exit 1; }
+done
+
+echo "=== vérification par réimport"
+for piece in "${PIECES[@]}"; do
+  # shellcheck disable=SC2086
+  lancer_blender "verification_$piece" --python assets-3d/scripts/lib/verification.py -- \
+      "$EXPORT/$piece.glb" --brut "$BRUT/$piece.glb" ${ATTENTES[$piece]}
+  grep -aE "^(OK |ERREUR|ORIGINE|REIMPORT|TEXTURE|COULEUR|NORMALE|MEMOIRE|TRIANGLES|TAILLE|VERIFICATION|extensions)" \
+    "$JOURNAUX/verification_$piece.log"
+done
+
+echo "=== inspect"
+for piece in "${PIECES[@]}"; do
+  npx --yes "@gltf-transform/cli@$GLTF_TRANSFORM_VERSION" inspect "$EXPORT/$piece.glb" --format md \
+    > "$JOURNAUX/inspect_$piece.md" 2>&1 || { cat "$JOURNAUX/inspect_$piece.md" >&2; echo "ERREUR inspect $piece" >&2; exit 1; }
+  echo "$piece : $JOURNAUX/inspect_$piece.md"
+done
+
+echo "=== aperçus"
+for png in assets-3d/apercus/a[0-9][0-9]/*.png; do
+  taille=$(stat -c %s "$png")
+  printf "%-42s %8d octets · %s\n" "$png" "$taille" "$(file -b "$png" | cut -d, -f2-3)"
+  (( taille <= 600000 )) || { echo "ERREUR $png > 600 Ko" >&2; exit 1; }
+done
+
+echo "=== SHA-256"
+for piece in "${PIECES[@]}"; do sha256sum "$BRUT/$piece.glb" "$EXPORT/$piece.glb"; done
+sha256sum assets-3d/apercus/a[0-9][0-9]/*.png
+echo "=== reconstruction terminée"

@@ -673,6 +673,11 @@ def rendre_apercu(scene, col_visible, objets, chemin):
     r.image_settings.color_depth = "8"
     r.image_settings.compression = 100
     r.dither_intensity = 0.0
+    # A00 : pas de métadonnées variables (Date, RenderTime…) dans le PNG, sinon son SHA-256 change à chaque
+    # rendu (constaté en C09). Sans effet sur les GLB : le rendu a lieu après l'export.
+    for nom in dir(r):
+        if nom.startswith("use_stamp"):
+            setattr(r, nom, False)
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.look = "None"
     try:
