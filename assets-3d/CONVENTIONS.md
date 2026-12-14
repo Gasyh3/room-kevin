@@ -110,11 +110,11 @@ Git.
 |---|---|
 | Murs de fond | **nord et ouest seulement** ; pas de mur côté caméra (sud, est), rien au-dessus ; 0,3 m d'épaisseur, 2,8 m au-dessus du sol fini, **posés à l'extérieur de l'emprise utile** ; le mur nord prend l'angle nord-ouest, le mur ouest s'arrête contre lui (un seul maillage en L : angle fermé, sans trou ni chevauchement) |
 | Chapeau | dessus des murs, 4 cm (compris dans les 2,8 m), brun foncé mat **#3B2A22**, nœud séparé `__chapeau` |
-| Bande LED | 3 cm sous le chapeau, côté intérieur, sur les deux murs, saillie 1,2 cm ; émissive chaude **#FFA957 (≈ 2 700 K)**, intensité 4 (réglable par l'application), nœud `__led` ; une lumière temps réel `__lumiere_led_<mur>` par mur (`led.lumiere` : zone, 6 nit, portée 6 m, inclinée de 60° vers le bas et l'intérieur) |
+| Bande LED | 3 cm sous le chapeau, côté intérieur, sur les deux murs, saillie 1,2 cm ; émissive chaude **#FFA957 (≈ 2 700 K)**, force émissive de base 4, multipliée par un **facteur par ambiance** (`led_intensite` de la pièce : jour 0,1, crépuscule 0,6, nuit 1,0), nœud `__led` ; une lumière temps réel `__lumiere_led_<mur>` par mur (`led.lumiere` : zone, 6 nit, portée 6 m, inclinée de 60° vers le bas et l'intérieur) |
 | Dalle | 0,2 m sous le sol fini, débord de 0,3 m sous les murs (nord, ouest), **coupée net au sud et à l'est** (bord de l'emprise) ; tranche sombre #5E5048 visible sur les bords coupés |
 | Sol | bois chaud uni #A8754A (le dessus de la dalle) ; les lames cuites viendront en A01 |
 | Arêtes | chanfrein de 1 cm (Bevel d'un segment) sur les arêtes visibles ; pas sur les arêtes posées (pied des murs, dessous du chapeau, dessous de la dalle) |
-| Ouvertures | sur un mur de fond, décrites dans `maison.json` (mur, centre, largeur, hauteur, allège), trous sans menuiserie |
+| Ouvertures | sur un mur de fond, décrites dans `maison.json` (mur, centre, largeur, hauteur, allège), trous sans menuiserie. **Validées par Kévin** (2026-12-14) : salon ouest, bureau nord, chambre ouest |
 
 **Pièces** (1 caractère ≈ 0,25 m ; `#` = mur de fond, `=` = chapeau vu de dessus, `:` = LED, `.` = bord coupé
 de la dalle, sans mur) :
@@ -149,22 +149,30 @@ l'image. `ortho_hauteur` (hauteur visible du cadre, m) = max(hauteur occupée, l
 0,08) : les huit coins de la dalle, des murs, des chapeaux et des LED, projetés sur les axes de l'image, tiennent
 dans un écran 16:9 avec 8 % de marge de chaque côté.
 
-**Scène extérieure** (`exterieur`, provisoire, **pas aux dimensions des pièces**) : volume simple de 6 × 5 m
-(X −3 → +3, Y −2,5 → +2,5), murs en briques #E3DED6 de 5,6 m (deux étages de 2,8 m suggérés), toit à deux pans
-violet #6E4A9E à 35° (faîtage selon X à Z ≈ 7,35 m, débords 0,3 m, épaisseur 0,12 m), sans intérieur, posé sur un
-sol plat provisoire de 16 × 16 m. Fenêtres et porte : boîtes sombres en saillie de 2 cm sur la façade.
+**Scène extérieure** (`exterieur`, provisoire, **pas aux dimensions des pièces**) : volume simple de **8 × 6 m**
+(X −4 → +4, Y −3 → +3 ; 6 × 5 m en A00b, agrandi à la demande de Kévin), murs en briques #E3DED6 de 5,6 m (deux
+étages de 2,8 m suggérés), toit à deux pans violet #6E4A9E à 35° (faîtage selon X à Z ≈ 7,70 m, débords 0,3 m,
+épaisseur 0,12 m), sans intérieur, posé sur un sol plat provisoire défini par sa **marge** autour du volume (5 m
+en X, 5,5 m en Y : 18 × 17 m). Fenêtres et porte : boîtes sombres en saillie de 2 cm sur la façade. L'ancre de
+l'enseigne est centrée au-dessus de la porte (`enseigne.au_dessus_de`).
+
+**Entrées** (`maison.exterieur`) : position = milieu de la fenêtre de la pièce, sur la face extérieure de la vitre ;
+vue rapprochée azimut 45°, élévation 30°, `ortho_hauteur` **calculée** comme pour une pièce (§4 ci-dessus) sur la
+fenêtre agrandie de `entree_vue.marge_autour_m` = 0,8 m de chaque côté dans le plan de la façade.
 
 ```
-        X=-3                         X=+3
- Y=+2.5  +-----------------------------+
-         |                             |
-         |                             ]  fenêtre du bureau (est, centre Y 0, allège 1.0) -> entree_bureau
-         |                             ]
-         |                             |
- Y=-2.5  +---[fenêtre]-------[porte]---+
-            X -1.4          X +1.4        fenêtre du salon (sud, allège 0.9) -> entree_salon
-            + fenêtre de l'étage          porte d'entrée, ancre de l'enseigne au-dessus (Z 2.75)
-              (allège 3.7) -> entree_chambre
+        X=-4                                     X=+4
+ Y=+3    +-----------------------------------------+
+         |                                         |
+         |                                         |
+         |                                         ]  fenêtre du bureau (est, centre Y 0, allège 1.0) -> entree_bureau
+         |                                         ]
+         |                                         |
+         |                                         |
+ Y=-3    +-----[fenêtre]--------------[porte]------+
+              X -2.0                   X +2.0        fenêtre du salon (sud, allège 0.9) -> entree_salon
+              + fenêtre de l'étage                   porte d'entrée, ancre de l'enseigne au-dessus (Z 2.75)
+                (allège 3.7) -> entree_chambre
 ```
 
 ## §5 Nommage et contrat 3D ↔ application (version 2)
@@ -182,17 +190,17 @@ L'application lit les **noms** et les **extras** glTF (`export_extras=True`) ; e
 | `<scène>__racine` | empty, **seule racine** | `piece`, `scene` (nom de la scène), `maison_version` (= 2), `emprise` (`{x: [x0, x1], y: [y0, y1]}`, mètres, repère Blender de la scène) ; `type` facultatif (`test`) | à l'origine, identité ; parent de tout le reste |
 | `<pièce>__statique` | maillage | — | **fusionnés** : dalle (dessus en bois = sol fini, tranche sombre) et les deux murs de fond, percés de leurs ouvertures. Extérieur : murs, pignons, toit, fenêtres, porte et sol provisoire |
 | `<pièce>__chapeau` | maillage | — | dessus des murs de fond, nœud séparé (matériau sombre mat) |
-| `<pièce>__led` | maillage | `led` = true, `ambiances` (liste, ex. `["crepuscule", "nuit"]`), `couleur`, `temperature_k`, `intensite` | bande LED, matériau **émissif** (`emissiveFactor`, `KHR_materials_emissive_strength`) ; l'application règle `emissiveIntensity` selon l'ambiance (0 hors `ambiances`) |
+| `<pièce>__led` | maillage | `led` = true, `led_intensite` (`{"jour": 0.1, "crepuscule": 0.6, "nuit": 1.0}` : facteur par ambiance, dans [0, 1]), `couleur`, `temperature_k`, `intensite` (force émissive de base) | bande LED, matériau **émissif** (`emissiveFactor`, `KHR_materials_emissive_strength` = `intensite`) ; l'application règle `emissiveIntensity` = `intensite` × `led_intensite[ambiance]` |
 | `<scène>__camera_cible` | empty | `azimut_deg`, `elevation_deg`, `ortho_hauteur`, `vers_camera` (glTF, information) | point visé ; caméra orthographique (§3, §4) |
 | `<pièce>__wp_apparition` | empty | `wp` = `apparition`, `voisins` | **obligatoire** : le personnage apparaît ici dans la pièce affichée |
 | `<pièce>__wp_<nom>` | empty | `wp` = `<nom>`, `voisins` (liste de `wp`) | autres points de passage, au sol |
-| `<pièce>__lumiere_<nom>` | empty | `type` (`point` / `spot` / `zone`), `couleur` (#RRGGBB), `puissance`, `unite` (`cd`, ou `nit` pour `zone`), `portee_m`, `ombres` ; zone : `largeur_m`, `hauteur_m` ; LED : `led` = true, `ambiances` | **l'application crée la lumière** ; spot et zone éclairent selon +Z local glTF. `__lumiere_led_nord`, `__lumiere_led_ouest` : une par mur, au milieu de la bande, tournées vers le bas (60°) et l'intérieur |
+| `<pièce>__lumiere_<nom>` | empty | `type` (`point` / `spot` / `zone`), `couleur` (#RRGGBB), `puissance`, `unite` (`cd`, ou `nit` pour `zone`), `portee_m`, `ombres` ; zone : `largeur_m`, `hauteur_m` ; LED : `led` = true, `led_intensite` (même facteur par ambiance que `__led`) | **l'application crée la lumière** (LED : `intensity` = `puissance` × `led_intensite[ambiance]`) ; spot et zone éclairent selon +Z local glTF. `__lumiere_led_nord`, `__lumiere_led_ouest` : une par mur, au milieu de la bande, tournées vers le bas (60°) et l'intérieur |
 | `<pièce>__zone_clic[_<nom>]` | maillage simple, **sans matériau** | `cliquable` = true, `cible` | volume de clic ; jamais dessiné, jamais cuit |
 | `<scène>__ancre_<nom>` | empty | `ancre` = `<nom>` (+ `texte` facultatif) | point d'accroche ; **aucun texte 3D** ; +Z local glTF = sens de lecture |
 | `<pièce>__slot_NN` | empty | `pose` | emplacement du personnage ; +Z local glTF = regard |
 | `<pièce>__anim_<nom>` | maillage, **sans enfant** | `anim`, `axe_gltf`, `amplitude_deg` ou `amplitude_m`, `pivot` | origine = pivot ; échelle 1 ; positions en float32 (§9) |
-| `exterieur__entree_<pièce>` | empty | `piece`, `ouverture`, `azimut_deg`, `elevation_deg`, `ortho_hauteur` | point de la maison (milieu de la fenêtre de la pièce) vers lequel la caméra glisse avant le fondu ; extras = vue rapprochée. Un par pièce |
-| `exterieur__ancre_enseigne` | empty | `ancre` = `enseigne`, `texte` = `KEVIN HOUSE` | au-dessus de la porte ; texte posé par l'application |
+| `exterieur__entree_<pièce>` | empty | `piece`, `ouverture`, `azimut_deg`, `elevation_deg`, `ortho_hauteur` | point de la maison (milieu de la fenêtre de la pièce) vers lequel la caméra glisse avant le fondu ; extras = vue rapprochée (`ortho_hauteur` calculée, §4). Un par pièce |
+| `exterieur__ancre_enseigne` | empty | `ancre` = `enseigne`, `texte` = `KEVIN HOUSE` | centrée au-dessus de la porte ; texte posé par l'application |
 
 **Supprimés en version 2** : murs à masquer côté caméra (`__mur_<côté>` et leur extra), surface du dessus de la
 pièce, numéro d'étage de la racine, `cadrage_m` (remplacé par `ortho_hauteur`), points de passage entre étages,
@@ -246,11 +254,11 @@ Budgets **par scène** (inchangés depuis A00 ; une scène = une pièce ou l'ext
 | Quoi | Budget | A00b salon / bureau / chambre (maquettes) | A00b extérieur |
 |---|---|---|---|
 | Structure (statique + chapeau + led) | ≤ 3 000 triangles | 216 / 216 / 216 | 164 |
-| GLB optimisé | ≤ 1,5 Mo | 185 552 / 186 952 / 186 600 o | 364 540 o |
+| GLB optimisé | ≤ 1,5 Mo | 185 616 / 187 016 / 186 664 o | 365 460 o (8 × 6 m) |
 | Mémoire graphique des textures | **calculée et notée**, cible ≤ 64 Mo en WebP | 28,0 Mo chacune (5 images 1024²) | 39,1 Mo (7 images) |
 | Objets | fixés à leur étape | — | — |
 
-**Total des trois pièces à surveiller** : 559 104 o de GLB et 84 Mo de mémoire graphique si les trois sont
+**Total des trois pièces à surveiller** : 559 296 o de GLB et 84 Mo de mémoire graphique si les trois sont
 résidentes en même temps (les textures communes, couleur et normale du mur, sont dupliquées d'un GLB à l'autre :
 three ne les partage pas). Une seule scène est affichée à la fois (§12) ; le préchargement ne coûte que le
 téléchargement tant que la scène n'est pas rendue. Chaque pièce meublée (A01…) devra rester ≤ 64 Mo à elle seule.
@@ -258,6 +266,10 @@ téléchargement tant que la scène n'est pas rendue. Chaque pièce meublée (A0
 Mémoire graphique estimée : WebP et PNG sont décompressés en RGBA8 : 1024² × 4 o × 4/3 (mipmaps) = **5,59 Mo
 par image**. Une pièce en briques coûte : couleur + normale du mur, une ORM par mur en briques, une AO par autre
 objet. En KTX2 (estimation C09) : ≈ 0,7 Mo (ETC1S) à 1,4 Mo (UASTC) par image.
+
+**Règle (décision de Kévin, 2026-12-14) : à partir d'A01, l'AO de `__chapeau` est cuite en 256 px** (au lieu de
+1024 : ses îlots sont très fins, l'image 1024² est surtout vide et coûte 5,59 Mo ; en 256², ≈ 0,35 Mo). Les
+maquettes A00b restent en 1024 px.
 
 ## §8 Aperçus
 
@@ -270,8 +282,9 @@ objet. En KTX2 (estimation C09) : ≈ 0,7 Mo (ETC1S) à 1,4 Mo (UASTC) par image
 - Ombres des aperçus : seules les faces avant projettent une ombre (`use_backface_culling_shadow`, l'équivalent
   de `shadowSide = FrontSide` recommandé à l'application, §12).
 - Vue d'une pièce ou de l'extérieur **par sa `__camera_cible`** (azimut, élévation, `ortho_hauteur` : exactement
-  le cadre de l'application) ; plans vus de dessus, cadrage automatique. `led_nuit.png` : monde sombre, sans
-  soleil, lampes rectangulaires de Blender aux empties `__lumiere_led_*`.
+  le cadre de l'application) ; plans vus de dessus, cadrage automatique. `led_jour.png` et `led_nuit.png` : LED du
+  salon au facteur de l'ambiance (force émissive et lampes rectangulaires de Blender aux empties
+  `__lumiere_led_*`, × `led_intensite`) ; jour : ciel et soleil des aperçus ; nuit : monde sombre, sans soleil.
 - Les aperçus sont **ouverts et décrits** dans le rapport de chaque étape.
 
 ## §9 Export, optimisation, compression
@@ -314,9 +327,9 @@ zstd pour normale, ORM et AO), **désactivée et jamais lancée** (non testée).
 
 1. **contrat v2** (§5) : une scène, une racine `<scène>__racine`, extras égaux à `maison.json` (piece, scene,
    version, emprise) ; noms préfixés, uniques, snake_case, rôles connus ; `__statique` unique ; pièce : `__chapeau`
-   et `__led` (extras `led`, `ambiances`, matériau émissif) ; `__camera_cible` avec `azimut_deg`, `elevation_deg`,
+   et `__led` (extras `led`, `led_intensite` = maison.json, matériau émissif ; idem `led_intensite` sur les `__lumiere_led_*`) ; `__camera_cible` avec `azimut_deg`, `elevation_deg`,
    `ortho_hauteur` et position égaux au calcul de `maison.py` (à 1 mm) ; `__wp_apparition` dans chaque pièce ;
-   extérieur : une `__entree_<pièce>` par pièce ; nombre minimal de `__wp_*` (voisins existants), de `__lumiere_*` (type,
+   extérieur : une `__entree_<pièce>` par pièce, position, vue et `ortho_hauteur` égales au calcul ; nombre minimal de `__wp_*` (voisins existants), de `__lumiere_*` (type,
    couleur, puissance), de `__zone_clic*` (`cliquable`) et de `__anim_*` (sans enfant, POSITION float32,
    échelle 1, **origine identique au brut à 1 mm**) ; ancres et slots sans maillage ;
 2. **extensions** : meshopt, quantification, WebP requis ; ni `KHR_materials_unlit`, ni lumière glTF, ni caméra ;
@@ -378,10 +391,11 @@ graphique, écarts, leçons. Le détail et les preuves vont dans `docs/rapports/
   de la caméra vers `exterieur__entree_<pièce>` (cible = position de l'empty, vue = ses extras), **fondu**, chargement
   ou affichage de la pièce, caméra de `<pièce>__camera_cible`. Retour : fondu, puis vue d'ensemble.
 - **Plus aucun mur à masquer** : le côté caméra n'est pas modélisé (style « mur coupé »).
-- **LED** : `__led` (matériau émissif) et les lumières `__lumiere_led_*` sont **pilotées par l'ambiance** :
-  allumées si l'ambiance courante est dans `userData.ambiances` (crépuscule, nuit), éteintes sinon
-  (`emissiveIntensity` = 0 et lumière `visible = false`). L'intensité de départ est `userData.intensite` ; un léger
-  bloom en post-traitement est possible mais facultatif.
+- **LED** : `__led` (matériau émissif) et les lumières `__lumiere_led_*` sont **pilotées par l'ambiance**, jamais
+  éteintes : facteur f = `userData.led_intensite[ambiance]` (jour 0,1 : à peine allumée ; crépuscule 0,6 ; nuit
+  1,0) ; `material.emissiveIntensity` = `userData.intensite` × f sur `__led`, `light.intensity` = `puissance` × f
+  sur les lumières. Transition d'ambiance : interpoler f. Un léger bloom en post-traitement est possible mais
+  facultatif.
 - **Personnage** : il apparaît dans la pièce affichée, à `__wp_apparition`, et circule par le graphe des `__wp_*`
   (`userData.voisins`).
 - **Zones de clic** : `mesh.visible = false`, gardées dans le lancer de rayons (le `Raycaster` de three ne teste

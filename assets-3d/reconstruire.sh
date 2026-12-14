@@ -94,7 +94,7 @@ for s in "${SCRIPTS[@]}"; do
   echo "=== $s (Blender)"
   debut=$SECONDS
   lancer_blender "$s" --python "assets-3d/scripts/$s.py"
-  grep -aE "^(CONTROLE|CAMERA|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|\[uv\]|\[export\]|\[apercu\])" \
+  grep -aE "^(CONTROLE|CAMERA|ENTREE|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|\[uv\]|\[export\]|\[apercu\])" \
     "$JOURNAUX/$s.log"
   echo "durée Blender : $((SECONDS - debut)) s"
 done

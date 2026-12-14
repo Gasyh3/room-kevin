@@ -39,7 +39,7 @@
       "intensite": 4.0,
       "lumiere": { "type": "zone", "puissance": 6.0, "unite": "nit", "portee_m": 6.0, "inclinaison_deg": 60.0,
                    "description": "une lumière temps réel par mur (__lumiere_led_<mur>), au milieu de la bande, tournée vers le bas et l'intérieur ; créée par l'application" },
-      "description": "bande émissive sous le chapeau, côté intérieur, sur les deux murs ; intensité réglable par l'application"
+      "description": "bande émissive sous le chapeau, côté intérieur, sur les deux murs ; `intensite` = force émissive de base ; l'application la multiplie, ainsi que la puissance de la lumière temps réel, par le facteur `led_intensite` de la pièce pour l'ambiance courante"
     },
     "dalle": {
       "epaisseur": 0.2,
@@ -60,48 +60,50 @@
       "emprise": { "x": [-3.0, 3.0], "y": [-3.5, 3.5] },
       "ouvertures": [
         { "nom": "fenetre_salon", "type": "fenetre", "mur": "ouest", "centre": 0.0, "largeur": 2.0, "hauteur": 1.4, "allege": 0.9,
-          "note": "Trou seul ; la fenêtre est modélisée en A01." }
+          "note": "Validée par Kévin (2026-12-14). Trou seul ; la fenêtre est modélisée en A01." }
       ],
-      "led_ambiances": ["crepuscule", "nuit"],
+      "led_intensite": { "jour": 0.1, "crepuscule": 0.6, "nuit": 1.0 },
       "description": "Pièce principale (guitare, manga ?) : 6 × 7 m utiles."
     },
     {
       "nom": "bureau", "glb": "bureau.glb", "etape": "à fixer",
       "emprise": { "x": [-2.25, 2.25], "y": [-2.25, 2.25] },
       "ouvertures": [
-        { "nom": "fenetre_bureau", "type": "fenetre", "mur": "nord", "centre": 0.6, "largeur": 1.4, "hauteur": 1.3, "allege": 1.0 }
+        { "nom": "fenetre_bureau", "type": "fenetre", "mur": "nord", "centre": 0.6, "largeur": 1.4, "hauteur": 1.3, "allege": 1.0,
+          "note": "Validée par Kévin (2026-12-14)." }
       ],
-      "led_ambiances": ["crepuscule", "nuit"],
+      "led_intensite": { "jour": 0.1, "crepuscule": 0.6, "nuit": 1.0 },
       "description": "Bureau (jeux vidéo) : 4,5 × 4,5 m utiles."
     },
     {
       "nom": "chambre", "glb": "chambre.glb", "etape": "à fixer",
       "emprise": { "x": [-2.5, 2.5], "y": [-2.5, 2.5] },
       "ouvertures": [
-        { "nom": "fenetre_chambre", "type": "fenetre", "mur": "ouest", "centre": 0.5, "largeur": 1.4, "hauteur": 1.3, "allege": 0.9 }
+        { "nom": "fenetre_chambre", "type": "fenetre", "mur": "ouest", "centre": 0.5, "largeur": 1.4, "hauteur": 1.3, "allege": 0.9,
+          "note": "Validée par Kévin (2026-12-14)." }
       ],
-      "led_ambiances": ["crepuscule", "nuit"],
+      "led_intensite": { "jour": 0.1, "crepuscule": 0.6, "nuit": 1.0 },
       "description": "Chambre, partie « About me » : 5 × 5 m utiles."
     }
   ],
   "exterieur": {
     "nom": "exterieur", "glb": "exterieur.glb", "etape": "phase 3 (île)",
-    "description": "Scène extérieure provisoire : un volume simple de maison, sans intérieur, sur un sol plat ; ses dimensions ne sont PAS celles des pièces. Sert à tester les caméras (vue d'ensemble au démarrage, glissement vers une fenêtre avant le fondu vers une pièce).",
-    "emprise": { "x": [-3.0, 3.0], "y": [-2.5, 2.5] },
+    "description": "Scène extérieure provisoire (8 × 6 m au sol depuis la suite d'A00b) : un volume simple de maison, sans intérieur, sur un sol plat ; ses dimensions ne sont PAS celles des pièces. Sert à tester les caméras (vue d'ensemble au démarrage, glissement vers une fenêtre avant le fondu vers une pièce).",
+    "emprise": { "x": [-4.0, 4.0], "y": [-3.0, 3.0] },
     "hauteur_murs": 5.6,
     "hauteur_etage": 2.8,
     "mur_chanfrein": 0.01,
     "toit": { "pente_deg": 35.0, "faitage": "x", "debord_egout": 0.3, "debord_pignon": 0.3, "epaisseur": 0.12, "chanfrein": 0.02 },
-    "sol_provisoire": { "demi_cote": 8.0, "epaisseur": 0.1, "couleur": "#C9B98F", "rugosite": 0.9 },
+    "sol_provisoire": { "marge": { "x": 5.0, "y": 5.5 }, "epaisseur": 0.1, "couleur": "#C9B98F", "rugosite": 0.9 },
     "vitre": { "couleur": "#2B3440", "rugosite": 0.25, "saillie": 0.02 },
     "ouvertures": [
-      { "nom": "porte_entree", "type": "porte", "facade": "sud", "centre": 1.4, "largeur": 1.0, "hauteur": 2.2, "allege": 0.0 },
-      { "nom": "fenetre_salon", "type": "fenetre", "facade": "sud", "centre": -1.4, "largeur": 1.6, "hauteur": 1.3, "allege": 0.9, "piece": "salon" },
+      { "nom": "porte_entree", "type": "porte", "facade": "sud", "centre": 2.0, "largeur": 1.0, "hauteur": 2.2, "allege": 0.0 },
+      { "nom": "fenetre_salon", "type": "fenetre", "facade": "sud", "centre": -2.0, "largeur": 1.6, "hauteur": 1.3, "allege": 0.9, "piece": "salon" },
       { "nom": "fenetre_bureau", "type": "fenetre", "facade": "est", "centre": 0.0, "largeur": 1.2, "hauteur": 1.2, "allege": 1.0, "piece": "bureau" },
-      { "nom": "fenetre_chambre", "type": "fenetre", "facade": "sud", "centre": -1.4, "largeur": 1.4, "hauteur": 1.2, "allege": 3.7, "piece": "chambre" }
+      { "nom": "fenetre_chambre", "type": "fenetre", "facade": "sud", "centre": -2.0, "largeur": 1.4, "hauteur": 1.2, "allege": 3.7, "piece": "chambre" }
     ],
-    "entree_vue": { "azimut_deg": 45.0, "elevation_deg": 30.0, "ortho_hauteur": 2.6,
-                    "description": "vue rapprochée sur la fenêtre de la pièce, avant le fondu" },
-    "enseigne": { "facade": "sud", "centre": 1.4, "hauteur": 2.75, "description": "ancre de l'enseigne KEVIN HOUSE, au-dessus de la porte ; aucun texte 3D" }
+    "entree_vue": { "azimut_deg": 45.0, "elevation_deg": 30.0, "marge_autour_m": 0.8,
+                    "description": "vue rapprochée sur la fenêtre de la pièce, avant le fondu ; ortho_hauteur calculée (maison.exterieur) pour cadrer la fenêtre agrandie de marge_autour_m de chaque côté, en 16:9 avec la marge de camera_interieure" },
+    "enseigne": { "au_dessus_de": "porte_entree", "hauteur": 2.75, "description": "ancre de l'enseigne KEVIN HOUSE, centrée au-dessus de la porte ; aucun texte 3D" }
   }
 }

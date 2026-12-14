@@ -5,7 +5,7 @@ Produit (chemins relatifs à assets-3d/) :
   blend/textures/<matériau>/*.png         textures répétables cuites (cache, non versionné, voir lib/materiaux.py)
   blend/ao_a00b/*.png                     AO cuites (non versionnées, embarquées dans les GLB)
   export/brut/salon_test.glb, bureau_test.glb, chambre_test.glb, exterieur_test.glb   exports bruts (+Y up, extras)
-  apercus/a00b/plan_<pièce>.png, <pièce>.png, exterieur.png, led_nuit.png
+  apercus/a00b/plan_<pièce>.png, <pièce>.png, exterieur.png, led_jour.png, led_nuit.png
 
 Lancement (voir reconstruire.sh et CONVENTIONS §1), depuis la racine du dépôt :
   "/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup \
@@ -268,12 +268,7 @@ def construire_exterieur(mats):
     for o in e["ouvertures"]:
         parties.append(boite(f"exterieur__{o['nom']}", o["boite"], col,
                              mats["porte" if o["type"] == "porte" else "vitre"]))
-    sp = e["sol_provisoire"]
-    (x0, x1), (y0, y1) = e["emprise"]["x"], e["emprise"]["y"]
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    parties.append(boite("exterieur__sol", ((cx - sp["demi_cote"], cy - sp["demi_cote"], -sp["epaisseur"]),
-                                            (cx + sp["demi_cote"], cy + sp["demi_cote"], 0.0)), col,
-                         mats["sol_provisoire"]))
+    parties.append(boite("exterieur__sol", e["sol"], col, mats["sol_provisoire"]))
     return {"statique": outils.fusionner(parties, "exterieur__statique")}
 
 
@@ -359,7 +354,7 @@ def finaliser_piece(nom, parties):
         "emprise": {"x": list(p["x"]), "y": list(p["y"])}}, affichage="ARROWS", taille=0.5)
     led = s["led"]
     parties["led"]["led"] = True
-    parties["led"]["ambiances"] = list(p["led_ambiances"])
+    parties["led"]["led_intensite"] = maison.led_intensite(nom)
     parties["led"]["couleur"] = led["couleur"]
     parties["led"]["temperature_k"] = led["temperature_k"]
     parties["led"]["intensite"] = led["intensite"]
@@ -385,7 +380,7 @@ def finaliser_piece(nom, parties):
                                               "puissance": led["lumiere"]["puissance"],
                                               "unite": led["lumiere"]["unite"], "largeur_m": round(longueur, 3),
                                               "hauteur_m": led["hauteur"], "portee_m": led["lumiere"]["portee_m"], "ombres": False,
-                                              "led": True, "ambiances": list(p["led_ambiances"]),
+                                              "led": True, "led_intensite": maison.led_intensite(nom),
                                               "temperature_k": led["temperature_k"]},
                                   affichage="SINGLE_ARROW"))
     # Zone de clic de test : boîte simple (12 triangles) au fond de la pièce, sans matériau, jamais rendue.
@@ -412,13 +407,15 @@ def finaliser_exterieur(parties):
         "piece": nom, "scene": nom, "maison_version": maison.version(), "type": "test",
         "emprise": {"x": list(e["emprise"]["x"]), "y": list(e["emprise"]["y"])}}, affichage="ARROWS", taille=0.5)
     vides = [outils.empty(f"{nom}__camera_cible", col, c["cible"], proprietes=extras_camera(c))]
-    vue = e["entree_vue"]
     for o in e["ouvertures"]:
         if "piece" not in o:
             continue
+        v = o["vue"]
+        print(f"ENTREE {o['piece']} : {o['nom']} · façade {o['facade']} · position (Blender) "
+              f"{tuple(round(x, 3) for x in o['milieu'])} · ortho_hauteur {v['ortho_hauteur']} m (limite {v['limite']})")
         vides.append(outils.empty(f"{nom}__entree_{o['piece']}", col, o["milieu"], proprietes={
-            "piece": o["piece"], "ouverture": o["nom"], "azimut_deg": vue["azimut_deg"],
-            "elevation_deg": vue["elevation_deg"], "ortho_hauteur": vue["ortho_hauteur"]},
+            "piece": o["piece"], "ouverture": o["nom"], "azimut_deg": v["azimut_deg"],
+            "elevation_deg": v["elevation_deg"], "ortho_hauteur": v["ortho_hauteur"]},
             affichage="SPHERE", taille=0.2))
     vides.append(outils.empty(f"{nom}__ancre_enseigne", col, e["enseigne_position"], proprietes={
         "ancre": "enseigne", "texte": "KEVIN HOUSE"}, affichage="SINGLE_ARROW"))
@@ -547,6 +544,28 @@ def lampes_led(fin, col, puissance_w_m=40.0, ecart=0.04):
     return lampes
 
 
+class LedAmbiance:
+    """Le temps d'un rendu : force émissive de la LED et puissance des lampes multipliées par `facteur`
+    (comme le fera l'application avec led_intensite), puis valeurs d'origine rétablies."""
+
+    def __init__(self, mat, lampes, facteur):
+        self.bsdf = mat.node_tree.nodes["BSDF"]
+        self.lampes, self.facteur = lampes, facteur
+
+    def __enter__(self):
+        self.force = self.bsdf.inputs["Emission Strength"].default_value
+        self.energies = [lo.data.energy for lo in self.lampes]
+        self.bsdf.inputs["Emission Strength"].default_value = self.force * self.facteur
+        for lo, en in zip(self.lampes, self.energies):
+            lo.data.energy = en * self.facteur
+        return self
+
+    def __exit__(self, *exc):
+        self.bsdf.inputs["Emission Strength"].default_value = self.force
+        for lo, en in zip(self.lampes, self.energies):
+            lo.data.energy = en
+
+
 def apercus(res, fins, mats):
     scene = bpy.context.scene
     outils.vider_collection(COL_APERCU)
@@ -600,12 +619,19 @@ def apercus(res, fins, mats):
     apercu.rendre(scene, cam_iso, os.path.join(APERCUS, "exterieur.png"),
                   list(res["exterieur"].values()) + [humain_dehors, soleil_iso])
 
+    # LED par ambiance (salon) : force émissive et puissance des lampes × facteur led_intensite de l'ambiance.
+    lampes = lampes_led(fins["salon"], col)
+    facteurs = maison.led_intensite("salon")
+    camera_de(cam_iso, fins["salon"]["camera"])
+    # Jour : éclairage des aperçus (ciel, soleil du sud-est) + LED au facteur « jour ».
+    with LedAmbiance(mats["led"], lampes, facteurs["jour"]):
+        apercu.rendre(scene, cam_iso, os.path.join(APERCUS, "led_jour.png"),
+                      list(res["salon"].values()) + [humain_salon, soleil_iso] + lampes)
     # Nuit : salon avec seulement la LED (matériau émissif + lampes de zone aux empties __lumiere_led_*).
     apercu.monde(scene, ciel="#0B0F1C", ambiance="#0B0F1C", force=0.02)
-    lampes = lampes_led(fins["salon"], col)
-    camera_de(cam_iso, fins["salon"]["camera"])
-    apercu.rendre(scene, cam_iso, os.path.join(APERCUS, "led_nuit.png"),
-                  list(res["salon"].values()) + [humain_salon] + lampes)
+    with LedAmbiance(mats["led"], lampes, facteurs["nuit"]):
+        apercu.rendre(scene, cam_iso, os.path.join(APERCUS, "led_nuit.png"),
+                      list(res["salon"].values()) + [humain_salon] + lampes)
     apercu.monde(scene)
 
 

@@ -2,6 +2,30 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-14 — A00b suite : extérieur 8 × 6 m, LED par ambiance, fenêtres validées
+
+**Résumé** (réponses de Kévin aux questions 2 à 5 d'A00b ; le premier passage est commité en `7c1578f`) :
+- fenêtres des trois pièces validées telles quelles ;
+- extérieur agrandi de 6 × 5 à **8 × 6 m** (porte au sud à droite, X +2,0 ; fenêtres du salon et de la chambre
+  au sud, X −2,0 ; bureau à l'est) ; sol provisoire défini par sa marge (5 m / 5,5 m, soit 18 × 17 m) ; enseigne
+  au-dessus de la porte ;
+- `ortho_hauteur` des entrées **calculée** (fenêtre + 0,8 m de chaque côté, 16:9, marge 8 %) au lieu de 2,6 m ;
+- LED : `led_ambiances` remplacée par **`led_intensite`** = jour 0,1, crépuscule 0,6, nuit 1,0 (facteur de la
+  force émissive et de la puissance des lumières), en extra sur `__led` et `__lumiere_led_*` ;
+- `verification.py` contrôle `led_intensite` et la position, la vue et l'`ortho_hauteur` des entrées ;
+- nouvel aperçu `led_jour.png` ;
+- règle notée : AO du chapeau en 256 px à partir d'A01 (rien ne change en A00b).
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero`, puis sans option → mêmes SHA-256 (4 GLB, 9 PNG).
+C04 et C09 identiques à la référence.
+
+**Extérieur** : `ortho_hauteur` 12,819 m (cible Z 3,359) ; entrées salon 4,345 m, bureau 4,074 m, chambre 4,158 m ;
+164 triangles ; GLB 365 460 o ; mémoire graphique 39,1 Mo. Pièces : 185 616 / 187 016 / 186 664 o (extra
+`led_intensite`), aperçus et `led_nuit.png` inchangés au bit près.
+
+**Leçon** : un heredoc zsh sans guillemets interprète les backticks du Markdown (commande échouée, rien
+d'écrit) : toujours `<<'EOF'`.
+
 ## 2026-12-14 — A00b Socle v2 : trois pièces en coupe et scène extérieure
 
 **Résumé.** Passage du socle en **version 2** (décisions de Kévin) : plus de maison à deux étages, mais **trois

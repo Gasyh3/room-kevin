@@ -14,7 +14,9 @@ Fonctions principales :
   vers_camera(az, el)  → direction vers la caméra (Blender et glTF) pour un azimut et une élévation ;
   cadrage(points, …)   → point visé et ortho_hauteur pour un cadre 16:9 avec marge ;
   camera_piece(nom)    → caméra de la pièce (cible, azimut, élévation, ortho_hauteur) ;
-  exterieur()          → scène extérieure enrichie (murs, toit, ouvertures, entrées, caméra) ;
+  led_intensite(nom)   → facteur de la LED par ambiance (jour, crépuscule, nuit) ;
+  exterieur()          → scène extérieure enrichie (murs, toit, ouvertures et vue de chaque entrée, enseigne,
+                         sol provisoire, caméra) ;
   controler(nom)       → contrôles géométriques d'une pièce (angle fermé, aucun chevauchement…).
 """
 
@@ -178,6 +180,12 @@ def camera_piece(nom):
     return c
 
 
+def led_intensite(nom):
+    """Facteur d'intensité de la LED d'une pièce par ambiance ({"jour": …, "crepuscule": …, "nuit": …}), appliqué
+    par l'application à la force émissive de `__led` et à la puissance des `__lumiere_led_*`."""
+    return dict(_brute(nom)["led_intensite"])
+
+
 def exterieur():
     """Scène extérieure provisoire enrichie : boîte des murs, toit (appui, faîtage), ouvertures avec leur position
     3D sur la façade, entrées vers les pièces, caméra de vue d'ensemble."""
@@ -209,7 +217,25 @@ def exterieur():
         ouv.append(o)
     e["ouvertures"] = ouv
     en = e["enseigne"]
-    e["enseigne_position"] = (en["centre"], y0 - e["vitre"]["saillie"], en["hauteur"])
+    porte = next(o for o in ouv if o["nom"] == en["au_dessus_de"])
+    e["enseigne_position"] = (porte["centre"], y0 - e["vitre"]["saillie"], en["hauteur"])
+    # Vue rapprochée de chaque entrée : la fenêtre agrandie de `marge_autour_m` de chaque côté (dans le plan de la
+    # façade), cadrée en 16:9 avec la marge de camera_interieure ; point visé = milieu de la fenêtre.
+    vue = e["entree_vue"]
+    m = vue["marge_autour_m"]
+    for o in ouv:
+        (a0, a1) = o["boite"][0], o["boite"][1]
+        if o["facade"] == "sud":
+            cadre = ((a0[0] - m, a0[1], a0[2] - m), (a1[0] + m, a1[1], a1[2] + m))
+        else:
+            cadre = ((a0[0], a0[1] - m, a0[2] - m), (a1[0], a1[1] + m, a1[2] + m))
+        c = cadrage(coins([cadre]), vue["azimut_deg"], vue["elevation_deg"], o["milieu"][:2])
+        # le cadrage centre verticalement autour du milieu de la fenêtre : la cible reste le milieu de la fenêtre
+        o["vue"] = {"azimut_deg": vue["azimut_deg"], "elevation_deg": vue["elevation_deg"],
+                    "ortho_hauteur": c["ortho_hauteur"], "limite": c["limite"]}
+    sp = e["sol_provisoire"]
+    e["sol"] = ((x0 - sp["marge"]["x"], y0 - sp["marge"]["y"], -sp["epaisseur"]),
+                (x1 + sp["marge"]["x"], y1 + sp["marge"]["y"], 0.0))
     cam = donnees()["camera_interieure"]
     toit_pts = [(x, y, z) for x in t["x"] for y, z in ((t["centre_y"] - t["demi_portee"] - t["debord_egout"], t["egout_z"]),
                                                        (t["centre_y"] + t["demi_portee"] + t["debord_egout"], t["egout_z"]),

@@ -9,7 +9,7 @@ Contrat v2 (maison.json version 2) : une scène par pièce (salon, bureau, chamb
 Contrôles (ERREUR au premier écart, code de retour 1 à la fin s'il y en a eu) :
   1. contrat de nommage (§5) : une scène, une seule racine `<piece>__racine` avec ses extras (piece, scene,
      maison_version = maison.json, emprise = maison.json) ; tous les nœuds `<piece>__<rôle>`, sans doublon, rôle
-     connu ; `__statique` maillé ; pièce : `__chapeau` maillé et `__led` maillé (extras led = true, ambiances,
+     connu ; `__statique` maillé ; pièce : `__chapeau` maillé et `__led` maillé (extras led = true, led_intensite = maison.json,
      matériau émissif) ; `__camera_cible` sans maillage avec azimut_deg, elevation_deg, ortho_hauteur égaux au
      calcul de maison.py ; `__wp_*` (nombre minimal, `__wp_apparition` pour une pièce, extras `wp`, `voisins`
      existants) ; extérieur : `__entree_<pièce>` (une par pièce de maison.json, extras piece, azimut_deg,
@@ -48,6 +48,18 @@ ROLES = ("racine", "statique", "chapeau", "led", "camera_cible", "wp_", "lumiere
 TYPES_LUMIERE = ("point", "spot", "zone")
 EXTENSIONS_REQUISES = {"EXT_meshopt_compression", "KHR_mesh_quantization", "EXT_texture_webp"}
 TOLERANCE_CAMERA = 1e-3
+AMBIANCES = ("jour", "crepuscule", "nuit")
+
+
+def intensite_led_ok(ex, piece):
+    """Extra led_intensite : un facteur dans [0, 1] par ambiance (jour, crepuscule, nuit), égal à maison.json."""
+    v = ex.get("led_intensite")
+    if not isinstance(v, dict) or sorted(v) != sorted(AMBIANCES):
+        return False
+    if not all(isinstance(x, (int, float)) and 0 <= x <= 1 for x in v.values()):
+        return False
+    attendu = maison.led_intensite(piece)
+    return all(abs(float(v[k]) - float(attendu[k])) < 1e-6 for k in AMBIANCES)
 erreurs = []
 
 
@@ -209,8 +221,8 @@ def controler_contrat(g, a):
             erreur(f"__chapeau ({len(chapeau)}) et __led ({len(led)}) : un de chaque attendu")
         else:
             exl = noeuds[led[0]].get("extras", {})
-            if exl.get("led") is not True or not exl.get("ambiances"):
-                erreur(f"__led : extras led = true et ambiances attendus ({exl})")
+            if exl.get("led") is not True or not intensite_led_ok(exl, piece):
+                erreur(f"__led : extras led = true et led_intensite (= maison.json) attendus ({exl})")
             mats_led = [g["materials"][pr["material"]] for pr in g["meshes"][noeuds[led[0]]["mesh"]]["primitives"]]
             emissif = all(max(m.get("emissiveFactor", [0, 0, 0])) > 0 for m in mats_led)
             force = [m.get("extensions", {}).get("KHR_materials_emissive_strength", {}).get("emissiveStrength", 1.0)
@@ -262,6 +274,8 @@ def controler_contrat(g, a):
         if exl.get("type") not in TYPES_LUMIERE or not re.fullmatch(r"#[0-9A-F]{6}", str(exl.get("couleur", ""))) \
                 or not float(exl.get("puissance", 0)) > 0:
             erreur(f"{noeuds[i]['name']} : extras de lumière invalides {exl}")
+        elif exl.get("led") is True and not intensite_led_ok(exl, piece):
+            erreur(f"{noeuds[i]['name']} : lumière de LED sans led_intensite (= maison.json) {exl}")
         else:
             ok(f"lumière {noeuds[i]['name']} : {json.dumps(exl, ensure_ascii=False)}")
     zones = un("zone_clic", True)
@@ -275,12 +289,21 @@ def controler_contrat(g, a):
     entrees = un("entree", False)
     if exterieur:
         vues = {}
+        calcul = {o["piece"]: o for o in e["ouvertures"] if "piece" in o}
         for i in entrees:
             exe = noeuds[i].get("extras", {})
             if exe.get("piece") not in maison.pieces() or any(k not in exe for k in
                                                               ("azimut_deg", "elevation_deg", "ortho_hauteur")):
                 erreur(f"{noeuds[i]['name']} : extras d'entrée invalides {exe}")
-            vues[exe.get("piece")] = exe
+                continue
+            o = calcul[exe["piece"]]
+            t = noeuds[i].get("translation", [0, 0, 0])
+            attendu = (o["milieu"][0], o["milieu"][2], -o["milieu"][1])
+            ecart = max([abs(x - y) for x, y in zip(t, attendu)]
+                        + [abs(float(exe[k]) - float(o["vue"][k])) for k in ("azimut_deg", "elevation_deg", "ortho_hauteur")])
+            if exe.get("ouverture") != o["nom"] or ecart > TOLERANCE_CAMERA:
+                erreur(f"{noeuds[i]['name']} : {exe} / position {t} (maison.py : {o['nom']} {o['milieu']} {o['vue']})")
+            vues[exe.get("piece")] = dict(exe, position_gltf=[round(x, 3) for x in t])
         if sorted(vues) != sorted(maison.pieces()):
             erreur(f"entrées : {sorted(vues)} (une par pièce attendue : {sorted(maison.pieces())})")
         else:
