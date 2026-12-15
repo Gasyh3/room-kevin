@@ -108,11 +108,11 @@
     "materiaux": {
       "bois_meuble": { "couleur": "#5E3F2B", "rugosite": 0.5,
                        "description": "bois des meubles, « procédural maison » (A02, numpy, aucune source) : même dessin que sol_lames (fil, veines, taches) sans joints, plus foncé que le sol (#A8754A) pour s'en détacher ; couleur seule (rugosité constante, pas de normale : relief du fil invisible à la distance de jeu)" },
-      "tissu": { "couleur": "#556B4D", "rugosite": 0.9,
-                 "description": "tissu uni vert sauge olive (Olive Sage, A02b : décision de Kévin, palette sauge et crème ; terre cuite #A9563A en A02) du canapé et du fauteuil, « procédural maison » (A02) : chiné fin, fils irréguliers, bouclettes en relief (normale OpenGL), rugosité constante" },
-      "tapis": { "fond": "#E6D7B9", "motif": "#6F8464", "bord": "#556B4D", "rugosite": 0.95,
+      "tissu": { "couleur": "#5F7A55", "rugosite": 0.9,
+                 "description": "tissu uni vert sauge (A02b : décision de Kévin, palette sauge et crème ; #556B4D Olive Sage au 1er passage d'A02b, éclairci en #5F7A55 pour rester coloré la nuit sous la LED ; terre cuite #A9563A en A02) du canapé et du fauteuil, « procédural maison » (A02) : chiné fin, fils irréguliers, bouclettes en relief (normale OpenGL), rugosité constante" },
+      "tapis": { "fond": "#E6D7B9", "motif": "#6F8464", "bord": "#3F5039", "rugosite": 0.95,
                  "bord_largeur": 0.12, "filet_largeur": 0.025, "filet_retrait": 0.04, "trait_largeur": 0.025, "losanges": [4, 2],
-                 "description": "tapis à motif simple, « procédural maison » (A02 ; couleurs A02b, décision de Kévin : fond crème chaud Warm Cream, losanges et filet vert mousse Moss Sage, bord vert sauge olive Olive Sage ; en A02 : #3F5F73, #E3D5BA, #2C4152) : bord, filet (couleur du motif), champ à treillis de losanges (losanges = nombre de losanges entiers en longueur et en largeur du champ), laine chinée et relief des fibres (normale OpenGL) ; une seule image par tapis (UV propres au tapis, 341,3 px/m)" },
+                 "description": "tapis à motif simple, « procédural maison » (A02 ; couleurs A02b, décision de Kévin : fond crème chaud Warm Cream, losanges et filet vert mousse Moss Sage, bord vert olive foncé #3F5039 (suite d'A02b : #556B4D au 1er passage, même vert que le tissu, il se confondait avec l'accoudoir) ; en A02 : #3F5F73, #E3D5BA, #2C4152) : bord, filet (couleur du motif), champ à treillis de losanges (losanges = nombre de losanges entiers en longueur et en largeur du champ), laine chinée et relief des fibres (normale OpenGL) ; une seule image par tapis (UV propres au tapis, 341,3 px/m)" },
       "livres": { "couleurs": ["#7A2E2E", "#2F4F6F", "#C9A227", "#3D5A3D", "#D8CFC0", "#5A4A6A"], "rugosite": 0.7,
                   "description": "livres en blocs unis de la bibliothèque (pas de mangas détaillés : A03)" }
     },

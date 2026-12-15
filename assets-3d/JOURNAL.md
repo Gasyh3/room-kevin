@@ -31,6 +31,17 @@ mémoire graphique 53,3 Mo (inchangée).
 (moyenne) / sol 0,203, fond du tapis / sol 0,287, **fond du tapis / mur 0,033**, **bord du tapis / tissu 0,005**.
 Nuit : clarté OKLab du canapé 0,173 (A02 : 0,217), chroma 0,034 : silhouette lisible, couleur éteinte.
 
+**Suite (réponses aux 5 questions)** : tissu #556B4D → **#5F7A55**, bord du tapis #556B4D → **#3F5039** ; fond
+#E6D7B9, losanges et filet #6F8464, un seul point d'assise au canapé : inchangés ; `apercus/a02/` reste l'archive
+figée, `apercus/a02b/` refait en place. Seules les teintes de `maison.json` changent (aucune géométrie, aucun
+contrôle nouveau). `--zero` (428 s) puis sans option (161 s), `c04.sh`, `c09.sh` : codes 0 ; seuls `salon.glb`
+(brut et optimisé) et les 6 aperçus d'`a02b` changent, mêmes SHA entre les deux passages ; 13 objets, 4 164
+triangles. `salon.glb` 673 600 → **677 076 o** ; mémoire graphique 53,3 Mo. Mesuré après WebP (ΔE OKLab) :
+tissu / sol 0,138 → **0,111**, tissu / bois 0,125 → **0,169**, bord / tissu 0,005 → **0,140**, bord / sol
+0,141 → 0,215, motif / tissu 0,102 → **0,056**, fond / mur 0,033. Canapé dans les aperçus : jour L 0,555 →
+0,597 ; nuit L 0,173 → **0,187**, chroma 0,034 → 0,037 (A02 : 0,217 / 0,066) : gain faible, le vert reste olive
+sombre sous la LED à 2700 K.
+
 **Leçons** :
 - sortir une constante du code vers `maison.json` se prouve par un SHA identique avant tout autre changement ;
 - un aperçu dont l'étape a été remplacée devient une archive : il ne doit plus être effacé par `--zero` ;
