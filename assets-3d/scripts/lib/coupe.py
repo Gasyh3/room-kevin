@@ -238,13 +238,16 @@ def lumieres_led(nom, col):
 
 
 def cuire_et_exporter(nom, parties, racine, vides, col, a_cuire, tailles_ao, dossier_ao, chemin_brut, budget,
-                      reglages_ao=None, roles_structure=("statique", "chapeau", "led"), masques=()):
+                      reglages_ao=None, roles_structure=("statique", "chapeau", "led"), masques=(),
+                      repetitions=None, uv_existantes=()):
     """UV (REPETE puis AO), AO propre à chaque objet de `a_cuire` (taille par rôle : `tailles_ao`), matériaux avec
     AO, comptes, export brut.
     - Les objets de même taille d'AO sont cuits ensemble, dans l'ordre de `a_cuire` ; tous les objets de la
       collection `col` s'occultent entre eux, sauf ceux de `masques` (vitres : jamais cuites, jamais occultantes),
       masqués au rendu le temps de la cuisson.
-    - En A00b, une seule taille (1024) : un seul appel, exactement comme avant la factorisation."""
+    - En A00b, une seule taille (1024) : un seul appel, exactement comme avant la factorisation.
+    - A02 : `repetitions` (rôle -> m) : répétition des UV REPETE d'un rôle (meubles : 1,5 m ; sinon
+      materiaux.REPETITION_M) ; `uv_existantes` : rôles dont la couche REPETE est déjà faite (tapis : UV propres)."""
     reglages_ao = dict(cuisson.AO_DEFAUT) if reglages_ao is None else reglages_ao
     for o in parties.values():
         o.parent = racine
@@ -252,7 +255,8 @@ def cuire_et_exporter(nom, parties, racine, vides, col, a_cuire, tailles_ao, dos
         if o.parent is None:
             o.parent = racine
     for role, o in a_cuire.items():
-        cuisson.uv_repetees(o, materiaux.UV_REPETE, materiaux.REPETITION_M)
+        if role not in uv_existantes:
+            cuisson.uv_repetees(o, materiaux.UV_REPETE, (repetitions or {}).get(role, materiaux.REPETITION_M))
         cuisson.uv_uniques(o, materiaux.UV_AO, tailles_ao[role])
         noms = [u.name for u in o.data.uv_layers]
         if noms != [materiaux.UV_REPETE, materiaux.UV_AO]:
@@ -275,7 +279,7 @@ def cuire_et_exporter(nom, parties, racine, vides, col, a_cuire, tailles_ao, dos
         for i, m in enumerate(list(o.data.materials)):      # jamais materials.clear() (indices des faces)
             o.data.materials[i] = materiaux.avec_ao(m, ao[role], f"__{nom}_{role}")
     structure = [parties[k] for k in roles_structure if k in parties]
-    outils.compter_triangles(structure, budget, f"structure {nom} ({' + '.join(k for k in parties)})")
+    outils.compter_triangles(structure, budget, f"structure {nom} ({' + '.join(k for k in parties if k in roles_structure)})")
     for o in structure:
         utilises = sorted({o.data.materials[f.material_index].name for f in o.data.polygons})
         print(f"MATERIAUX {o.name} : {', '.join(utilises)}")

@@ -5,7 +5,8 @@ Produit (chemins relatifs à assets-3d/) :
   blend/a01_salon.blend                   scène de travail (non versionnée)
   blend/textures/sol_lames/*.png          lames cuites (cache, non versionné, voir lib/materiaux.py)
   blend/ao_a01/*.png                      AO cuites (non versionnées, embarquées dans le GLB)
-  export/brut/salon.glb                   export brut (+Y up, extras) ; optimisé par reconstruire.sh -> export/salon.glb
+  blend/a01_salon.glb                     export brut du salon VIDE (non versionné) : depuis A02, export/brut/salon.glb
+                                          (salon meublé) est produit par a02_salon.py, qui reprend la construction d'ici
   apercus/a01/salon.png, salon_nuit.png, plan_salon.png, sol.png, fenetre.png, comparaison.png
 
 Lancement (voir reconstruire.sh et CONVENTIONS §1), depuis la racine du dépôt, APRÈS a00b_test (comparaison.png
@@ -43,7 +44,7 @@ NOM = "salon"
 ASSETS = os.path.dirname(ICI)
 BLEND = os.path.join(ASSETS, "blend", "a01_salon.blend")
 AO_DOSSIER = os.path.join(ASSETS, "blend", "ao_a01")
-BRUT = os.path.join(ASSETS, "export", "brut", f"{NOM}.glb")
+BRUT = os.path.join(ASSETS, "blend", "a01_salon.glb")   # A02 : le salon meublé (a02_salon.py) a pris export/brut/salon.glb
 APERCUS = os.path.join(ASSETS, "apercus", "a01")
 APERCU_A00B = os.path.join(ASSETS, "apercus", "a00b", "led_jour.png")   # salon_test, même caméra, LED « jour »
 

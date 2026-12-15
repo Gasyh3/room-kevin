@@ -2,7 +2,8 @@
 
 Règles de tous les assets 3D du projet, posées en A00 et passées en **version 2 en A00b** (2026-12-14 : trois
 pièces indépendantes en coupe et une scène extérieure). **A01** (2026-12-14) : premier vrai salon (sol en lames,
-plinthes, fenêtre et vitre). Elles s'appliquent à chaque script `aXX` et à
+plinthes, fenêtre et vitre). **A02** (2026-12-15) : gros meubles du salon (`lib/meubles.py`, `a02_salon.py`).
+Elles s'appliquent à chaque script `aXX` et à
 l'application (§12). Toute exception est écrite ici et dans `JOURNAL.md`. Les valeurs « à valider à l'œil »
 sont signalées ; Kévin tranche.
 
@@ -14,10 +15,14 @@ Blender **5.3** pour Windows, appelé depuis WSL, sans interface, depuis la **ra
 ```bash
 "/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 --python assets-3d/scripts/a00b_test.py
 "/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 --python assets-3d/scripts/a01_salon.py
+"/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 --python assets-3d/scripts/a02_salon.py
 ```
 
-Ordre de la chaîne : `a00b_test` (maquettes, encore utiles au bureau, à la chambre et à l'extérieur) puis
-`a01_salon` (vrai salon ; `comparaison.png` reprend `apercus/a00b/led_jour.png`).
+Ordre de la chaîne : `a00b_test` (maquettes, encore utiles au bureau, à la chambre et à l'extérieur), puis
+`a01_salon` (salon vide ; `comparaison.png` reprend `apercus/a00b/led_jour.png` ; depuis A02 son export brut va
+dans `blend/a01_salon.glb`, non versionné), puis `a02_salon` (salon meublé : reprend la construction d'A01, pose
+les meubles, produit `export/brut/salon.glb` ; `comparaison.png` reprend `apercus/a01/salon.png`), puis
+`a00c_apercus`.
 
 - `--factory-startup` : aucun réglage ni add-on de l'utilisateur ; **aucun add-on** n'est utilisé (les sources
   BlendKit sont lues par `bpy.data.libraries.load`).
@@ -46,10 +51,10 @@ jamais une source.
 assets-3d/
   CONVENTIONS.md  JOURNAL.md  maison.json  reconstruire.sh   versionnés
   c04.sh  c09.sh                                              tests de cadrage (versionnés)
-  scripts/a00b_test.py a01_salon.py …                         un script par étape (versionnés ; a00_test.py,
+  scripts/a00b_test.py a01_salon.py a02_salon.py …            un script par étape (versionnés ; a00_test.py,
                                                               socle v1, gardé mais retiré de la chaîne)
   scripts/lib/                                                bibliothèque commune (versionnée)
-    outils.py  maison.py  coupe.py  materiaux.py  cuisson.py  pbr.py  palette.py
+    outils.py  maison.py  coupe.py  meubles.py  materiaux.py  cuisson.py  pbr.py  palette.py
     export.py  apercu.py  verification.py  optimiser.sh  optimiser.mjs
   export/<pièce>.glb                                          GLB optimisés (versionnés, lus par l'application)
   apercus/aXX/*.png                                           aperçus (versionnés, ≤ 600 Ko, sans métadonnée)
@@ -69,9 +74,10 @@ Bibliothèque (`scripts/lib/`) :
 | Module | Rôle |
 |---|---|
 | `outils.py` | scène vide, collections (`collection`, `vider_collection`), `boite` (chanfrein optionnel), `empty` (extras), `fusionner`, `appliquer_modificateurs`, `triangles`, `compter_triangles(objets, budget)` (ERREUR au-delà), `erreur`, `sauvegarder` |
-| `maison.py` | lecture de `maison.json` (version 2) : `pieces()`, `piece(nom)`, `elements(nom)`, `ouvertures(nom)`, `camera_piece(nom)`, `cadrage()`, `vers_camera()`, `exterieur()`, `controler(nom)` ; A01 : `etat(nom)`, `plinthes(nom)`, `menuiseries(nom)`, `points_de_passage(nom)`, `tailles_ao()`, `controler_finitions(nom)` ; seule source des dimensions des pièces et de l'extérieur ; sans Blender |
+| `maison.py` | lecture de `maison.json` (version 2) : `pieces()`, `piece(nom)`, `elements(nom)`, `ouvertures(nom)`, `camera_piece(nom)`, `cadrage()`, `vers_camera()`, `exterieur()`, `controler(nom)` ; A01 : `etat(nom)`, `plinthes(nom)`, `menuiseries(nom)`, `points_de_passage(nom)`, `tailles_ao()`, `controler_finitions(nom)` ; A02 : `style_meubles()`, `meubles(nom)`, `boite_monde`, `place_guitare(nom)` ; seule source des dimensions des pièces et de l'extérieur ; sans Blender |
+| `meubles.py` | (A02) gros meubles d'une pièce, réutilisable (salon, bureau, chambre) : description pure en pavés par type (`parties`, `parties_monde` : canapé, fauteuil, tapis, bibliothèque, meuble à cases, meuble bas ; proportions de `style_meubles.modeles`), contrôles chiffrés de l'implantation (`controler`, `passages`), construction Blender d'un nœud par meuble (`construire`), UV du tapis, zones de clic (`zones_clic`) |
 | `coupe.py` | (A01) construction commune aux pièces en coupe, déplacée d'`a00b_test.py` sans changement : dalle, murs en L percés, chanfreins, chapeau, LED et ses lumières, extras, cuisson et export (`cuire_et_exporter`, une taille d'AO par rôle, vitres masquées), aperçus (caméra de la pièce, lampes de la LED, silhouette, étiquettes) ; plus plinthes, menuiserie, vitres et image côte à côte |
-| `materiaux.py` | sources sans add-on, textures répétables cuites (méthode C09), teinte vers une moyenne cible, cache, matériaux PBR (`pbr_materiau`, `materiau_emissif`, `materiau_vitre`, `avec_ao`) ; A01 : lames de bois procédurales (`sol_lames`, `lames_plan`, `lames_resume`) |
+| `materiaux.py` | sources sans add-on, textures répétables cuites (méthode C09), teinte vers une moyenne cible, cache, matériaux PBR (`pbr_materiau`, `materiau_emissif`, `materiau_vitre`, `avec_ao`) ; A01 : lames de bois procédurales (`sol_lames`, `lames_plan`, `lames_resume`) ; A02 : bois, tissu et tapis des meubles (`bois_meuble`, `tissu`, `reglage_tapis`), cartes au choix par matériau (`cartes`), images non carrées |
 | `cuisson.py` | Cycles, UV répétées (`uv_repetees`) et uniques (`uv_uniques`), AO par objet (`ao_objets`, multi-matériaux) |
 | `pbr.py` | numpy : couleurs, OKLab, teinte, réduction 2×, raccords, convention des normales |
 | `palette.py` | couleurs du projet (hex sRGB) |
@@ -158,7 +164,45 @@ chevauchement entre ses 13 pièces, jour des battants positif.
 sans menuiserie) ou `"construite"` (A01 et suivantes : `<pièce>.glb`, sol en lames, plinthes, fenêtres) ;
 `etape` donne l'étape qui l'a construite. Salon : `"etape": "A01", "etat": "construite"` ; bureau et chambre :
 `"maquette"`. Les points de passage d'une pièce construite sont dans `maison.json` (`points_de_passage` : nom,
-position (x, y) dans le repère de la pièce, voisins réciproques ; `apparition` obligatoire).
+position (x, y) dans le repère de la pièce, voisins réciproques ; `apparition` obligatoire). Salon (A02) :
+`apparition` (0 ; 0, inchangé), `fond` (−0,5 ; 2,4 : déplacé depuis −2,0 ; 2,5 pour desservir le coin télé),
+`fenetre` (−2,2 ; 0, inchangé), `fauteuil` (−0,68 ; −1,7 : devant l'assise du fauteuil), `canape` (1,3 ; 1,85 :
+devant le canapé, sur le tapis) ; graphe apparition–{fond, fenetre, fauteuil}, fond–canape.
+
+**Gros meubles** (A02, `maison.json` : `style_meubles` commun aux pièces, `pieces[].meubles` par pièce ; code
+`lib/meubles.py`) :
+- Chaque meuble : `nom`, `type` (`canape`, `fauteuil`, `tapis`, `bibliotheque`, `meuble_vinyle`, `meuble_tele`),
+  `dimensions` (largeur, profondeur, hauteur), `position` (centre de l'emprise au sol, x, y), `rotation_deg`
+  (multiple de 90° : 0 = façade au sud, 90 = à l'est, 180 = au nord, 270 = à l'ouest), `ao_px`, et selon le cas
+  `assise`, `contre` (mur de fond touché, à `jeu_mur` = 2 cm de sa face intérieure, plinthe comprise),
+  `zone_clic` (cible du volume de clic). Repère local d'un meuble : origine au sol au centre de l'emprise,
+  largeur selon X, façade vers −Y local. Les proportions de chaque type sont dans `style_meubles.modeles`.
+- Pieds posés sur un tapis : raccourcis de l'épaisseur du tapis (le meuble reste de niveau, rien ne traverse).
+- Règles contrôlées (`meubles.controler`, lignes `MEUBLES` du journal, ERREUR au moindre écart) : emprise dans la
+  pièce ; mur touché à `jeu_mur` ; **aucun volume commun** entre un pavé de meuble et la structure (dalle, murs,
+  chapeaux, LED, plinthes, menuiserie) ni entre deux pavés ; **passage ≥ `passage_min` = 0,6 m** entre deux
+  meubles (tapis exclus : on marche dessus) ; devant une fenêtre (bande de `profondeur_devant_fenetre` = 1 m),
+  **rien de plus haut que l'allège** ; `place_guitare` libre ; chaque point de passage et chaque trajet entre
+  voisins à **`rayon_personnage` = 0,3 m** au moins de tout meuble (tapis exclus).
+- Salon (A02, valeurs proposées, à valider à l'œil par Kévin) :
+
+```
+SALON meublé (X -3..+3, Y -3.5..+3.5 ; schéma, pas à l'échelle)       T = meuble télé, C = canapé (dos au sud),
+     ##########################                                         t = tapis, B = bibliothèque,
+     #                TTTTTTT   Y=+3.5                                  V = meuble vinyle, F = fauteuil,
+     #            tttttttttt                                            g = place de la guitare (A03),
+     #B           tttttttttt                                            o = points de passage
+     #B      o    tttttttttt                                            fond (-0.5 ; 2.4), canape (1.3 ; 1.85),
+     #B           tCCCCCCCCt                                            apparition (0 ; 0), fenetre (-2.2 ; 0),
+  ]  #             CCCCCCCC                                             fauteuil (-0.68 ; -1.7)
+  ]  #  o           o
+  ]  #
+     #V
+     #V  FFF o
+     #V  FFF
+     #g
+     #. . . . . . . . . . . . .  Y=-3.5
+```
 
 **Caméra de chaque pièce** (`camera_interieure`, `maison.camera_piece`) : orthographique, azimut 45°, élévation
 30°. `__camera_cible` au centre utile (x, y) ; sa hauteur est choisie pour centrer verticalement la pièce dans
@@ -199,7 +243,8 @@ L'application lit les **noms** et les **extras** glTF (`export_extras=True`) ; e
 
 - **Une scène par GLB** : `salon.glb`, `bureau.glb`, `chambre.glb`, `exterieur.glb` (`export/<scène>.glb`). En
   A00b : `salon_test.glb`, `bureau_test.glb`, `chambre_test.glb`, `exterieur_test.glb` (maquettes sans objet).
-  **A01 : `salon.glb`** (vrai salon vide, sans zone de clic ; les maquettes restent produites).
+  **A01 : `salon.glb`** (vrai salon vide, sans zone de clic ; les maquettes restent produites). **A02 :
+  `salon.glb` meublé** (mêmes nœuds qu'A01 + un nœud par meuble, 5 wp, 2 zones de clic).
 - **Une collection par scène** : `PIECE_SALON`, `PIECE_BUREAU`, `PIECE_CHAMBRE`, `EXTERIEUR`. Collections de
   travail : `APERCU_<étape>`, `OUTILS_<étape>`, `CUISSON_*` (jamais exportées).
 - Tous les nœuds s'appellent `<scène>__<rôle>` (snake_case, sans accent, uniques) :
@@ -211,12 +256,13 @@ L'application lit les **noms** et les **extras** glTF (`export_extras=True`) ; e
 | `<pièce>__fenetre` | maillage | — | (A01) **menuiserie** de toutes les fenêtres de la pièce (dormant, battants, appui), **fusionnée**, matériau **opaque** `MAT_menuiserie__<pièce>_fenetre`, AO propre (256 px) |
 | `<pièce>__vitre` | maillage | `vitre` = true | (A01) vitres de toutes les fenêtres (un quadrilatère par battant), **à part** : matériau `MAT_vitre` **alpha blend** (`alphaMode` BLEND, alpha < 1), clair, rugosité faible, une face (tournée vers la pièce) ; **pas d'AO, jamais cuite, pas de `KHR_materials_transmission`** ; masquée pendant la cuisson des AO (n'occulte rien). L'application : `castShadow = false`, `depthWrite = false` (rendu transparent de three) |
 | `<pièce>__chapeau` | maillage | — | dessus des murs de fond, nœud séparé (matériau sombre mat) |
+| `<pièce>__<meuble>` | maillage | `meuble` = true, `type`, `dimensions` ([l, p, h] en m) | (A02) **un nœud par gros meuble**, nom = `nom` du meuble dans `maison.json` (`salon__canape`, `__fauteuil`, `__tapis`, `__bibliotheque`, `__meuble_vinyle`, `__meuble_tele`) ; pavés fusionnés ; **origine au sol au centre de l'emprise**, translation et rotation (autour de +y glTF) = `position`, `rotation_deg` (avant quantification) ; matériaux opaques, **AO propre** (`ao_px`) sur TEXCOORD_1 |
 | `<pièce>__led` | maillage | `led` = true, `led_intensite` (`{"jour": 0.1, "crepuscule": 0.6, "nuit": 1.0}` : facteur par ambiance, dans [0, 1]), `couleur`, `temperature_k`, `intensite` (force émissive de base) | bande LED, matériau **émissif** (`emissiveFactor`, `KHR_materials_emissive_strength` = `intensite`) ; l'application règle `emissiveIntensity` = `intensite` × `led_intensite[ambiance]` |
 | `<scène>__camera_cible` | empty | `azimut_deg`, `elevation_deg`, `ortho_hauteur`, `vers_camera` (glTF, information) | point visé ; caméra orthographique (§3, §4) |
 | `<pièce>__wp_apparition` | empty | `wp` = `apparition`, `voisins` | **obligatoire** : le personnage apparaît ici dans la pièce affichée |
 | `<pièce>__wp_<nom>` | empty | `wp` = `<nom>`, `voisins` (liste de `wp`) | autres points de passage, au sol |
 | `<pièce>__lumiere_<nom>` | empty | `type` (`point` / `spot` / `zone`), `couleur` (#RRGGBB), `puissance`, `unite` (`cd`, ou `nit` pour `zone`), `portee_m`, `ombres` ; zone : `largeur_m`, `hauteur_m` ; LED : `led` = true, `led_intensite` (même facteur par ambiance que `__led`) | **l'application crée la lumière** (LED : `intensity` = `puissance` × `led_intensite[ambiance]`) ; spot et zone éclairent selon +Z local glTF. `__lumiere_led_nord`, `__lumiere_led_ouest` : une par mur, au milieu de la bande, tournées vers le bas (60°) et l'intérieur |
-| `<pièce>__zone_clic[_<nom>]` | maillage simple, **sans matériau** | `cliquable` = true, `cible` | volume de clic ; jamais dessiné, jamais cuit |
+| `<pièce>__zone_clic[_<nom>]` | maillage simple, **sans matériau** | `cliquable` = true, `cible` (A02 : + `meuble`) | volume de clic ; jamais dessiné, jamais cuit. A02 : boîte englobante du meuble agrandie de `marge_zone_clic` (3 cm) : `salon__zone_clic_manga` (bibliothèque, `cible` = `manga`) et `salon__zone_clic_musique` (meuble vinyle, `cible` = `musique`) |
 | `<scène>__ancre_<nom>` | empty | `ancre` = `<nom>` (+ `texte` facultatif) | point d'accroche ; **aucun texte 3D** ; +Z local glTF = sens de lecture |
 | `<pièce>__slot_NN` | empty | `pose` | emplacement du personnage ; +Z local glTF = regard |
 | `<pièce>__anim_<nom>` | maillage, **sans enfant** | `anim`, `axe_gltf`, `amplitude_deg` ou `amplitude_m`, `pivot` | origine = pivot ; échelle 1 ; positions en float32 (§9) |
@@ -229,7 +275,7 @@ scène du toit.
 
 Matériaux : `MAT_<matériau>` ; avec l'AO d'un objet : `MAT_<matériau>__<rôle de l'objet>`. Images :
 `<matériau>_<carte>` (`mur_briques_couleur`…), AO : `<scène>_<rôle>_ao`. AO cuite sur `__statique` et
-`__chapeau` (et `__fenetre` depuis A01) ; pas d'AO sur la LED (émissive, pas de couche UV) ni sur la vitre (transparente,
+`__chapeau` (et `__fenetre` depuis A01, chaque meuble depuis A02 : `<scène>_<meuble>_ao`) ; pas d'AO sur la LED (émissive, pas de couche UV) ni sur la vitre (transparente,
 pas de couche UV).
 
 ## §6 Matériaux et cuisson PBR
@@ -265,6 +311,17 @@ Décor **réaliste** : Principled BSDF standard exporté en PBR glTF métal / ru
 | `toit_tuiles` | `toit_tuiles_terre_cuite` (images 2K) | réduction 2K → 1K exacte | **#6E4A9E** violet (source #DD7048) |
 | `sol_lames` | **procédural maison** (A01, numpy, aucune source : `LICENCES.md`) | calcul en 2048 px puis moyennes 2 × 2 ; calepinage par répétition de 3 m : 20 rangs de 15 cm (décision de Kévin, 2026-12-14 : 3 / 0,15 = 20 rangs exacts ; la largeur est toujours arrondie à un nombre entier de rangs), 2 lames par rang (1,2 à 1,8 m ; 2,4 m demandés, impossible avec 2 lames sur 3 m ; répétition de 3 m gardée par décision de Kévin, 2026-12-14), joints de bout décalés ≥ 0,3 m d'un rang à l'autre, rangs décalés d'une demi-largeur (bord de texture au milieu d'une lame) ; clarté ± 8 % par lame, fil, veines et taches (bruits gaussiens anisotropes filtrés par FFT : périodiques par construction) ; joints de 3 mm plus sombres et en creux de 1 mm, bords arrondis sur 4 mm (0,5 mm de chute : un arrondi plus fin ne survit pas au WebP, voir le rapport A01) ; normale OpenGL tirée de la hauteur ; rugosité 0,55 ± fil, 0,85 dans les joints ; fil gardé tel quel, à revoir en finition après A02 (Kévin, 2026-12-14) | **#A8754A** (source #A7744A) |
 
+| `bois_meuble` | **procédural maison** (A02, numpy, aucune source) | même dessin que `sol_lames` (fil, veines, taches : bruits FFT périodiques) **sans joints** ; répétition **1,5 m en 512 px** (341,3 px/m, même densité) ; **couleur seule** (rugosité 0,5 constante, pas de normale : le relief du fil est invisible à la distance de jeu et coûterait 1,4 Mo) | **#5E3F2B** noyer moyen, famille du sol (#A8754A) en plus foncé (clarté OKLab 0,40 contre 0,61) |
+| `tissu` | **procédural maison** (A02) | chiné fin, fils irréguliers de chaîne et de trame, nuages doux, bouclettes de 5 mm en relief (0,6 mm) ; 1,5 m en 512 px ; **couleur + normale OpenGL**, rugosité 0,9 constante | **#A9563A** terre cuite (canapé, fauteuil) |
+| `tapis_<pièce>` | **procédural maison** (A02), `materiaux.reglage_tapis` | **image unique** couvrant le dessus du tapis (UV propres, pas de répétition), 341,3 px/m arrondis au multiple de 4 px (salon : 820 × 580 px pour 2,4 × 1,7 m) : bord 12 cm #2C4152, filet crème 2,5 cm à 4 cm du bord, champ #3F5F73 à treillis de 4 × 2 losanges crème #E3D5BA (traits de 2,5 cm, en creux de 1,5 mm), laine chinée, abrash ; **couleur + normale OpenGL**, rugosité 0,95 constante ; pas de teinte calée (couleurs dessinées directement en OKLab) | moyenne #4E6674 (sRGB) |
+| `MAT_livre_<i>` | couleurs unies (`style_meubles.materiaux.livres`) | aucune | #7A2E2E, #2F4F6F, #C9A227, #3D5A3D, #D8CFC0, #5A4A6A |
+
+**Matériaux des meubles** (A02) : un matériau peut n'exporter qu'une partie des cartes (`cartes` dans
+`REGLAGES`) ; une rugosité **constante** évite l'image « ORM » par objet que l'exporteur fabrique quand une carte
+de rugosité et une AO se rencontrent (§6 plus haut) : chaque meuble garde ainsi sa petite AO à part. Les
+textures des meubles sont communes à tous les meubles de la pièce (une seule image `bois_meuble_couleur`,
+`tissu_couleur`, `tissu_normale` par GLB).
+
 **Teinte** (`materiaux.teinter`, `pbr.teinter_vers`) : en OKLab, clarté multipliée (contrastes relatifs gardés),
 écarts de chroma tournés et mis à l'échelle, calage itératif sur la **moyenne linéaire** (= dernier mip de
 mipmap du GPU). Contrôles bloquants : corrélation des clartés ≥ 0,98, contraste des joints à ± 0,05, ≤ 1 % de
@@ -286,16 +343,36 @@ qu'on ait cuit ou lu.
 
 Budgets **par scène** (inchangés depuis A00 ; une scène = une pièce ou l'extérieur) :
 
-| Quoi | Budget | A01 salon (fini, vide) | A00b salon / bureau / chambre (maquettes) | Extérieur (A00c, murs bleus) |
-|---|---|---|---|---|
-| Structure (statique + chapeau + led + fenetre + vitre) | ≤ 3 000 triangles | **824** (172 + 56 + 20 + 572 + 4) | 216 / 216 / 216 | 164 |
-| GLB optimisé | ≤ 1,5 Mo | **282 600 o** (brut 3 884 684 o) | 185 616 / 187 016 / 186 664 o | 367 364 o (8 × 6 m ; 365 460 o avant A00c) |
-| Mémoire graphique des textures | **calculée et notée**, cible ≤ 64 Mo en WebP | **39,8 Mo** (7 images 1024² + 2 AO 256²) | 28,0 Mo chacune (5 images 1024²) | 39,1 Mo (7 images, inchangée en A00c) |
-| Objets | fixés à leur étape | 5 maillages, 2 lumières, racine, cible, 3 wp | — | — |
+| Quoi | Budget | A02 salon (meublé) | A01 salon (fini, vide) | A00b salon / bureau / chambre (maquettes) | Extérieur (A00c, murs bleus) |
+|---|---|---|---|---|---|
+| Structure (statique + chapeau + led + fenetre + vitre) | ≤ 3 000 triangles | **824** (inchangée) | 824 (172 + 56 + 20 + 572 + 4) | 216 / 216 / 216 | 164 |
+| Gros meubles (A02) | **≤ 4 000 triangles** par pièce (`style_meubles.budget_triangles`, proposé en A02) | **3 316** (canapé 1 192, fauteuil 760, bibliothèque 504, meuble télé 496, meuble vinyle 320, tapis 44) | — | — | — |
+| GLB optimisé | ≤ 1,5 Mo | **658 996 o** (brut 7 083 556 o) | 282 600 o (brut 3 884 684 o) | 185 616 / 187 016 / 186 664 o | 367 364 o (8 × 6 m ; 365 460 o avant A00c) |
+| Mémoire graphique des textures | **calculée et notée**, cible ≤ 64 Mo en WebP | **53,3 Mo** (structure 39,8 + meubles 13,5) | 39,8 Mo (7 images 1024² + 2 AO 256²) | 28,0 Mo chacune (5 images 1024²) | 39,1 Mo (7 images, inchangée en A00c) |
+| Objets | fixés à leur étape | 11 maillages (dont 6 meubles), 2 zones de clic, 2 lumières, racine, cible, 5 wp | 5 maillages, 2 lumières, racine, cible, 3 wp | — | — |
 
 Détail du salon A01 : couleur, normale et ORM du sol (3 × 1024²), couleur et normale du mur, ORM des briques
 (1024²), AO de `__statique` (1024²), AO de `__chapeau` et de `__fenetre` (256² chacune, ≈ 0,35 Mo) ; la vitre et
 la LED n'ont pas d'AO. Le salon fini laisse ≈ 24 Mo de marge pour les meubles d'A02.
+
+Détail des meubles du salon (A02, 13,5 Mo) : `bois_meuble_couleur` 512² (1,40 Mo), `tissu_couleur` et
+`tissu_normale` 512² (2 × 1,40), `tapis_salon_couleur` et `tapis_salon_normale` 820 × 580 (2 × 2,54), AO du canapé
+et de la bibliothèque 512² (2 × 1,40), AO du fauteuil, du tapis, du meuble vinyle et du meuble télé 256² (4 × 0,35).
+**Il reste ≈ 10,7 Mo pour les petits objets d'A03** (≈ 7 images 512²).
+
+**Règle des AO des gros meubles (A02)** : une AO **propre à chaque meuble**, petite : **512 px** pour un meuble
+grand ou très creux (canapé, bibliothèque : 80 et 103 px/m de densité médiane), **256 px** pour les autres
+(fauteuil 67, tapis 63, meuble vinyle 80, meuble télé 81 px/m). Taille dans `maison.json` (`ao_px` du meuble).
+
+**Règle des AO des petits objets (préparée pour A03, décision A00 Q8, PAS appliquée en A02)** : les petits objets
+d'une pièce (guitare, écran, console, mangas, vinyles, affiches…) ne reçoivent **pas** une AO chacun : ils
+partagent **une seule AO commune de 512 px par pièce** (`style_meubles.ao_petits_objets` : `taille_px` 512, `par`
+`piece`), cuite en une fois dans un atlas commun (couche UV AO de tous les petits objets rangés ensemble dans
+[0, 1], îlots proportionnels à leur surface) ; chaque petit objet reste un nœud à part (`<pièce>__<objet>`) mais
+pointe vers la même image `<pièce>_petits_objets_ao` (0,35 à 1,4 Mo pour toute la pièce au lieu de 0,35 Mo par
+objet). Ils s'occultent entre eux et sont occultés par la structure et les meubles pendant la cuisson ; la
+cuisson des gros meubles et de la structure n'est pas refaite pour eux (leur ombre de contact sur un meuble
+n'apparaît que dans l'AO commune, pas dans celle du meuble : accepté, à juger en A03).
 
 **Total des trois pièces à surveiller** : 559 296 o de GLB et 84 Mo de mémoire graphique si les trois sont
 résidentes en même temps (les textures communes, couleur et normale du mur, sont dupliquées d'un GLB à l'autre :
@@ -331,6 +408,12 @@ soit 20 px/m de densité médiane au lieu de 79 : suffisant pour un ombrage auss
   direction de la caméra), `comparaison.png` (A00b `led_jour.png` à gauche, A01 `salon.png` à droite, réduits de
   moitié, PNG écrit sans métadonnée par `coupe.ecrire_png`). Les deux gros plans sont en **1024 × 576** (en
   1280 × 720, le détail des briques et du bois dépasse 600 Ko).
+- A02 (`apercus/a02/`, `scripts/a02_salon.py`) : `salon.png` (caméra de la pièce, jour, LED × 0,1, silhouette),
+  `salon_nuit.png` (LED × 1,0 seule), `plan_salon.png` (dessus, soleil incliné de 30° : à la verticale, son
+  reflet blanchit le dessus des meubles ; passages cotés ≤ 2,15 m, points de passage et trajets, place de la
+  guitare ; étiquettes sur plaques claires, sans ombre portée), `coin_salon.png` et `coin_tele.png` (gros plans
+  1024 × 576 depuis la direction de la caméra sur les meubles du coin agrandis de 30 cm), `comparaison.png`
+  (A01 `salon.png` à gauche, A02 `salon.png` à droite).
 - A00c (`apercus/a00c/`, `scripts/a00c_apercus.py`, après `a00b_test` : rouvre `blend/a00b_test.blend`, rendus
   seulement) : `exterieur.png` (vue d'ensemble, jour, identique à `apercus/a00b/exterieur.png`),
   `exterieur_crepuscule.png` et `exterieur_nuit.png` (même caméra, éclairages d'aperçu du script : crépuscule
@@ -386,7 +469,11 @@ zstd pour normale, ORM et AO), **désactivée et jamais lancée** (non testée).
    extérieur : une `__entree_<pièce>` par pièce, position, vue et `ortho_hauteur` égales au calcul ; A01 :
    `__fenetre` (menuiserie opaque, AO sur TEXCOORD_1) et `__vitre` (extra `vitre`, alpha blend, alpha < 1, sans
    AO ni TEXCOORD_1, sans transmission ; aucun autre matériau en alpha blend), nombre minimal par `--fenetres`
-   et `--vitres` ; nombre minimal de `__wp_*` (voisins existants), de `__lumiere_*` (type,
+   et `--vitres` ; A02 : un nœud par meuble de `maison.json` (`--meubles`), extras `meuble`, `type`,
+   `dimensions` = maison.json, translation et rotation **du brut** = `position` et `rotation_deg` (le nœud
+   optimisé est déplacé par la quantification), matériaux opaques avec AO sur TEXCOORD_1 et image d'AO à la taille
+   `ao_px`, triangles des meubles ≤ `style_meubles.budget_triangles` ; zones de clic sans matériau, avec `cible` ;
+   nombre minimal de `__wp_*` (voisins existants), de `__lumiere_*` (type,
    couleur, puissance), de `__zone_clic*` (`cliquable`) et de `__anim_*` (sans enfant, POSITION float32,
    échelle 1, **origine identique au brut à 1 mm**) ; ancres et slots sans maillage ;
 2. **extensions** : meshopt, quantification, WebP requis ; ni `KHR_materials_unlit`, ni
@@ -395,8 +482,8 @@ zstd pour normale, ORM et AO), **désactivée et jamais lancée** (non testée).
 4. **textures décodées** (Blender lit le WebP) : taille, mémoire graphique, couleur moyenne des couleurs de base,
    **convention des normales** : corrélation des canaux R et G de la normale décodée avec −∂h/∂u et −∂h/∂v de la
    carte de hauteur du cache ; OpenGL si les deux sont positives (> 0,3), DirectX donnerait G négatif ;
-5. **budgets** : triangles de la structure (statique + chapeau + led + fenetre + vitre), taille du fichier,
-   mémoire graphique ;
+5. **budgets** : triangles de la structure (statique + chapeau + led + fenetre + vitre), triangles des meubles
+   (A02), taille du fichier, mémoire graphique ;
 6. **réimport** du brut et de l'optimisé dans des scènes vides : mêmes objets, mêmes triangles, boîtes englobantes
    monde à 1 mm, origines des `__anim_*` à 1 mm.
 
@@ -459,9 +546,17 @@ graphique, écarts, leçons. Le détail et les preuves vont dans `docs/rapports/
   `castShadow = false` (sinon la vitre fait de l'ombre au soleil), garder `depthWrite = false` ; une face
   (`side = FrontSide`) tournée vers la pièce. Aucune AO.
 - **Personnage** : il apparaît dans la pièce affichée, à `__wp_apparition`, et circule par le graphe des `__wp_*`
-  (`userData.voisins`).
+  (`userData.voisins`). Les trajets entre voisins sont contrôlés à 0,3 m au moins de tout meuble (A02) : suivre
+  les segments du graphe en ligne droite suffit, sans calcul d'évitement. `__wp_fauteuil` et `__wp_canape` sont
+  **devant** l'assise (au sol) ; la pose assise elle-même n'est pas encore décrite (voir le rapport A02).
+- **Meubles** (A02) : nœuds `<pièce>__<meuble>` (`userData.meuble`, `type`, `dimensions`), décor fixe : ne pas
+  les déplacer ; `castShadow` et `receiveShadow` à vrai ; `shadowSide = FrontSide` comme la structure. L'AO de
+  chaque meuble est sur TEXCOORD_1 (`aoMap`) ; l'AO du sol (`__statique`) contient déjà l'ombre de contact des
+  meubles.
 - **Zones de clic** : `mesh.visible = false`, gardées dans le lancer de rayons (le `Raycaster` de three ne teste
-  pas `visible`), `userData.cliquable`.
+  pas `visible`), `userData.cliquable`. Salon (A02) : `salon__zone_clic_manga` (`cible` = `manga`, sur la
+  bibliothèque) et `salon__zone_clic_musique` (`cible` = `musique`, sur le meuble vinyle) ; `userData.meuble` donne
+  le meuble à mettre en valeur au survol.
 - **Objets animés** : animer le nœud `__anim_*` lui-même, autour de son origine, axe `userData.axe_gltf` ;
   son échelle vaut 1.
 - **Ancres** : poser un plan ou une texture (enseigne KEVIN HOUSE, titres) sur `__ancre_*`, face au lecteur

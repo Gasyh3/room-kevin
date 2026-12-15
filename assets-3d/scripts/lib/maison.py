@@ -467,3 +467,55 @@ def controler_finitions(nom):
                       f"jour d'un battant {f['jour_battant']:.3f} m, volume commun {chev_m:.9f} m³)")
         ok &= dans and chev_m < 1e-12 and jour
     return lignes, ok
+
+
+# ====================================================================== A02 (ajouts) : gros meubles d'une pièce
+
+def style_meubles():
+    """Section `style_meubles` de maison.json (A02) : règles d'implantation, matériaux et modèles des meubles."""
+    return donnees()["style_meubles"]
+
+
+def _tourner(x, y, rotation_deg):
+    """Rotation autour de Z d'un multiple de 90° (exacte, sans flottant résiduel)."""
+    q = int(round(rotation_deg / 90.0)) % 4
+    return [(x, y), (-y, x), (-x, -y), (y, -x)][q]
+
+
+def boite_monde(boite_locale, position, rotation_deg):
+    """Boîte (mini, maxi) du repère local d'un meuble vers le repère de la pièce (rotation multiple de 90° autour
+    de Z puis translation au sol) : reste alignée sur les axes."""
+    (a, b) = boite_locale
+    coins = [_tourner(x, y, rotation_deg) for x in (a[0], b[0]) for y in (a[1], b[1])]
+    xs, ys = [c[0] + position[0] for c in coins], [c[1] + position[1] for c in coins]
+    return ((min(xs), min(ys), a[2]), (max(xs), max(ys), b[2]))
+
+
+def meubles(nom):
+    """Gros meubles d'une pièce (A02) : [{nom, type, dimensions (l, p, h), position (x, y), rotation_deg, ao_px,
+    assise, contre, zone_clic, emprise ((x0, y0, 0), (x1, y1, h)) dans le repère de la pièce, facade (direction
+    de la façade, x, y)}]. Contrôle : rotation multiple de 90°, noms uniques."""
+    res = []
+    for m in _brute(nom).get("meubles", []):
+        rot = float(m.get("rotation_deg", 0.0))
+        if abs(rot / 90.0 - round(rot / 90.0)) > 1e-9:
+            raise ValueError(f"{nom} : meuble {m['nom']} tourné de {rot}° (multiple de 90° attendu)")
+        l, pr, h = m["dimensions"]
+        d = dict(m)
+        d.update({"rotation_deg": rot, "position": tuple(m["position"]), "dimensions": (l, pr, h),
+                  "emprise": boite_monde(((-l / 2, -pr / 2, 0.0), (l / 2, pr / 2, h)), m["position"], rot),
+                  "facade": _tourner(0.0, -1.0, rot)})
+        res.append(d)
+    noms = [m["nom"] for m in res]
+    if len(set(noms)) != len(noms):
+        raise ValueError(f"{nom} : noms de meubles en double {noms}")
+    return res
+
+
+def place_guitare(nom):
+    """Emprise réservée (A02) pour la guitare d'A03 : ((x0, y0), (x1, y1)) ou None."""
+    g = _brute(nom).get("place_guitare")
+    if g is None:
+        return None
+    (x, y), (l, pr) = g["position"], g["dimensions"]
+    return ((x - l / 2, y - pr / 2), (x + l / 2, y + pr / 2))

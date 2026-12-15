@@ -13,7 +13,10 @@
 #   bash assets-3d/reconstruire.sh --zero    # supprime d'abord tout ce que produisent les scripts de la chaîne, puis
 #                                            # reconstruit (jamais apercus/a00/ ni les GLB de C04 et C09)
 # Ordre : a00b_test avant a01_salon (comparaison.png d'A01 reprend apercus/a00b/led_jour.png) et avant a00c_apercus
-# (aperçus des murs extérieurs bleus : rouvre blend/a00b_test.blend, rendus seulement, aucun export).
+# (aperçus des murs extérieurs bleus : rouvre blend/a00b_test.blend, rendus seulement, aucun export) ; a01_salon
+# avant a02_salon (A02 : salon meublé, reprend la construction d'A01 ; comparaison.png d'A02 reprend
+# apercus/a01/salon.png). Depuis A02, a01_salon exporte le salon vide dans blend/a01_salon.glb (non versionné) et
+# a02_salon produit export/brut/salon.glb.
 # Blender : variable BLENDER si l'emplacement par défaut ne convient pas.
 # Journaux : assets-3d/controle/journaux/ (non versionnés).
 
@@ -47,6 +50,7 @@ EXPORT="assets-3d/export"
 SCRIPTS=(
   a00b_test
   a01_salon
+  a02_salon
   a00c_apercus
 )
 # Scènes exportées (un GLB par scène), dans l'ordre d'optimisation et de vérification, avec leurs attentes
@@ -64,12 +68,13 @@ declare -A ATTENTES=(
   [bureau_test]="--piece bureau --wp 2 --lumieres 2 --zones 1 --anims 0 $BUDGETS"
   [chambre_test]="--piece chambre --wp 2 --lumieres 2 --zones 1 --anims 0 $BUDGETS"
   [exterieur_test]="--piece exterieur --wp 0 --lumieres 0 --zones 0 --anims 0 $BUDGETS"
-  [salon]="--piece salon --wp 3 --lumieres 2 --zones 0 --anims 0 --fenetres 1 --vitres 1 $BUDGETS"
+  [salon]="--piece salon --wp 5 --lumieres 2 --zones 2 --anims 0 --fenetres 1 --vitres 1 --meubles 6 $BUDGETS"
 )
 # Produits de la chaîne (supprimés par --zero) : aperçus, AO, .blend.
 APERCUS=(
   assets-3d/apercus/a00b
   assets-3d/apercus/a01
+  assets-3d/apercus/a02
   assets-3d/apercus/a00c
 )
 # GLB bruts hérités d'étapes retirées de la chaîne (gardés, ni optimisés ni vérifiés) : piece_test (a00_test, v1).
@@ -80,11 +85,13 @@ HERITES=(
 OPTION_TEXTURES=""
 
 if [[ "${1:-}" == "--zero" ]]; then
-  echo "=== --zero : suppression des produits de la chaîne (blend/a00b_*.blend, blend/a01_*.blend, blend/textures/," \
-       "blend/ao_a00b/, blend/ao_a01/, blend/a00c_avant.png, export/brut/<scènes>, export/<scènes>, ${APERCUS[*]}, $JOURNAUX/) ;" \
-       "rien de C04, de C09 ni de apercus/a00/"
-  rm -rf assets-3d/blend/textures assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 "$JOURNAUX" "${APERCUS[@]}"
+  echo "=== --zero : suppression des produits de la chaîne (blend/a00b_*.blend, blend/a01_*.blend, blend/a01_salon.glb," \
+       "blend/a02_*.blend, blend/textures/, blend/ao_a00b/, blend/ao_a01/, blend/ao_a02/, blend/a00c_avant.png," \
+       "export/brut/<scènes>, export/<scènes>, ${APERCUS[*]}, $JOURNAUX/) ; rien de C04, de C09 ni de apercus/a00/"
+  rm -rf assets-3d/blend/textures assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 assets-3d/blend/ao_a02 "$JOURNAUX" \
+         "${APERCUS[@]}"
   rm -f assets-3d/blend/a00b_*.blend assets-3d/blend/a00b_*.blend1 assets-3d/blend/a01_*.blend assets-3d/blend/a01_*.blend1 \
+        assets-3d/blend/a01_salon.glb assets-3d/blend/a02_*.blend assets-3d/blend/a02_*.blend1 \
         assets-3d/blend/a00c_avant.png
   for piece in "${PIECES[@]}"; do rm -f "$BRUT/$piece.glb" "$EXPORT/$piece.glb"; done
 fi
@@ -107,7 +114,7 @@ for s in "${SCRIPTS[@]}"; do
   echo "=== $s (Blender)"
   debut=$SECONDS
   lancer_blender "$s" --python "assets-3d/scripts/$s.py"
-  grep -aE "^(CONTROLE|CAMERA|ENTREE|WP|LAMES|APERCU|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|\[uv\]|\[export\]|\[apercu\]|\[a00c\]|CONTRASTE)" \
+  grep -aE "^(CONTROLE|MEUBLES|ZONE|CAMERA|ENTREE|WP|LAMES|APERCU|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|\[uv\]|\[export\]|\[apercu\]|\[a00c\]|CONTRASTE)" \
     "$JOURNAUX/$s.log"
   echo "durée Blender : $((SECONDS - debut)) s"
 done

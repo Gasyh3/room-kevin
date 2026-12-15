@@ -2,6 +2,44 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-15 — A02 : gros meubles du salon
+
+**Résumé** : le salon d'A01 (structure inchangée) reçoit ses six gros meubles, dans `export/salon.glb` (un nœud
+par meuble) :
+- `maison.json` : `style_meubles` (jeu au mur, passage minimal 0,6 m, rayon du personnage 0,3 m, budget, AO,
+  teintes, modèles paramétrés de chaque type, règle de l'AO commune des petits objets pour A03) et
+  `salon.meubles` (dimensions, position, rotation, `ao_px`, mur d'appui, zone de clic), `salon.place_guitare` ;
+- `lib/meubles.py` (nouveau) : description pure des meubles en pavés (siège, bibliothèque, cases, meuble bas,
+  tapis), contrôles chiffrés sans Blender (emprise, aucun volume commun, passages, fenêtre, place de la guitare,
+  dégagement des points de passage et des trajets), construction Blender et zones de clic ;
+- `lib/materiaux.py` : trois matériaux **procéduraux maison** (`bois_meuble`, `tissu`, `tapis_salon`), cartes
+  au choix par matériau, rugosité constante possible, images non carrées ;
+- `scripts/a02_salon.py` (nouveau) : reprend la structure d'`a01_salon`, ajoute meubles, zones, points de
+  passage, cuit une AO par meuble, exporte `salon.glb`, aperçus `apercus/a02/` ;
+- `a01_salon.py` n'exporte plus son brut qu'en `blend/a01_salon.glb` (aperçus A01 identiques) ;
+  `verification.py` contrôle les meubles (`--meubles`) et les zones de clic ; `reconstruire.sh` enchaîne a02.
+
+**Disposition** : coin salon sur le mur ouest (bibliothèque au nord de la fenêtre, meuble vinyle au sud,
+fauteuil tourné vers la pièce à 0,6 m devant le vinyle, place de la guitare libre au sud du vinyle) ; coin télé
+au nord-est (meuble télé contre le mur nord, canapé face à lui dos au côté ouvert, tapis sous l'avant du canapé).
+Rien devant la fenêtre sur 1 m.
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` (392 s) puis sans option (143 s) → codes 0, les 36 SHA
+(GLB et PNG) identiques entre les deux passages ; `c04.sh`, `c09.sh` : codes 0, SHA de référence. Seuls
+`salon.glb` (brut et optimisé) changent ; maquettes A00b, extérieur et aperçus A01 identiques au bit près.
+Empreinte A02 `21e9278d202e2fdc` (13 objets, 4 164 triangles).
+
+**Salon** : structure 824 triangles (inchangée), meubles **3 316** (budget proposé 4 000) ; GLB 282 600 →
+**658 996 o** ; mémoire graphique 39,8 → **53,3 Mo** (≈ 10,7 Mo laissés pour A03).
+
+**Leçons** :
+- l'exporteur glTF fond AO et rugosité en une image ORM par matériau : un matériau partagé par plusieurs meubles
+  doit avoir une rugosité constante, sinon chaque meuble ne garde pas sa propre AO ;
+- contrôler la disposition en Python pur (pavés, distances) avant Blender : les erreurs de placement sortent en
+  une seconde au lieu d'une cuisson ;
+- sur une vue de dessus, un soleil vertical blanchit le dessus des meubles (reflet) : l'incliner de 30° ; les
+  annotations ne doivent pas porter d'ombre.
+
 ## 2026-12-15 — A00c : murs extérieurs bleus (#B9DCF9)
 
 **Résumé** : les murs extérieurs de la maison (façades et pignons) passent du blanc cassé au **bleu clair

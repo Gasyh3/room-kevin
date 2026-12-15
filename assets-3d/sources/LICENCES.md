@@ -25,7 +25,7 @@ convention confirmée par Kévin le 2026-12-13). L'id de version est celui du fi
 | `ciel_jour_nuages/` | Procedural Sky | BlendKit probable | non relevé | non relevé | **Royalty Free** (confirmé par Kévin le 2026-12-13) | `fc205047-9b98-43ef-8e02-49d494fe8c91` | 2026-12-13 |
 | `ciel_nuit_nebuleuse/` | Nebula Galaxy Material | BlendKit probable | non relevé | non relevé | **Royalty Free** (confirmé par Kévin le 2026-12-13) | `e383cbd4-a0c5-4836-81e7-65001a84a487` | 2026-12-13 |
 
-## Matériaux procéduraux maison (A01)
+## Matériaux procéduraux maison (A01, A02)
 
 Aucune source téléchargée, aucun fichier dans `sources/materiaux/` : le matériau est entièrement calculé par le
 code du dépôt (même licence que le dépôt).
@@ -33,6 +33,10 @@ code du dépôt (même licence que le dépôt).
 | Nom | Origine | Code | Réglages | Date |
 |---|---|---|---|---|
 | `sol_lames` | **procédural maison** (numpy : calepinage des lames, bruits périodiques filtrés en fréquence, joints, normale tirée de la hauteur) | `scripts/lib/materiaux.py` (`_fabriquer_lames`) | `maison.json` (`style_coupe.sol`) et `materiaux.REGLAGES["sol_lames"]` | 2026-12-14 |
+| `bois_meuble` (A02) | **procédural maison** (numpy : fil, veines et taches en bruits périodiques, teinte calée en OKLab ; carte exportée : couleur seule, rugosité constante) | `scripts/lib/materiaux.py` (`_fabriquer_bois`) | `maison.json` (`style_meubles.materiaux.bois_meuble`) et `materiaux.REGLAGES["bois_meuble"]` | 2026-12-15 |
+| `tissu` (A02) | **procédural maison** (numpy : chiné, fils de chaîne et de trame, nuages, bouclettes en relief ; normale tirée de la hauteur) | `scripts/lib/materiaux.py` (`_fabriquer_tissu`) | `maison.json` (`style_meubles.materiaux.tissu`) et `materiaux.REGLAGES["tissu"]` | 2026-12-15 |
+| `tapis_salon` (A02) | **procédural maison** (numpy : bord, filet, treillis de losanges, laine chinée, abrash, poils en relief, normale tirée de la hauteur ; image unique couvrant le tapis, sans répétition) | `scripts/lib/materiaux.py` (`_fabriquer_tapis`, `reglage_tapis`) | `maison.json` (`style_meubles.materiaux.tapis`, `salon.meubles.tapis`) | 2026-12-15 |
+| `MAT_livre_*` (A02) | couleurs unies, **sans texture** (blocs de livres de la bibliothèque) | `scripts/a02_salon.py` | `maison.json` (`style_meubles.materiaux.livres`) | 2026-12-15 |
 
 ## Variantes teintées (A00c)
 

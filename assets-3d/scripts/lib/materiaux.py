@@ -593,7 +593,9 @@ def _controler(nom, px):
     print(f"[controle] {nom} normale : corrélation R {cr:+.2f} G {cg:+.2f} -> {conv}")
     if conv != "OpenGL":
         erreur(f"normale de {nom} {conv} (OpenGL attendu)")
-    for cle in CARTES_EXPORTEES:
+    for cle in _cartes_exportees(nom):
+        if REGLAGES[nom].get("unique"):      # A02 : image propre à un objet (tapis), pas de raccord
+            break
         rx, ry = pbr.indice_raccord(px[cle])
         print(f"[raccord] {nom} {cle} : indice x {rx:.2f} · y {ry:.2f}")
         if max(rx, ry) > 1.3:
@@ -614,15 +616,28 @@ def _controler(nom, px):
 
 
 def _ecrire_png(dossier, nom_fichier, px, non_couleur):
-    img = cuisson.image("TMP_ecriture", TAILLE_TEXTURE, non_couleur)
+    h, w = px.shape[:2]
+    if (w, h) == (TAILLE_TEXTURE, TAILLE_TEXTURE):
+        img = cuisson.image("TMP_ecriture", TAILLE_TEXTURE, non_couleur)
+    else:                                    # A02 : textures des meubles (512 px, tapis rectangulaire)
+        ancienne = bpy.data.images.get("TMP_ecriture")
+        if ancienne is not None:
+            bpy.data.images.remove(ancienne)
+        img = bpy.data.images.new("TMP_ecriture", w, h, alpha=False, float_buffer=False)
+        img.colorspace_settings.name = "Non-Color" if non_couleur else "sRGB"
     pbr.ecrire_pixels(img, px)
     cuisson.enregistrer(img, dossier, nom_fichier)
     bpy.data.images.remove(img)
 
 
+def _cartes_exportees(nom):
+    """Cartes exportées d'un matériau : couleur, normale, rugosité ; A02 : sous-ensemble déclaré (`cartes`)."""
+    return list(REGLAGES[nom].get("cartes", CARTES_EXPORTEES))
+
+
 def _cartes(nom):
     base = REGLAGES[nom].get("variante_de", nom)
-    return list(CARTES_EXPORTEES) + ["hauteur"] + (["mortier"] if "briques" in REGLAGES[base] else [])
+    return _cartes_exportees(nom) + ["hauteur"] + (["mortier"] if "briques" in REGLAGES[base] else [])
 
 
 def _lire_variante(nom):
@@ -654,7 +669,9 @@ def _assurer_cache(nom):
         print(f"[cache] {nom} : textures lues dans blend/textures/{nom}/ (clé {cle[:12]})")
     else:
         print(f"[cache] {nom} : calcul (clé {cle[:12]})")
-        if "variante_de" in REGLAGES[nom]:
+        if "fabrique" in REGLAGES[nom]:
+            px = _FABRIQUES[REGLAGES[nom]["fabrique"]](nom)
+        elif "variante_de" in REGLAGES[nom]:
             px = _lire_variante(nom)
         elif "lames" in REGLAGES[nom]:
             px = _fabriquer_lames(nom)
@@ -663,7 +680,8 @@ def _assurer_cache(nom):
         else:
             px = _lire_toit(nom)
         px["couleur_source"] = px["couleur"]
-        px["couleur"], _ = teinter(nom, px)
+        if not REGLAGES[nom].get("sans_teinte"):   # A02 : le tapis est dessiné directement dans ses couleurs
+            px["couleur"], _ = teinter(nom, px)
         _controler(nom, px)
         os.makedirs(dossier, exist_ok=True)
         for k in cles + ["couleur_source"]:
@@ -688,7 +706,7 @@ def textures(nom):
         res[k] = img
     lin, srgb = pbr.moyenne_couleur(pbr.lire_pixels(res["couleur"]))
     print(f"COULEUR {nom} : moyenne {lin} (linéaire, = mipmap du GPU) / {srgb} (valeurs sRGB) · cible "
-          f"{REGLAGES[nom]['teinte']}")
+          f"{REGLAGES[nom].get('teinte', 'aucune (couleurs dessinées : ' + ', '.join(REGLAGES[nom].get('couleurs', {}).values()) + ')')}")
     return res
 
 
@@ -724,20 +742,26 @@ def pbr_materiau(nom, textures=None, couleur=None, rugosite=0.8, image_ao=None):
         uv.uv_map = UV_REPETE
         noeuds = {}
         for cle in CARTES_EXPORTEES:
+            if cle not in textures:      # A02 : matériau sans carte de rugosité ou de normale (valeur constante)
+                continue
             t = nt.nodes.new("ShaderNodeTexImage")
             t.name = cle.upper()
             t.image = textures[cle]
             nt.links.new(uv.outputs["UV"], t.inputs["Vector"])
             noeuds[cle] = t
         nt.links.new(noeuds["couleur"].outputs["Color"], bsdf.inputs["Base Color"])
-        sep = nt.nodes.new("ShaderNodeSeparateColor")
-        nt.links.new(noeuds["rugosite"].outputs["Color"], sep.inputs["Color"])
-        nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
-        nmap = nt.nodes.new("ShaderNodeNormalMap")
-        nmap.space = "TANGENT"
-        nmap.uv_map = UV_REPETE
-        nt.links.new(noeuds["normale"].outputs["Color"], nmap.inputs["Color"])
-        nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+        if "rugosite" in noeuds:
+            sep = nt.nodes.new("ShaderNodeSeparateColor")
+            nt.links.new(noeuds["rugosite"].outputs["Color"], sep.inputs["Color"])
+            nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+        else:
+            bsdf.inputs["Roughness"].default_value = rugosite
+        if "normale" in noeuds:
+            nmap = nt.nodes.new("ShaderNodeNormalMap")
+            nmap.space = "TANGENT"
+            nmap.uv_map = UV_REPETE
+            nt.links.new(noeuds["normale"].outputs["Color"], nmap.inputs["Color"])
+            nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
     else:
         bsdf.inputs["Base Color"].default_value = palette.hex_vers_lineaire(couleur)
         bsdf.inputs["Roughness"].default_value = rugosite
@@ -794,3 +818,195 @@ def avec_ao(m, image_ao, suffixe):
     g.node_tree = groupe_gltf()
     nt.links.new(sep.outputs["Red"], g.inputs["Occlusion"])
     return copie
+
+
+# ====================================================================== A02 : matériaux procéduraux des meubles
+# « Procédural maison » (numpy, aucune source téléchargée : sources/LICENCES.md). Couleurs et rugosités de
+# maison.json (style_meubles.materiaux) ; répétition et taille d'image des meubles (style_meubles : 1,5 m pour
+# 512 px, soit la même densité de 341,3 px/m que les murs et le sol) ; ici, seulement le dessin (bruits : longueurs
+# de corrélation en m, amplitudes relatives de la clarté, relief en m) et les graines.
+
+_SM = maison.donnees()["style_meubles"]
+_MM = _SM["materiaux"]
+REGLAGES.update({
+    "bois_meuble": {
+        "procedural": "bois_meuble (A02, numpy)", "fabrique": "bois",
+        "teinte": _MM["bois_meuble"]["couleur"], "rugosite": _MM["bois_meuble"]["rugosite"],
+        "repetition_m": _SM["repetition_m"], "taille_px": _SM["taille_texture"], "cartes": ["couleur"],
+        # même dessin que sol_lames (fil, veines, taches), sans joints ; veines un peu plus marquées (bois foncé)
+        "fil": {"long_m": 0.25, "large_m": 0.0012, "clarte": 0.04, "relief_m": 0.00008},
+        "veines": {"long_m": 0.9, "large_m": 0.012, "clarte": 0.07},
+        "taches": {"long_m": 0.15, "large_m": 0.04, "clarte": 0.03},
+        "graine": 201, "surechantillonnage": 2,
+    },
+    "tissu": {
+        "procedural": "tissu (A02, numpy)", "fabrique": "tissu",
+        "teinte": _MM["tissu"]["couleur"], "rugosite": _MM["tissu"]["rugosite"],
+        "repetition_m": _SM["repetition_m"], "taille_px": _SM["taille_texture"], "cartes": ["couleur", "normale"],
+        "chine": {"long_m": 0.002, "large_m": 0.002, "clarte": 0.05},          # fibres de couleurs mêlées
+        "chaine": {"long_m": 0.0015, "large_m": 0.10, "clarte": 0.02},        # fils irréguliers (selon v)
+        "trame": {"long_m": 0.10, "large_m": 0.0015, "clarte": 0.025},        # fils irréguliers (selon u)
+        "nuages": {"long_m": 0.12, "large_m": 0.12, "clarte": 0.02},          # usure, variations douces
+        "bouclettes": {"long_m": 0.005, "large_m": 0.005, "relief_m": 0.0006},
+        "graine": 202, "surechantillonnage": 2,
+    },
+})
+
+
+def reglage_tapis(nom, dimensions):
+    """Réglages d'un tapis (image unique, UV propres au tapis), enregistrés dans REGLAGES[nom] : dimensions du
+    tapis (m) et motif de maison.json (style_meubles.materiaux.tapis). Taille de l'image : la densité des murs
+    (341,3 px/m), arrondie à un multiple de 4 px (KTX2 plus tard)."""
+    t = _MM["tapis"]
+    L, P = dimensions[0], dimensions[1]
+    REGLAGES[nom] = {
+        "procedural": "tapis (A02, numpy)", "fabrique": "tapis", "sans_teinte": True, "unique": True,
+        "dimensions_m": [L, P],
+        "taille_px": [int(round(L * DENSITE_PX_M / 4)) * 4, int(round(P * DENSITE_PX_M / 4)) * 4],
+        "cartes": ["couleur", "normale"], "rugosite": t["rugosite"],
+        "couleurs": {"fond": t["fond"], "motif": t["motif"], "bord": t["bord"]},
+        "bord_largeur": t["bord_largeur"], "filet_largeur": t["filet_largeur"], "filet_retrait": t["filet_retrait"],
+        "trait_largeur": t["trait_largeur"], "losanges": list(t["losanges"]),
+        "laine": {"long_m": 0.003, "large_m": 0.003, "clarte": 0.06},
+        "abrash": {"long_m": 0.6, "large_m": 0.03, "clarte": 0.03},
+        "poils": {"long_m": 0.005, "large_m": 0.005, "relief_m": 0.0012},
+        "creux_motif_m": 0.0015,
+        "graine": 203, "surechantillonnage": 2,
+    }
+    return nom
+
+
+def _bruit_rect(rng, nu, nv, Lu, Lv, long_m, large_m):
+    """Bruit gaussien normalisé sur une grille nv × nu couvrant Lu × Lv m (périodique : FFT ; long_m selon u)."""
+    blanc = rng.standard_normal((nv, nu))
+    f = np.fft.rfft2(blanc)
+    fv = np.fft.fftfreq(nv, d=Lv / nv)[:, None]
+    fu = np.fft.rfftfreq(nu, d=Lu / nu)[None, :]
+    g = np.exp(-2.0 * np.pi ** 2 * ((fu * long_m) ** 2 + (fv * large_m) ** 2))
+    b = np.fft.irfft2(f * g, s=(nv, nu))
+    return (b - b.mean()) / max(b.std(), 1e-12)
+
+
+def _normale_de(hauteur, pu, pv):
+    """Normale tangente OpenGL tirée de la hauteur (différences centrées, périodiques), encodée dans [0, 1]."""
+    dhdu = (np.roll(hauteur, -1, axis=1) - np.roll(hauteur, 1, axis=1)) / (2 * pu)
+    dhdv = (np.roll(hauteur, -1, axis=0) - np.roll(hauteur, 1, axis=0)) / (2 * pv)
+    nrm = np.dstack([-dhdu, -dhdv, np.ones_like(dhdu)])
+    nrm /= np.linalg.norm(nrm, axis=2, keepdims=True)
+    return nrm * 0.5 + 0.5
+
+
+def _assembler(r, lab, hauteur, rug, pu, pv):
+    """Pixels finaux à partir de l'OKLab, de la hauteur (m) et de la rugosité, calculés à `surechantillonnage` ×
+    la taille finale puis réduits par moyennes 2 × 2 (raccord exact sur une grille périodique)."""
+    h, w = hauteur.shape
+    lin = np.clip(pbr.oklab_vers_lineaire(lab.reshape(-1, 3)).reshape(h, w, 3), 0.0, 1.0)
+    hmin, hmax = float(hauteur.min()), float(hauteur.max())
+    px = {"couleur": pbr.lineaire_vers_srgb(lin), "normale": _normale_de(hauteur, pu, pv),
+          "rugosite": np.dstack([rug] * 3), "hauteur": np.dstack([(hauteur - hmin) / max(hmax - hmin, 1e-12)] * 3)}
+    modes = {"couleur": "srgb", "normale": "normale", "rugosite": "lineaire", "hauteur": "lineaire"}
+    for _ in range(int(math.log2(r["surechantillonnage"]))):
+        px = {k: pbr.reduire_2x(v, modes[k]) for k, v in px.items()}
+    return px
+
+
+def _lab_cible(hex_couleur):
+    return pbr.lineaire_vers_oklab(pbr.srgb_vers_lineaire(pbr.hex_vers_srgb(hex_couleur)))
+
+
+def _fabriquer_bois(nom):
+    """Bois des meubles (A02) : fil, veines et taches de sol_lames, sans joints ni lames, sur une répétition de
+    `repetition_m` ; u le long du fil."""
+    r = REGLAGES[nom]
+    L, n = r["repetition_m"], r["taille_px"] * r["surechantillonnage"]
+    p = L / n
+    rng = np.random.default_rng(outils.GRAINE + r["graine"])
+    fil, veines, taches = (_bruit_rect(rng, n, n, L, L, r[k]["long_m"], r[k]["large_m"])
+                           for k in ("fil", "veines", "taches"))
+    cible = _lab_cible(r["teinte"])
+    facteur = 1 + r["fil"]["clarte"] * fil + r["veines"]["clarte"] * np.tanh(veines) + r["taches"]["clarte"] * taches
+    lab = np.empty((n, n, 3))
+    lab[:, :, 0] = cible[0] * facteur
+    lab[:, :, 1], lab[:, :, 2] = cible[1], cible[2]
+    hauteur = r["fil"]["relief_m"] * fil
+    px = _assembler(r, lab, hauteur, np.full((n, n), r["rugosite"]), p, p)
+    print(f"[controle] {nom} : répétition {L:g} m, {r['taille_px']} px ({r['taille_px'] / L:.1f} px/m) ; fil, "
+          f"veines, taches (bruits périodiques, raccord exact) ; carte exportée : couleur seule, rugosité "
+          f"{r['rugosite']:g} constante")
+    return px
+
+
+def _fabriquer_tissu(nom):
+    """Tissu uni (A02) : chiné fin, fils irréguliers de chaîne et de trame, nuages doux ; bouclettes en relief."""
+    r = REGLAGES[nom]
+    L, n = r["repetition_m"], r["taille_px"] * r["surechantillonnage"]
+    p = L / n
+    rng = np.random.default_rng(outils.GRAINE + r["graine"])
+    b = {k: _bruit_rect(rng, n, n, L, L, r[k]["long_m"], r[k]["large_m"])
+         for k in ("chine", "chaine", "trame", "nuages", "bouclettes")}
+    cible = _lab_cible(r["teinte"])
+    facteur = 1 + sum(r[k]["clarte"] * b[k] for k in ("chine", "chaine", "trame", "nuages"))
+    lab = np.empty((n, n, 3))
+    lab[:, :, 0] = cible[0] * facteur
+    ch = 1 + 0.5 * r["chine"]["clarte"] * b["chine"]
+    lab[:, :, 1], lab[:, :, 2] = cible[1] * ch, cible[2] * ch
+    hauteur = r["bouclettes"]["relief_m"] * (np.tanh(b["bouclettes"]) + 0.3 * b["chaine"] + 0.3 * b["trame"])
+    px = _assembler(r, lab, hauteur, np.full((n, n), r["rugosite"]), p, p)
+    print(f"[controle] {nom} : répétition {L:g} m, {r['taille_px']} px ({r['taille_px'] / L:.1f} px/m) ; chiné, "
+          f"chaîne, trame, nuages, bouclettes de {r['bouclettes']['long_m'] * 1000:g} mm "
+          f"(relief {r['bouclettes']['relief_m'] * 1000:g} mm) ; rugosité {r['rugosite']:g} constante")
+    return px
+
+
+def _fabriquer_tapis(nom):
+    """Tapis (A02), image unique couvrant tout le dessus : bord, filet en retrait, champ à treillis de losanges
+    (nombre entier de losanges en longueur et en largeur), laine chinée, abrash (bandes de teinte selon la
+    longueur), relief des poils et motif en léger creux. Couverture des traits antialiasée (pixel par pixel)."""
+    r = REGLAGES[nom]
+    (L, P), ech = r["dimensions_m"], r["surechantillonnage"]
+    nu, nv = r["taille_px"][0] * ech, r["taille_px"][1] * ech
+    pu, pv = L / nu, P / nv
+    rng = np.random.default_rng(outils.GRAINE + r["graine"])
+    x = ((np.arange(nu) + 0.5) * pu)[None, :].repeat(nv, 0)
+    y = ((np.arange(nv) + 0.5) * pv)[:, None].repeat(nu, 1)
+    p = (pu + pv) / 2
+    d = np.minimum(np.minimum(x, L - x), np.minimum(y, P - y))            # distance au bord du tapis
+
+    def bande(a, b):                                                         # couverture de a <= d < b
+        return np.clip((d - a) / p + 0.5, 0, 1) * np.clip((b - d) / p + 0.5, 0, 1)
+    bw, fr, fw = r["bord_largeur"], r["filet_retrait"], r["filet_largeur"]
+    bord = np.clip((bw - d) / p + 0.5, 0, 1)
+    filet = bande(bw + fr, bw + fr + fw)
+    marge = bw + 2 * fr + fw                                                  # bord du champ
+    nx, ny = r["losanges"]
+    ax, ay = (L - 2 * marge) / nx, (P - 2 * marge) / ny
+    s = (x - marge) / ax + (y - marge) / ay
+    t = (x - marge) / ax - (y - marge) / ay
+    grad = math.sqrt(1 / ax ** 2 + 1 / ay ** 2)                               # |∇s| = |∇t| (1/m)
+    tw = r["trait_largeur"]
+    dist_s = np.abs(s - np.round(s)) / grad
+    dist_t = np.abs(t - np.round(t)) / grad
+    trait = np.maximum(np.clip((tw / 2 - dist_s) / p + 0.5, 0, 1), np.clip((tw / 2 - dist_t) / p + 0.5, 0, 1))
+    champ = np.clip((d - marge) / p + 0.5, 0, 1)
+    motif = np.maximum(filet, trait * champ)
+    labs = {k: _lab_cible(v) for k, v in r["couleurs"].items()}
+    lab = (bord[:, :, None] * labs["bord"] + (1 - bord)[:, :, None] * (
+        motif[:, :, None] * labs["motif"] + (1 - motif)[:, :, None] * labs["fond"]))
+    laine = _bruit_rect(rng, nu, nv, L, P, r["laine"]["long_m"], r["laine"]["large_m"])
+    abrash = _bruit_rect(rng, nu, nv, L, P, r["abrash"]["long_m"], r["abrash"]["large_m"])
+    poils = _bruit_rect(rng, nu, nv, L, P, r["poils"]["long_m"], r["poils"]["large_m"])
+    lab[:, :, 0] *= 1 + r["laine"]["clarte"] * laine + r["abrash"]["clarte"] * abrash
+    hauteur = r["poils"]["relief_m"] * np.tanh(poils) - r["creux_motif_m"] * motif
+    px = _assembler(r, lab, hauteur, np.full((nv, nu), r["rugosite"]), pu, pv)
+    print(f"[controle] {nom} : {L:g} × {P:g} m, image {r['taille_px'][0]} × {r['taille_px'][1]} px "
+          f"({r['taille_px'][0] / L:.1f} × {r['taille_px'][1] / P:.1f} px/m) ; bord {bw * 100:g} cm, filet "
+          f"{fw * 100:g} cm à {fr * 100:g} cm du bord, champ {L - 2 * marge:.3f} × {P - 2 * marge:.3f} m, "
+          f"{nx} × {ny} losanges de {ax:.3f} × {ay:.3f} m, traits de {tw * 100:g} cm")
+    part = {k: float(v.mean()) for k, v in (("bord", bord), ("motif", (1 - bord) * motif),
+                                            ("fond", (1 - bord) * (1 - motif)))}
+    print(f"[controle] {nom} : part de la surface : bord {part['bord']:.1%}, motif {part['motif']:.1%}, fond "
+          f"{part['fond']:.1%}")
+    return px
+
+
+_FABRIQUES = {"bois": _fabriquer_bois, "tissu": _fabriquer_tissu, "tapis": _fabriquer_tapis}

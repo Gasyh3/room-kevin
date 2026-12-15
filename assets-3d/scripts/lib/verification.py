@@ -20,6 +20,10 @@ Contrôles (ERREUR au premier écart, code de retour 1 à la fin s'il y en a eu)
      A01 : `__fenetre` maillé (menuiserie : matériaux opaques avec AO sur TEXCOORD_1) et `__vitre` maillé (extra
      vitre = true, matériaux en alphaMode BLEND, alpha < 1, sans AO ni TEXCOORD_1, sans transmission) ; nombre
      minimal par --fenetres et --vitres ; aucun autre maillage en alpha blend ;
+     A02 : un nœud maillé par meuble de maison.json (`<piece>__<meuble>`, nombre minimal par --meubles), extras
+     meuble = true, type et dimensions = maison.json, position et rotation du brut = maison.json, matériaux opaques
+     avec AO sur TEXCOORD_1 et image d'AO à la taille `ao_px` de maison.json ; zones de clic sans matériau, avec
+     `cible` ; triangles des meubles ≤ --budget-meubles ;
   2. extensions : meshopt, quantification et WebP requis ; ni KHR_materials_unlit, ni KHR_materials_transmission,
      ni caméra, ni lumière glTF ;
   3. matériaux PBR métal/rugosité (métal = 0) ; textures WebP ; occlusion sur TEXCOORD_1 et attribut présent ;
@@ -109,6 +113,8 @@ def arguments():
         "anims": int(val("--anims", 0)),
         "fenetres": int(val("--fenetres", 0)), "vitres": int(val("--vitres", 0)),
         "budget_structure": int(val("--budget-structure", 3000)),
+        "meubles": int(val("--meubles", 0)),
+        "budget_meubles": int(val("--budget-meubles", maison.style_meubles()["budget_triangles"])),
         "taille_max": int(val("--taille-max", 1_500_000)),
         "memoire_max_mo": float(val("--memoire-max-mo", 64)),
     }
@@ -165,8 +171,15 @@ def reimporter(chemin):
     return res
 
 
+def noms_meubles(piece):
+    """Meubles déclarés dans maison.json pour la pièce (A02) ; aucun pour l'extérieur."""
+    return [] if piece == "exterieur" else [m["nom"] for m in maison.meubles(piece)]
+
+
 def role(nom, piece):
     reste = nom[len(piece) + 2:]
+    if reste in noms_meubles(piece):
+        return "meuble", reste
     for r in ROLES:
         if reste == r or (r.endswith("_") and reste.startswith(r)) or (r == "zone_clic" and reste.startswith(r)):
             return r.rstrip("_"), reste
@@ -309,9 +322,17 @@ def controler_contrat(g, a):
     if len(zones) < a["zones"]:
         erreur(f"{len(zones)} zones de clic (au moins {a['zones']})")
     for i in zones:
-        if noeuds[i].get("extras", {}).get("cliquable") is not True:
+        exz = noeuds[i].get("extras", {})
+        if exz.get("cliquable") is not True:
             erreur(f"{noeuds[i]['name']} : extra cliquable = true absent")
+        if not exz.get("cible"):
+            erreur(f"{noeuds[i]['name']} : extra cible absent")
+        if any("material" in pr for pr in g["meshes"][noeuds[i]["mesh"]]["primitives"]):
+            erreur(f"{noeuds[i]['name']} : une zone de clic n'a pas de matériau")
+        else:
+            ok(f"zone de clic {noeuds[i]['name']} : {json.dumps(exz, ensure_ascii=False)} · sans matériau")
     controler_fenetres(g, a, un("fenetre", True), un("vitre", True))
+    un("meuble", True)
     un("ancre", False)
     un("slot", False)
     entrees = un("entree", False)
@@ -401,6 +422,63 @@ def controler_fenetres(g, a, fenetres, vitres):
             erreur(f"matériau {m['name']} en alpha blend hors d'une __vitre")
 
 
+def controler_meubles(g, gb, a, par_role, tailles_images):
+    """Meubles (A02) : un nœud par meuble de maison.json, extras, pose du brut (translation et rotation glTF, avant
+    la quantification qui déplace les nœuds maillés) = maison.json, matériaux opaques avec AO sur TEXCOORD_1, image
+    d'AO à la taille ao_px. Renvoie le nombre de triangles des meubles."""
+    import math
+    noeuds, mats, textures = g["nodes"], g.get("materials", []), g.get("textures", [])
+    noms_b = {n.get("name"): n for n in gb["nodes"]}
+    attendus = {m["nom"]: m for m in ([] if a["piece"] == "exterieur" else maison.meubles(a["piece"]))}
+    ids = par_role.get("meuble", [])
+    if a["meubles"] == 0 and not ids:          # maquettes A00b, extérieur : pas de meubles attendus
+        return 0
+    trouves = {noeuds[i]["name"].split("__", 1)[1]: i for i in ids}
+    if len(ids) < a["meubles"] or sorted(trouves) != sorted(attendus):
+        erreur(f"meubles : {sorted(trouves)} (maison.json : {sorted(attendus)}, au moins {a['meubles']})")
+    total = 0
+    for nm, i in sorted(trouves.items()):
+        m, n = attendus[nm], noeuds[i]
+        ex = n.get("extras", {})
+        defauts = []
+        if ex.get("meuble") is not True or ex.get("type") != m["type"] \
+                or [round(float(v), 6) for v in ex.get("dimensions", [])] != [round(float(v), 6) for v in m["dimensions"]]:
+            defauts.append(f"extras {ex}")
+        b = noms_b.get(n["name"], {})
+        t = b.get("translation", [0, 0, 0])
+        q = b.get("rotation", [0, 0, 0, 1])
+        r = math.radians(m["rotation_deg"])
+        t_att = (m["position"][0], 0.0, -m["position"][1])
+        q_att = (0.0, math.sin(r / 2), 0.0, math.cos(r / 2))            # rotation autour de +y glTF (= +Z Blender)
+        ecart_q = min(max(abs(x - y) for x, y in zip(q, q_att)), max(abs(x + y) for x, y in zip(q, q_att)))
+        if max(abs(x - y) for x, y in zip(t, t_att)) > TOLERANCE_M or ecart_q > 1e-5:
+            defauts.append(f"pose du brut T {t} R {q} (maison.json T {t_att} R {q_att})")
+        tri = triangles_maillage(g, n["mesh"])
+        total += tri
+        noms_mats, tailles_ao = [], set()
+        for pr in g["meshes"][n["mesh"]]["primitives"]:
+            mt = mats[pr["material"]]
+            noms_mats.append(mt["name"])
+            if mt.get("alphaMode", "OPAQUE") != "OPAQUE" or "occlusionTexture" not in mt \
+                    or "TEXCOORD_1" not in pr["attributes"]:
+                defauts.append(f"matériau {mt['name']} : opaque avec AO attendu")
+                continue
+            src, _ = source_texture(textures[mt["occlusionTexture"]["index"]])
+            tailles_ao.add(tailles_images.get(src))
+        if tailles_ao != {(m["ao_px"], m["ao_px"])}:
+            defauts.append(f"AO {sorted(tailles_ao, key=str)} (maison.json : {m['ao_px']} px)")
+        if defauts:
+            erreur(f"meuble {n['name']} : {' ; '.join(defauts)}")
+        else:
+            ok(f"meuble {n['name']} : type {ex['type']} · {ex['dimensions']} m · pose du brut = maison.json "
+               f"(position {list(m['position'])}, rotation {m['rotation_deg']:g}°) · {tri} triangles · AO "
+               f"{m['ao_px']} px · {', '.join(sorted(set(noms_mats)))}")
+    print(f"TRIANGLES meubles : {total} / budget {a['budget_meubles']}")
+    if total > a["budget_meubles"]:
+        erreur(f"meubles : {total} triangles > {a['budget_meubles']}")
+    return total
+
+
 def controler_origines(g, gb, par_role):
     noms_b = {n.get("name"): n for n in gb["nodes"]}
     for i in par_role.get("anim", []):
@@ -477,10 +555,12 @@ def controler_materiaux(g, binaire, a):
     ok(f"{len(mats)} matériaux PBR métal/rugosité (métal 0) · {len(textures)} textures · {len(images)} images WebP")
 
     memoire = 0
+    tailles = {}
     for i, info in sorted(images.items()):
         img = bpy.data.images.load(info["chemin"], check_existing=False)
         img.colorspace_settings.name = "Non-Color"           # valeurs encodées telles quelles
         w, h = img.size
+        tailles[i] = (w, h)
         mo = w * h * 4 * 4 / 3 / 1e6
         memoire += mo
         usages = sorted({c for _, c in info["usages"]})
@@ -513,7 +593,7 @@ def controler_materiaux(g, binaire, a):
           f"comprises) / cible {a['memoire_max_mo']:g} Mo")
     if memoire > a["memoire_max_mo"]:
         erreur(f"mémoire graphique {memoire:.1f} Mo > {a['memoire_max_mo']:g} Mo")
-    return memoire
+    return memoire, tailles
 
 
 def main():
@@ -523,7 +603,8 @@ def main():
     gb, _ = lire_glb(a["brut"])
     par_role = controler_contrat(g, a)
     controler_origines(g, gb, par_role)
-    controler_materiaux(g, binaire, a)
+    _, tailles = controler_materiaux(g, binaire, a)
+    controler_meubles(g, gb, a, par_role, tailles)
 
     tri = {g["nodes"][i]["name"]: triangles_maillage(g, g["nodes"][i]["mesh"])
            for i in range(len(g["nodes"])) if "mesh" in g["nodes"][i]}
