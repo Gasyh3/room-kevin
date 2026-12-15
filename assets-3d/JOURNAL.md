@@ -2,6 +2,36 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-14 — A01 : salon en coupe fini et vide
+
+**Résumé** : premier GLB « réel », `export/salon.glb` (pièce vide, sans meuble ni objet) :
+- sol **`sol_lames`** procédural maison (numpy, aucune source) : 20 rangs de 15 cm × 2 lames sur une
+  répétition de 3 m (14 cm demandés d'abord, 15 cm décidés par Kévin pour un nombre entier de rangs), sens est-ouest, #A8754A calé en OKLab, clarté ± 8 % par lame, fil, joints de 3 mm en creux ;
+- plinthes blanc cassé 8 × 1,5 cm (dans `__statique`), fenêtre ouest à deux battants brun #3B2A22 avec appui
+  (`salon__fenetre`, AO 256 px), vitre en alpha blend sans AO (`salon__vitre`, extra `vitre`) ;
+- AO : statique 1024, chapeau 256, fenêtre 256 ; contrat v2 complété (§5 : `__fenetre`, `__vitre`) ;
+- code commun d'a00b déplacé dans `lib/coupe.py` (les maquettes A00b gardent leurs SHA au bit près) ;
+- `maison.json` : `style_coupe.sol.lames`, `plinthe`, `fenetre`, `ao_px`, salon `etat: construite`, 3 wp ;
+- `verification.py` : fenêtres et vitres, transmission interdite, repli « pentes fortes » pour la normale.
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` (5 min 34, dont la recuisson du mur), puis sans option
+(1 min 36) → codes 0, mêmes SHA (5 GLB, 15 PNG). C04, C09 et les 4 maquettes identiques à la référence.
+
+**Salon** : 824 triangles (fenêtre 572), GLB 282 600 o, mémoire graphique 39,8 Mo ; AO du chapeau en 256 px :
+414 o et 0,35 Mo au lieu de 5,59 Mo.
+
+**Décisions de Kévin (2026-12-14)** : lames de 15 cm (20 rangs exacts, reconstruit et recontrôlé), répétition
+de 3 m gardée (lames de 1,2 à 1,8 m), fil du bois gardé (à revoir en finition après A02), gros plans en
+1024 × 576 validés, vitre #D6ECE8 alpha 0,25 validée à titre provisoire (à revoir dans le viewer web), wp
+`fond` et `fenetre` à revoir avec les meubles d'A02.
+
+**Leçons** :
+- WebP (chroma 4:2:0) écrase les pentes rares du canal R d'une normale : les joints de bout du parquet
+  (≈ 1 % des pixels) ne suffisaient plus à prouver la convention OpenGL. Arrondi des bords porté à 4 mm et
+  contrôle de repli sur les pentes les plus fortes ;
+- un joint posé sur le bord de la texture casse le raccord : décaler les rangs d'une demi-largeur ;
+- toucher `materiaux.py` change la clé du cache et recuit le mur (≈ 4 min), au bit près identique.
+
 ## 2026-12-14 — A00b suite : extérieur 8 × 6 m, LED par ambiance, fenêtres validées
 
 **Résumé** (réponses de Kévin aux questions 2 à 5 d'A00b ; le premier passage est commité en `7c1578f`) :

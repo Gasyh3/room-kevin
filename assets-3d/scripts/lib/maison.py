@@ -300,3 +300,170 @@ def controler(nom):
         lignes.append(f"{nom_c} : {'OK' if val else 'ERREUR'}")
     lignes[1] += f" (volume commun {chev:.9f} m³)"
     return lignes, ok
+
+
+# ====================================================================== A01 (ajouts) : pièces construites
+# Rien de ce qui précède n'a changé (a00b_test lit les mêmes valeurs ; ses GLB restent identiques).
+
+def etat(nom):
+    """« construite » (A01 et suivantes : sol en lames, plinthes, menuiseries) ou « maquette » (A00b)."""
+    return _brute(nom).get("etat", "maquette")
+
+
+def tailles_ao():
+    """Taille (px) de l'AO cuite de chaque rôle d'une pièce construite (statique, chapeau, fenetre)."""
+    return {k: v for k, v in style()["ao_px"].items() if k != "description"}
+
+
+def points_de_passage(nom):
+    """Points de passage d'une pièce : [{nom, position (x, y, sol), voisins}], positions dans le repère de la
+    pièce ; contrôle : `apparition` présent, voisins existants et réciproques, points dans l'emprise utile."""
+    p = piece(nom)
+    res = []
+    for w in _brute(nom).get("points_de_passage", []):
+        res.append({"nom": w["nom"], "position": (w["position"][0], w["position"][1], p["sol_z"]),
+                    "voisins": list(w["voisins"])})
+    noms = {w["nom"] for w in res}
+    if res and "apparition" not in noms:
+        raise ValueError(f"{nom} : point de passage « apparition » absent")
+    for w in res:
+        x, y, _ = w["position"]
+        if not (p["x"][0] < x < p["x"][1] and p["y"][0] < y < p["y"][1]):
+            raise ValueError(f"{nom} : point de passage {w['nom']} hors de l'emprise utile")
+        for v in w["voisins"]:
+            if v not in noms or w["nom"] not in next(z for z in res if z["nom"] == v)["voisins"]:
+                raise ValueError(f"{nom} : voisin {v} de {w['nom']} inconnu ou non réciproque")
+    return res
+
+
+def plinthes(nom):
+    """Plinthes au pied des deux murs de fond, contre leur face intérieure. Mur nord : de l'ouest à l'est de
+    l'emprise ; mur ouest : du sud jusqu'à la plinthe nord (pas de recouvrement dans l'angle). Chaque plinthe :
+    axe d'extrusion, bornes, profil à cinq côtés (seule l'arête haute côté pièce est chanfreinée) et boîte."""
+    p = piece(nom)
+    pl = style()["plinthe"]
+    (x0, x1), (y0, y1) = p["x"], p["y"]
+    e, h, c, z = pl["epaisseur"], pl["hauteur"], pl["chanfrein"], p["sol_z"]
+    if not 0 <= c < min(e, h):
+        raise ValueError("chanfrein de plinthe plus grand que la plinthe")
+    for o in ouvertures(nom):
+        if o["allege"] < h:
+            raise ValueError(f"{o['nom']} descend sous la plinthe (allège {o['allege']} < {h}) : non prévu")
+    return [
+        {"mur": "nord", "axe": "x", "de": x0, "a": x1,
+         "profil": [(y1, z), (y1, z + h), (y1 - e + c, z + h), (y1 - e, z + h - c), (y1 - e, z)],
+         "boite": ((x0, y1 - e, z), (x1, y1, z + h))},
+        {"mur": "ouest", "axe": "y", "de": y0, "a": y1 - e,
+         "profil": [(x0, z), (x0 + e, z), (x0 + e, z + h - c), (x0 + e - c, z + h), (x0, z + h)],
+         "boite": ((x0, y0, z), (x0 + e, y1 - e, z + h))},
+    ]
+
+
+def _repere_mur(nom, mur):
+    """Passage du repère d'un mur de fond (t le long du mur, d profondeur depuis la face intérieure vers
+    l'extérieur, z) au repère de la pièce ; renvoie une fonction (t, d, z) -> (x, y, z)."""
+    p = piece(nom)
+    if mur == "ouest":
+        x0 = p["x"][0]
+        return lambda t, d, z: (x0 - d, t, z)
+    if mur == "nord":
+        y1 = p["y"][1]
+        return lambda t, d, z: (t, y1 + d, z)
+    raise ValueError(f"mur {mur} : seulement nord ou ouest (murs de fond)")
+
+
+def _boite_mur(vers, t, d, z):
+    a = vers(t[0], d[0], z[0])
+    b = vers(t[1], d[1], z[1])
+    return (tuple(min(a[i], b[i]) for i in range(3)), tuple(max(a[i], b[i]) for i in range(3)))
+
+
+def menuiseries(nom):
+    """Menuiserie de chaque fenêtre d'une pièce (style_coupe.fenetre), dans le trou du mur de fond :
+      appui    : sous le dormant, de la face extérieure du dormant jusqu'à `debord` dans la pièce ;
+      dormant  : cadre de profils `profil` × `profondeur_dormant`, affleurant la face intérieure du mur ;
+      battants : `battants` cadres égaux dans le jour du dormant, profondeur `profondeur_battant`, en retrait de
+                 `retrait_battant` ;
+      vitres   : un quadrilatère par battant (jour du battant), au milieu de son épaisseur, tourné vers la pièce.
+    Renvoie [{nom, mur, boites: [(clé, boîte)], vitres: [4 sommets], cadre: boîte englobante, trou: boîte}]."""
+    p = piece(nom)
+    f = style()["fenetre"]
+    pr, dd, db, rb = f["profil"], f["profondeur_dormant"], f["profondeur_battant"], f["retrait_battant"]
+    ep = style()["mur"]["epaisseur"]
+    res = []
+    for o in ouvertures(nom):
+        if o["type"] != "fenetre":
+            continue
+        vers = _repere_mur(nom, o["mur"])
+        ta, tb = o["centre"] - o["largeur"] / 2, o["centre"] + o["largeur"] / 2
+        za, zh = p["sol_z"] + o["allege"], p["sol_z"] + o["allege"] + o["hauteur"]
+        zb = za + f["appui"]["epaisseur"]
+        boites = [("appui", _boite_mur(vers, (ta, tb), (-f["appui"]["debord"], dd), (za, zb)))]
+
+        def cadre(cle, t0, t1, z0, z1, d0, d1):
+            return [(f"{cle}_bas", _boite_mur(vers, (t0, t1), (d0, d1), (z0, z0 + pr))),
+                    (f"{cle}_haut", _boite_mur(vers, (t0, t1), (d0, d1), (z1 - pr, z1))),
+                    (f"{cle}_gauche", _boite_mur(vers, (t0, t0 + pr), (d0, d1), (z0 + pr, z1 - pr))),
+                    (f"{cle}_droit", _boite_mur(vers, (t1 - pr, t1), (d0, d1), (z0 + pr, z1 - pr)))]
+        boites += cadre("dormant", ta, tb, zb, zh, 0.0, dd)
+        j0, j1, k0, k1 = ta + pr, tb - pr, zb + pr, zh - pr          # jour du dormant
+        n = f["battants"]
+        vitres = []
+        dv = rb + db / 2
+        for i in range(n):
+            s0, s1 = j0 + (j1 - j0) * i / n, j0 + (j1 - j0) * (i + 1) / n
+            boites += cadre(f"battant{i + 1}", s0, s1, k0, k1, rb, rb + db)
+            vitres.append([vers(s0 + pr, dv, k0 + pr), vers(s1 - pr, dv, k0 + pr), vers(s1 - pr, dv, k1 - pr),
+                           vers(s0 + pr, dv, k1 - pr)])
+        tout = [b for _, b in boites]
+        cadre_total = (tuple(min(b[0][i] for b in tout) for i in range(3)),
+                       tuple(max(b[1][i] for b in tout) for i in range(3)))
+        res.append({"nom": o["nom"], "mur": o["mur"], "boites": boites, "vitres": vitres, "cadre": cadre_total,
+                    "trou": _boite_mur(vers, (ta, tb), (0.0, ep), (za, zh)),
+                    "jour_battant": (j1 - j0) / n - 2 * pr, "profondeur_vitre": dv})
+    return res
+
+
+def controler_finitions(nom):
+    """Contrôles des finitions d'une pièce construite (renvoie (lignes, tout_ok)) :
+      - plinthes posées au sol contre la face intérieure de leur mur, sans chevauchement entre elles ni avec la
+        dalle, les murs, les chapeaux et les LED ;
+      - menuiserie dans le trou du mur (seul l'appui déborde dans la pièce), sans chevauchement entre ses pièces ;
+      - vitres dans le jour de leur battant, tournées vers la pièce ;
+      - nombre entier de rangs de lames du sol par répétition (contrôlé aussi dans materiaux)."""
+    el = elements(nom)
+    p = piece(nom)
+    lignes, ok = [], True
+    pls = plinthes(nom)
+    chev = 0.0
+    boites_pl = [pl["boite"] for pl in pls]
+    for i, a in enumerate(boites_pl):
+        for b in boites_pl[i + 1:]:
+            chev += volume_commun(a, b)
+        for b in el.values():
+            chev += volume_commun(a, b)
+    contre = all(abs(pl["boite"][0][2] - p["sol_z"]) < EPS for pl in pls) \
+        and abs(pls[0]["boite"][1][1] - el["mur_nord"][0][1]) < EPS \
+        and abs(pls[1]["boite"][0][0] - el["mur_ouest"][1][0]) < EPS
+    lignes.append(f"plinthes au sol contre les murs, sans chevauchement : {'OK' if contre and chev < 1e-12 else 'ERREUR'}"
+                  f" (volume commun {chev:.9f} m³)")
+    ok &= contre and chev < 1e-12
+    for f in menuiseries(nom):
+        (ta, tb) = f["trou"]
+        dans = True
+        for cle, (a, b) in f["boites"]:
+            for i in range(3):
+                if cle == "appui" and ((f["mur"] == "ouest" and i == 0) or (f["mur"] == "nord" and i == 1)):
+                    continue        # l'appui déborde dans la pièce, perpendiculairement au mur
+                dans &= ta[i] - EPS <= a[i] and b[i] <= tb[i] + EPS
+        chev_m = 0.0
+        bs = [b for _, b in f["boites"]]
+        for i, a in enumerate(bs):
+            for b in bs[i + 1:]:
+                chev_m += volume_commun(a, b)
+        jour = f["jour_battant"] > 0
+        lignes.append(f"menuiserie {f['nom']} dans son trou, sans chevauchement : "
+                      f"{'OK' if dans and chev_m < 1e-12 and jour else 'ERREUR'} ({len(f['boites'])} pièces, "
+                      f"jour d'un battant {f['jour_battant']:.3f} m, volume commun {chev_m:.9f} m³)")
+        ok &= dans and chev_m < 1e-12 and jour
+    return lignes, ok

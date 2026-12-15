@@ -25,6 +25,15 @@ convention confirmée par Kévin le 2026-12-13). L'id de version est celui du fi
 | `ciel_jour_nuages/` | Procedural Sky | BlendKit probable | non relevé | non relevé | **Royalty Free** (confirmé par Kévin le 2026-12-13) | `fc205047-9b98-43ef-8e02-49d494fe8c91` | 2026-12-13 |
 | `ciel_nuit_nebuleuse/` | Nebula Galaxy Material | BlendKit probable | non relevé | non relevé | **Royalty Free** (confirmé par Kévin le 2026-12-13) | `e383cbd4-a0c5-4836-81e7-65001a84a487` | 2026-12-13 |
 
+## Matériaux procéduraux maison (A01)
+
+Aucune source téléchargée, aucun fichier dans `sources/materiaux/` : le matériau est entièrement calculé par le
+code du dépôt (même licence que le dépôt).
+
+| Nom | Origine | Code | Réglages | Date |
+|---|---|---|---|---|
+| `sol_lames` | **procédural maison** (numpy : calepinage des lames, bruits périodiques filtrés en fréquence, joints, normale tirée de la hauteur) | `scripts/lib/materiaux.py` (`_fabriquer_lames`) | `maison.json` (`style_coupe.sol`) et `materiaux.REGLAGES["sol_lames"]` | 2026-12-14 |
+
 ## Sources C04 (plus utilisées)
 
 Déplacées en C08 (accord de Kévin) dans `sources/materiaux/` ; `scripts/c04_test.py` les lit encore, seulement

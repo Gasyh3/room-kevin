@@ -17,11 +17,16 @@ Contrôles (ERREUR au premier écart, code de retour 1 à la fin s'il y en a eu)
      `__lumiere_*` (type point / spot / zone, couleur hex, puissance > 0) ; `__zone_clic*` maillé, `cliquable` ;
      `__anim_*` maillé, sans enfant, POSITION float32, échelle 1, origine identique au brut à 1 mm près ;
      `__ancre_*` et `__slot_*` sans maillage ;
-  2. extensions : meshopt, quantification et WebP requis ; ni KHR_materials_unlit, ni caméra, ni lumière glTF ;
+     A01 : `__fenetre` maillé (menuiserie : matériaux opaques avec AO sur TEXCOORD_1) et `__vitre` maillé (extra
+     vitre = true, matériaux en alphaMode BLEND, alpha < 1, sans AO ni TEXCOORD_1, sans transmission) ; nombre
+     minimal par --fenetres et --vitres ; aucun autre maillage en alpha blend ;
+  2. extensions : meshopt, quantification et WebP requis ; ni KHR_materials_unlit, ni KHR_materials_transmission,
+     ni caméra, ni lumière glTF ;
   3. matériaux PBR métal/rugosité (métal = 0) ; textures WebP ; occlusion sur TEXCOORD_1 et attribut présent ;
   4. textures décodées : taille, mémoire graphique estimée (RGBA8 + mipmaps = 4 o/px × 4/3), couleur moyenne des
      couleurs de base, convention des normales (OpenGL : corrélation avec la carte de hauteur du cache, C09) ;
-  5. budgets : triangles de la structure (statique + chapeau + led), taille du fichier, mémoire graphique ;
+  5. budgets : triangles de la structure (statique + chapeau + led + fenetre + vitre), taille du fichier,
+     mémoire graphique ;
   6. réimport du brut et de l'optimisé dans des scènes vides : mêmes objets, mêmes triangles, mêmes boîtes
      englobantes monde à 1 mm près, origines des `__anim_*` identiques à 1 mm près.
 """
@@ -43,8 +48,9 @@ import pbr  # noqa: E402
 ASSETS = os.path.normpath(os.path.join(ICI, "..", ".."))
 CACHE = os.path.join(ASSETS, "blend", "textures")
 TOLERANCE_M = 0.001
-ROLES = ("racine", "statique", "chapeau", "led", "camera_cible", "wp_", "lumiere_", "zone_clic", "anim_", "ancre_",
-         "slot_", "entree_")
+ROLES = ("racine", "statique", "chapeau", "led", "fenetre", "vitre", "camera_cible", "wp_", "lumiere_", "zone_clic",
+         "anim_", "ancre_", "slot_", "entree_")
+ROLES_STRUCTURE = ("statique", "chapeau", "led", "fenetre", "vitre")
 TYPES_LUMIERE = ("point", "spot", "zone")
 EXTENSIONS_REQUISES = {"EXT_meshopt_compression", "KHR_mesh_quantization", "EXT_texture_webp"}
 TOLERANCE_CAMERA = 1e-3
@@ -61,6 +67,26 @@ def intensite_led_ok(ex, piece):
     attendu = maison.led_intensite(piece)
     return all(abs(float(v[k]) - float(attendu[k])) < 1e-6 for k in AMBIANCES)
 erreurs = []
+
+
+def convention_pentes(normale, hauteur, part=0.03):
+    """Convention des normales jugée sur les pixels où la carte de hauteur est la plus pentue (les `part` plus fortes
+    |∂h/∂u| pour R, |∂h/∂v| pour G) : corrélations de R avec −∂h/∂u et de G avec −∂h/∂v (A01).
+    Utile quand le relief est rare (joints de bout des lames, ≈ 1 % des pixels) : sur toute l'image, le bruit de la
+    compression WebP dans les zones plates (chroma sous-échantillonnée) écrase la corrélation globale de R, alors
+    que le signe reste net sur le relief lui-même."""
+    import numpy as np
+    hh = hauteur[:, :, 0]
+    dhdu = (np.roll(hh, -1, axis=1) - np.roll(hh, 1, axis=1)) / 2
+    dhdv = (np.roll(hh, -1, axis=0) - np.roll(hh, 1, axis=0)) / 2
+    res = []
+    for canal, d in ((0, dhdu), (1, dhdv)):
+        seuil = np.quantile(np.abs(d), 1 - part)
+        m = np.abs(d) >= max(seuil, 1e-12)
+        res.append(float(np.corrcoef(normale[:, :, canal][m] - 0.5, -d[m])[0, 1]))
+    cr, cg = res
+    conv = "OpenGL" if cr > 0.3 and cg > 0.3 else ("DirectX" if cr > 0.3 and cg < -0.3 else "indéterminé")
+    return cr, cg, conv
 
 
 def erreur(msg):
@@ -81,6 +107,7 @@ def arguments():
         "glb": args[0], "brut": val("--brut"), "piece": val("--piece"),
         "wp": int(val("--wp", 1)), "lumieres": int(val("--lumieres", 0)), "zones": int(val("--zones", 0)),
         "anims": int(val("--anims", 0)),
+        "fenetres": int(val("--fenetres", 0)), "vitres": int(val("--vitres", 0)),
         "budget_structure": int(val("--budget-structure", 3000)),
         "taille_max": int(val("--taille-max", 1_500_000)),
         "memoire_max_mo": float(val("--memoire-max-mo", 64)),
@@ -284,6 +311,7 @@ def controler_contrat(g, a):
     for i in zones:
         if noeuds[i].get("extras", {}).get("cliquable") is not True:
             erreur(f"{noeuds[i]['name']} : extra cliquable = true absent")
+    controler_fenetres(g, a, un("fenetre", True), un("vitre", True))
     un("ancre", False)
     un("slot", False)
     entrees = un("entree", False)
@@ -326,6 +354,53 @@ def controler_contrat(g, a):
     return par_role
 
 
+def controler_fenetres(g, a, fenetres, vitres):
+    """Menuiserie opaque avec AO ; vitre en alpha blend, alpha < 1, sans AO, sans TEXCOORD_1, sans transmission ;
+    aucun autre maillage en alpha blend (A01)."""
+    noeuds, mats = g["nodes"], g.get("materials", [])
+    if len(fenetres) < a["fenetres"] or len(vitres) < a["vitres"]:
+        erreur(f"{len(fenetres)} __fenetre et {len(vitres)} __vitre (au moins {a['fenetres']} et {a['vitres']})")
+
+    def prims(i):
+        return g["meshes"][noeuds[i]["mesh"]]["primitives"]
+    for i in fenetres:
+        for pr in prims(i):
+            m = mats[pr["material"]]
+            if m.get("alphaMode", "OPAQUE") != "OPAQUE" or "occlusionTexture" not in m \
+                    or "TEXCOORD_1" not in pr["attributes"]:
+                erreur(f"{noeuds[i]['name']} : menuiserie opaque avec AO attendue ({m['name']}, alphaMode "
+                       f"{m.get('alphaMode', 'OPAQUE')})")
+            else:
+                ok(f"fenêtre {noeuds[i]['name']} : {m['name']} opaque, AO sur TEXCOORD_{m['occlusionTexture'].get('texCoord', 0)}")
+    for i in vitres:
+        if noeuds[i].get("extras", {}).get("vitre") is not True:
+            erreur(f"{noeuds[i]['name']} : extra vitre = true absent")
+        for pr in prims(i):
+            m = mats[pr["material"]]
+            pm = m.get("pbrMetallicRoughness", {})
+            alpha = pm.get("baseColorFactor", [1, 1, 1, 1])[3]
+            defauts = []
+            if m.get("alphaMode") != "BLEND":
+                defauts.append(f"alphaMode {m.get('alphaMode', 'OPAQUE')}")
+            if not alpha < 1:
+                defauts.append(f"alpha {alpha}")
+            if "occlusionTexture" in m or "TEXCOORD_1" in pr["attributes"]:
+                defauts.append("AO")
+            if "KHR_materials_transmission" in m.get("extensions", {}):
+                defauts.append("transmission")
+            if defauts:
+                erreur(f"{noeuds[i]['name']} : vitre {m['name']} : {', '.join(defauts)}")
+            else:
+                ok(f"vitre {noeuds[i]['name']} : {m['name']} alphaMode BLEND · alpha {alpha:.3f} · couleur "
+                   f"{[round(x, 4) for x in pm.get('baseColorFactor', [])[:3]]} · rugosité "
+                   f"{pm.get('roughnessFactor', 1.0):.3f} · sans AO ni transmission · doubleSided "
+                   f"{m.get('doubleSided', False)}")
+    vitres_mats = {pr["material"] for i in vitres for pr in prims(i)}
+    for mi, m in enumerate(mats):
+        if m.get("alphaMode", "OPAQUE") == "BLEND" and mi not in vitres_mats:
+            erreur(f"matériau {m['name']} en alpha blend hors d'une __vitre")
+
+
 def controler_origines(g, gb, par_role):
     noms_b = {n.get("name"): n for n in gb["nodes"]}
     for i in par_role.get("anim", []):
@@ -354,11 +429,11 @@ def controler_materiaux(g, binaire, a):
         erreur(f"extensions requises manquantes : {sorted(EXTENSIONS_REQUISES - requises)}")
     else:
         ok("extensions requises (meshopt, quantification, WebP)")
-    interdites = {"KHR_materials_unlit", "KHR_lights_punctual"} & utilisees     # émissif autorisé (LED)
-    if interdites or g.get("cameras"):
+    interdites = {"KHR_materials_unlit", "KHR_lights_punctual", "KHR_materials_transmission"} & utilisees
+    if interdites or g.get("cameras"):                                         # émissif autorisé (LED)
         erreur(f"interdit : {sorted(interdites)} caméras {len(g.get('cameras', []))}")
     else:
-        ok("ni KHR_materials_unlit, ni lumière glTF, ni caméra")
+        ok("ni KHR_materials_unlit, ni KHR_materials_transmission, ni lumière glTF, ni caméra")
     dossier = os.path.join(ASSETS, "controle", f"textures_{a['piece']}")
     os.makedirs(dossier, exist_ok=True)
     images = {}
@@ -423,8 +498,13 @@ def controler_materiaux(g, binaire, a):
             else:
                 ih = bpy.data.images.load(hauteur, check_existing=False)
                 ih.colorspace_settings.name = "Non-Color"
-                cr, cg, conv = pbr.convention_normale(px, pbr.lire_pixels(ih))
+                ph = pbr.lire_pixels(ih)
+                cr, cg, conv = pbr.convention_normale(px, ph)
                 print(f"NORMALE {info['nom']} : corrélation R {cr:+.2f} G {cg:+.2f} avec −∂h/∂u, −∂h/∂v -> {conv}")
+                if conv != "OpenGL":
+                    pr_, pg_, conv = convention_pentes(px, ph)
+                    print(f"NORMALE {info['nom']} : sur les 3 % de pentes les plus fortes : R {pr_:+.2f} G "
+                          f"{pg_:+.2f} -> {conv} (relief rare : la corrélation globale est noyée par la compression)")
                 if conv != "OpenGL":
                     erreur(f"normale {info['nom']} : {conv} (OpenGL attendu)")
                 else:
@@ -447,7 +527,7 @@ def main():
 
     tri = {g["nodes"][i]["name"]: triangles_maillage(g, g["nodes"][i]["mesh"])
            for i in range(len(g["nodes"])) if "mesh" in g["nodes"][i]}
-    structure = sum(v for k, v in tri.items() if k.split("__", 1)[1] in ("statique", "chapeau", "led"))
+    structure = sum(v for k, v in tri.items() if k.split("__", 1)[1] in ROLES_STRUCTURE)
     print("TRIANGLES " + " · ".join(f"{k.split('__', 1)[1]} {v}" for k, v in tri.items())
           + f" · total {sum(tri.values())} · structure {structure} / budget {a['budget_structure']}")
     if structure > a["budget_structure"]:

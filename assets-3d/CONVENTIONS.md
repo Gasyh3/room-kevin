@@ -1,7 +1,8 @@
 # Conventions — assets 3D de Kevin's Room
 
 Règles de tous les assets 3D du projet, posées en A00 et passées en **version 2 en A00b** (2026-12-14 : trois
-pièces indépendantes en coupe et une scène extérieure). Elles s'appliquent à chaque script `aXX` et à
+pièces indépendantes en coupe et une scène extérieure). **A01** (2026-12-14) : premier vrai salon (sol en lames,
+plinthes, fenêtre et vitre). Elles s'appliquent à chaque script `aXX` et à
 l'application (§12). Toute exception est écrite ici et dans `JOURNAL.md`. Les valeurs « à valider à l'œil »
 sont signalées ; Kévin tranche.
 
@@ -12,7 +13,11 @@ Blender **5.3** pour Windows, appelé depuis WSL, sans interface, depuis la **ra
 
 ```bash
 "/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 --python assets-3d/scripts/a00b_test.py
+"/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup --python-exit-code 1 --python assets-3d/scripts/a01_salon.py
 ```
+
+Ordre de la chaîne : `a00b_test` (maquettes, encore utiles au bureau, à la chambre et à l'extérieur) puis
+`a01_salon` (vrai salon ; `comparaison.png` reprend `apercus/a00b/led_jour.png`).
 
 - `--factory-startup` : aucun réglage ni add-on de l'utilisateur ; **aucun add-on** n'est utilisé (les sources
   BlendKit sont lues par `bpy.data.libraries.load`).
@@ -41,10 +46,10 @@ jamais une source.
 assets-3d/
   CONVENTIONS.md  JOURNAL.md  maison.json  reconstruire.sh   versionnés
   c04.sh  c09.sh                                              tests de cadrage (versionnés)
-  scripts/a00b_test.py …                                      un script par étape (versionnés ; a00_test.py,
+  scripts/a00b_test.py a01_salon.py …                         un script par étape (versionnés ; a00_test.py,
                                                               socle v1, gardé mais retiré de la chaîne)
   scripts/lib/                                                bibliothèque commune (versionnée)
-    outils.py  maison.py  materiaux.py  cuisson.py  pbr.py  palette.py
+    outils.py  maison.py  coupe.py  materiaux.py  cuisson.py  pbr.py  palette.py
     export.py  apercu.py  verification.py  optimiser.sh  optimiser.mjs
   export/<pièce>.glb                                          GLB optimisés (versionnés, lus par l'application)
   apercus/aXX/*.png                                           aperçus (versionnés, ≤ 600 Ko, sans métadonnée)
@@ -64,8 +69,9 @@ Bibliothèque (`scripts/lib/`) :
 | Module | Rôle |
 |---|---|
 | `outils.py` | scène vide, collections (`collection`, `vider_collection`), `boite` (chanfrein optionnel), `empty` (extras), `fusionner`, `appliquer_modificateurs`, `triangles`, `compter_triangles(objets, budget)` (ERREUR au-delà), `erreur`, `sauvegarder` |
-| `maison.py` | lecture de `maison.json` (version 2) : `pieces()`, `piece(nom)`, `elements(nom)`, `ouvertures(nom)`, `camera_piece(nom)`, `cadrage()`, `vers_camera()`, `exterieur()`, `controler(nom)` ; seule source des dimensions des pièces et de l'extérieur ; sans Blender |
-| `materiaux.py` | sources sans add-on, textures répétables cuites (méthode C09), teinte vers une moyenne cible, cache, matériaux PBR (`pbr_materiau`, `materiau_emissif`, `avec_ao`) |
+| `maison.py` | lecture de `maison.json` (version 2) : `pieces()`, `piece(nom)`, `elements(nom)`, `ouvertures(nom)`, `camera_piece(nom)`, `cadrage()`, `vers_camera()`, `exterieur()`, `controler(nom)` ; A01 : `etat(nom)`, `plinthes(nom)`, `menuiseries(nom)`, `points_de_passage(nom)`, `tailles_ao()`, `controler_finitions(nom)` ; seule source des dimensions des pièces et de l'extérieur ; sans Blender |
+| `coupe.py` | (A01) construction commune aux pièces en coupe, déplacée d'`a00b_test.py` sans changement : dalle, murs en L percés, chanfreins, chapeau, LED et ses lumières, extras, cuisson et export (`cuire_et_exporter`, une taille d'AO par rôle, vitres masquées), aperçus (caméra de la pièce, lampes de la LED, silhouette, étiquettes) ; plus plinthes, menuiserie, vitres et image côte à côte |
+| `materiaux.py` | sources sans add-on, textures répétables cuites (méthode C09), teinte vers une moyenne cible, cache, matériaux PBR (`pbr_materiau`, `materiau_emissif`, `materiau_vitre`, `avec_ao`) ; A01 : lames de bois procédurales (`sol_lames`, `lames_plan`, `lames_resume`) |
 | `cuisson.py` | Cycles, UV répétées (`uv_repetees`) et uniques (`uv_uniques`), AO par objet (`ao_objets`, multi-matériaux) |
 | `pbr.py` | numpy : couleurs, OKLab, teinte, réduction 2×, raccords, convention des normales |
 | `palette.py` | couleurs du projet (hex sRGB) |
@@ -112,9 +118,11 @@ Git.
 | Chapeau | dessus des murs, 4 cm (compris dans les 2,8 m), brun foncé mat **#3B2A22**, nœud séparé `__chapeau` |
 | Bande LED | 3 cm sous le chapeau, côté intérieur, sur les deux murs, saillie 1,2 cm ; émissive chaude **#FFA957 (≈ 2 700 K)**, force émissive de base 4, multipliée par un **facteur par ambiance** (`led_intensite` de la pièce : jour 0,1, crépuscule 0,6, nuit 1,0), nœud `__led` ; une lumière temps réel `__lumiere_led_<mur>` par mur (`led.lumiere` : zone, 6 nit, portée 6 m, inclinée de 60° vers le bas et l'intérieur) |
 | Dalle | 0,2 m sous le sol fini, débord de 0,3 m sous les murs (nord, ouest), **coupée net au sud et à l'est** (bord de l'emprise) ; tranche sombre #5E5048 visible sur les bords coupés |
-| Sol | bois chaud uni #A8754A (le dessus de la dalle) ; les lames cuites viendront en A01 |
+| Sol | dessus de la dalle. Pièce construite (A01) : **lames de bois** `sol_lames` (§6), teinte moyenne #A8754A, sens est-ouest, 20 rangs de 15 cm et 2 lames par rang (1,2 à 1,8 m) par répétition de 3 m, joints décalés d'au moins 0,3 m. Maquettes A00b : bois uni #A8754A |
+| Plinthes | (A01) bois peint blanc cassé **#EEE9E0**, rugosité 0,6, 8 cm × 1,5 cm, au pied des deux murs de fond, fusionnées dans `__statique` ; seule l'arête haute côté pièce est chanfreinée (1 cm) ; la plinthe ouest s'arrête contre la plinthe nord |
+| Fenêtres | (A01) menuiserie dans le trou du mur : dormant affleurant la face intérieure (profils 6 cm, 7 cm de profondeur), deux battants (profils 6 cm, 5 cm de profondeur, retrait 1 cm), appui intérieur sous le dormant (3 cm d'épaisseur, débord de 4 cm dans la pièce), bois peint **#3B2A22**, rugosité 0,6, chanfrein 1 cm : nœud `__fenetre`. Vitre : un quadrilatère par battant, au milieu de son épaisseur, tourné vers la pièce, **#D6ECE8**, alpha 0,25, rugosité 0,05 : nœud `__vitre` |
 | Arêtes | chanfrein de 1 cm (Bevel d'un segment) sur les arêtes visibles ; pas sur les arêtes posées (pied des murs, dessous du chapeau, dessous de la dalle) |
-| Ouvertures | sur un mur de fond, décrites dans `maison.json` (mur, centre, largeur, hauteur, allège), trous sans menuiserie. **Validées par Kévin** (2026-12-14) : salon ouest, bureau nord, chambre ouest |
+| Ouvertures | sur un mur de fond, décrites dans `maison.json` (mur, centre, largeur, hauteur, allège). **Validées par Kévin** (2026-12-14) : salon ouest, bureau nord, chambre ouest. Maquettes : trous sans menuiserie ; pièce construite : menuiserie et vitre (ligne Fenêtres) |
 
 **Pièces** (1 caractère ≈ 0,25 m ; `#` = mur de fond, `=` = chapeau vu de dessus, `:` = LED, `.` = bord coupé
 de la dalle, sans mur) :
@@ -141,7 +149,16 @@ SALON 6 x 7 m (emprise X -3..+3, Y -3.5..+3.5)          BUREAU 4,5 x 4,5 m (X -2
 
 **Contrôles** (`maison.controler`, lignes `CONTROLE` du journal) : angle nord-ouest fermé, aucun chevauchement
 entre dalle, murs, chapeaux et LED (volume commun nul), dalle sous les murs et coupée au sud et à l'est, chapeaux
-posés sur les murs, LED sous le chapeau sur la face intérieure, ouvertures dans leur mur.
+posés sur les murs, LED sous le chapeau sur la face intérieure, ouvertures dans leur mur. Pièce construite (A01,
+`maison.controler_finitions`) : plinthes au sol contre leur mur sans chevauchement (entre elles ni avec la dalle,
+les murs, les chapeaux, les LED), menuiserie dans son trou (seul l'appui déborde dans la pièce) sans
+chevauchement entre ses 13 pièces, jour des battants positif.
+
+**État d'une pièce** (`maison.json`, `pieces[].etat`) : `"maquette"` (A00b : `<pièce>_test.glb`, sol uni, trous
+sans menuiserie) ou `"construite"` (A01 et suivantes : `<pièce>.glb`, sol en lames, plinthes, fenêtres) ;
+`etape` donne l'étape qui l'a construite. Salon : `"etape": "A01", "etat": "construite"` ; bureau et chambre :
+`"maquette"`. Les points de passage d'une pièce construite sont dans `maison.json` (`points_de_passage` : nom,
+position (x, y) dans le repère de la pièce, voisins réciproques ; `apparition` obligatoire).
 
 **Caméra de chaque pièce** (`camera_interieure`, `maison.camera_piece`) : orthographique, azimut 45°, élévation
 30°. `__camera_cible` au centre utile (x, y) ; sa hauteur est choisie pour centrer verticalement la pièce dans
@@ -181,6 +198,7 @@ L'application lit les **noms** et les **extras** glTF (`export_extras=True`) ; e
 
 - **Une scène par GLB** : `salon.glb`, `bureau.glb`, `chambre.glb`, `exterieur.glb` (`export/<scène>.glb`). En
   A00b : `salon_test.glb`, `bureau_test.glb`, `chambre_test.glb`, `exterieur_test.glb` (maquettes sans objet).
+  **A01 : `salon.glb`** (vrai salon vide, sans zone de clic ; les maquettes restent produites).
 - **Une collection par scène** : `PIECE_SALON`, `PIECE_BUREAU`, `PIECE_CHAMBRE`, `EXTERIEUR`. Collections de
   travail : `APERCU_<étape>`, `OUTILS_<étape>`, `CUISSON_*` (jamais exportées).
 - Tous les nœuds s'appellent `<scène>__<rôle>` (snake_case, sans accent, uniques) :
@@ -188,7 +206,9 @@ L'application lit les **noms** et les **extras** glTF (`export_extras=True`) ; e
 | Nœud | Type | Extras | Règle |
 |---|---|---|---|
 | `<scène>__racine` | empty, **seule racine** | `piece`, `scene` (nom de la scène), `maison_version` (= 2), `emprise` (`{x: [x0, x1], y: [y0, y1]}`, mètres, repère Blender de la scène) ; `type` facultatif (`test`) | à l'origine, identité ; parent de tout le reste |
-| `<pièce>__statique` | maillage | — | **fusionnés** : dalle (dessus en bois = sol fini, tranche sombre) et les deux murs de fond, percés de leurs ouvertures. Extérieur : murs, pignons, toit, fenêtres, porte et sol provisoire |
+| `<pièce>__statique` | maillage | — | **fusionnés** : dalle (dessus en bois = sol fini, tranche sombre) et les deux murs de fond, percés de leurs ouvertures ; pièce construite : + plinthes. Extérieur : murs, pignons, toit, fenêtres, porte et sol provisoire |
+| `<pièce>__fenetre` | maillage | — | (A01) **menuiserie** de toutes les fenêtres de la pièce (dormant, battants, appui), **fusionnée**, matériau **opaque** `MAT_menuiserie__<pièce>_fenetre`, AO propre (256 px) |
+| `<pièce>__vitre` | maillage | `vitre` = true | (A01) vitres de toutes les fenêtres (un quadrilatère par battant), **à part** : matériau `MAT_vitre` **alpha blend** (`alphaMode` BLEND, alpha < 1), clair, rugosité faible, une face (tournée vers la pièce) ; **pas d'AO, jamais cuite, pas de `KHR_materials_transmission`** ; masquée pendant la cuisson des AO (n'occulte rien). L'application : `castShadow = false`, `depthWrite = false` (rendu transparent de three) |
 | `<pièce>__chapeau` | maillage | — | dessus des murs de fond, nœud séparé (matériau sombre mat) |
 | `<pièce>__led` | maillage | `led` = true, `led_intensite` (`{"jour": 0.1, "crepuscule": 0.6, "nuit": 1.0}` : facteur par ambiance, dans [0, 1]), `couleur`, `temperature_k`, `intensite` (force émissive de base) | bande LED, matériau **émissif** (`emissiveFactor`, `KHR_materials_emissive_strength` = `intensite`) ; l'application règle `emissiveIntensity` = `intensite` × `led_intensite[ambiance]` |
 | `<scène>__camera_cible` | empty | `azimut_deg`, `elevation_deg`, `ortho_hauteur`, `vers_camera` (glTF, information) | point visé ; caméra orthographique (§3, §4) |
@@ -208,7 +228,8 @@ scène du toit.
 
 Matériaux : `MAT_<matériau>` ; avec l'AO d'un objet : `MAT_<matériau>__<rôle de l'objet>`. Images :
 `<matériau>_<carte>` (`mur_briques_couleur`…), AO : `<scène>_<rôle>_ao`. AO cuite sur `__statique` et
-`__chapeau` ; pas d'AO sur la LED (émissive, pas de couche UV).
+`__chapeau` (et `__fenetre` depuis A01) ; pas d'AO sur la LED (émissive, pas de couche UV) ni sur la vitre (transparente,
+pas de couche UV).
 
 ## §6 Matériaux et cuisson PBR
 
@@ -229,6 +250,10 @@ Décor **réaliste** : Principled BSDF standard exporté en PBR glTF métal / ru
 - L'exporteur de Blender **regroupe AO (R, TEXCOORD_1) et rugosité (G, TEXCOORD_0)** dans une image « ORM » par
   matériau texturé : accepté (une image de plus par objet en briques).
 - Matériau procédural : rendu périodique (bruits 4D sur un tore plat, nombre entier de motifs par répétition).
+  Procédural maison en numpy (`sol_lames`) : bruits filtrés dans le domaine des fréquences sur la grille de la
+  répétition (FFT : périodiques par construction), calepinage en nombre entier de rangs et de lames.
+- Matériaux sans texture (chapeau, dalle, plinthes, menuiserie) : couleur et rugosité unies de `maison.json`, AO
+  de l'objet seulement. **Vitre** : alpha blend, jamais d'AO (§5).
 
 **Matériaux du décor** (`materiaux.REGLAGES`, sources dans `sources/materiaux/`, licences dans `LICENCES.md`) :
 
@@ -236,27 +261,33 @@ Décor **réaliste** : Principled BSDF standard exporté en PBR glTF métal / ru
 |---|---|---|---|
 | `mur_briques` | `mur_briques_peintes` (procédural) | 3 passes Cycles ; briques ≈ 22,1 × 6,5 cm, joint ≈ 1,0 cm, 13 × 40 par répétition de 3 m, joints en creux | **#E3DED6** blanc cassé (source #CCC0B1) — **à valider à l'œil** |
 | `toit_tuiles` | `toit_tuiles_terre_cuite` (images 2K) | réduction 2K → 1K exacte | **#6E4A9E** violet (source #DD7048) |
+| `sol_lames` | **procédural maison** (A01, numpy, aucune source : `LICENCES.md`) | calcul en 2048 px puis moyennes 2 × 2 ; calepinage par répétition de 3 m : 20 rangs de 15 cm (décision de Kévin, 2026-12-14 : 3 / 0,15 = 20 rangs exacts ; la largeur est toujours arrondie à un nombre entier de rangs), 2 lames par rang (1,2 à 1,8 m ; 2,4 m demandés, impossible avec 2 lames sur 3 m ; répétition de 3 m gardée par décision de Kévin, 2026-12-14), joints de bout décalés ≥ 0,3 m d'un rang à l'autre, rangs décalés d'une demi-largeur (bord de texture au milieu d'une lame) ; clarté ± 8 % par lame, fil, veines et taches (bruits gaussiens anisotropes filtrés par FFT : périodiques par construction) ; joints de 3 mm plus sombres et en creux de 1 mm, bords arrondis sur 4 mm (0,5 mm de chute : un arrondi plus fin ne survit pas au WebP, voir le rapport A01) ; normale OpenGL tirée de la hauteur ; rugosité 0,55 ± fil, 0,85 dans les joints ; fil gardé tel quel, à revoir en finition après A02 (Kévin, 2026-12-14) | **#A8754A** (source #A7744A) |
 
 **Teinte** (`materiaux.teinter`, `pbr.teinter_vers`) : en OKLab, clarté multipliée (contrastes relatifs gardés),
 écarts de chroma tournés et mis à l'échelle, calage itératif sur la **moyenne linéaire** (= dernier mip de
 mipmap du GPU). Contrôles bloquants : corrélation des clartés ≥ 0,98, contraste des joints à ± 0,05, ≤ 1 % de
 pixels écrêtés.
 
-**Cache** : `blend/textures/<matériau>/` (PNG finaux + `cle.txt`). Clé = SHA-256 de la source, des réglages, du
-code de `materiaux.py`, `pbr.py`, `cuisson.py` et de la version de Blender ; toute modification relance la
-cuisson (≈ 4 min pour le mur). Les images sont toujours relues depuis le PNG du cache : l'export est identique,
+**Cache** : `blend/textures/<matériau>/` (PNG finaux + `cle.txt`). Clé = SHA-256 de la source (aucune pour un
+procédural maison), des réglages, du code de `materiaux.py`, `pbr.py`, `cuisson.py` et de la version de Blender ;
+toute modification relance la cuisson (≈ 4 min pour le mur, ≈ 6 s pour les lames). Recuisson du mur après les
+ajouts d'A01 : PNG identiques au bit près à ceux d'avant (cuisson déterministe). Les images sont toujours relues depuis le PNG du cache : l'export est identique,
 qu'on ait cuit ou lu.
 
 ## §7 Budgets (provisoires, revus quand KTX2 sera testé)
 
 Budgets **par scène** (inchangés depuis A00 ; une scène = une pièce ou l'extérieur) :
 
-| Quoi | Budget | A00b salon / bureau / chambre (maquettes) | A00b extérieur |
-|---|---|---|---|
-| Structure (statique + chapeau + led) | ≤ 3 000 triangles | 216 / 216 / 216 | 164 |
-| GLB optimisé | ≤ 1,5 Mo | 185 616 / 187 016 / 186 664 o | 365 460 o (8 × 6 m) |
-| Mémoire graphique des textures | **calculée et notée**, cible ≤ 64 Mo en WebP | 28,0 Mo chacune (5 images 1024²) | 39,1 Mo (7 images) |
-| Objets | fixés à leur étape | — | — |
+| Quoi | Budget | A01 salon (fini, vide) | A00b salon / bureau / chambre (maquettes) | A00b extérieur |
+|---|---|---|---|---|
+| Structure (statique + chapeau + led + fenetre + vitre) | ≤ 3 000 triangles | **824** (172 + 56 + 20 + 572 + 4) | 216 / 216 / 216 | 164 |
+| GLB optimisé | ≤ 1,5 Mo | **282 600 o** (brut 3 884 684 o) | 185 616 / 187 016 / 186 664 o | 365 460 o (8 × 6 m) |
+| Mémoire graphique des textures | **calculée et notée**, cible ≤ 64 Mo en WebP | **39,8 Mo** (7 images 1024² + 2 AO 256²) | 28,0 Mo chacune (5 images 1024²) | 39,1 Mo (7 images) |
+| Objets | fixés à leur étape | 5 maillages, 2 lumières, racine, cible, 3 wp | — | — |
+
+Détail du salon A01 : couleur, normale et ORM du sol (3 × 1024²), couleur et normale du mur, ORM des briques
+(1024²), AO de `__statique` (1024²), AO de `__chapeau` et de `__fenetre` (256² chacune, ≈ 0,35 Mo) ; la vitre et
+la LED n'ont pas d'AO. Le salon fini laisse ≈ 24 Mo de marge pour les meubles d'A02.
 
 **Total des trois pièces à surveiller** : 559 296 o de GLB et 84 Mo de mémoire graphique si les trois sont
 résidentes en même temps (les textures communes, couleur et normale du mur, sont dupliquées d'un GLB à l'autre :
@@ -269,7 +300,8 @@ objet. En KTX2 (estimation C09) : ≈ 0,7 Mo (ETC1S) à 1,4 Mo (UASTC) par image
 
 **Règle (décision de Kévin, 2026-12-14) : à partir d'A01, l'AO de `__chapeau` est cuite en 256 px** (au lieu de
 1024 : ses îlots sont très fins, l'image 1024² est surtout vide et coûte 5,59 Mo ; en 256², ≈ 0,35 Mo). Les
-maquettes A00b restent en 1024 px.
+maquettes A00b restent en 1024 px. Mesuré en A01 : 414 o et 0,35 Mo au lieu de 2 614 o et 5,59 Mo (salon_test),
+soit 20 px/m de densité médiane au lieu de 79 : suffisant pour un ombrage aussi doux.
 
 ## §8 Aperçus
 
@@ -285,6 +317,12 @@ maquettes A00b restent en 1024 px.
   le cadre de l'application) ; plans vus de dessus, cadrage automatique. `led_jour.png` et `led_nuit.png` : LED du
   salon au facteur de l'ambiance (force émissive et lampes rectangulaires de Blender aux empties
   `__lumiere_led_*`, × `led_intensite`) ; jour : ciel et soleil des aperçus ; nuit : monde sombre, sans soleil.
+- A01 (`apercus/a01/`) : `salon.png` (caméra de la pièce, jour, LED × 0,1), `salon_nuit.png` (LED × 1,0 seule),
+  `plan_salon.png` (dessus), `sol.png` (gros plan du sol au **zoom maximal de référence de C09, 533 px/m
+  d'écran**, direction de la caméra, centré sur un coin de répétition), `fenetre.png` (gros plan de la fenêtre,
+  direction de la caméra), `comparaison.png` (A00b `led_jour.png` à gauche, A01 `salon.png` à droite, réduits de
+  moitié, PNG écrit sans métadonnée par `coupe.ecrire_png`). Les deux gros plans sont en **1024 × 576** (en
+  1280 × 720, le détail des briques et du bois dépasse 600 Ko).
 - Les aperçus sont **ouverts et décrits** dans le rapport de chaque étape.
 
 ## §9 Export, optimisation, compression
@@ -329,15 +367,20 @@ zstd pour normale, ORM et AO), **désactivée et jamais lancée** (non testée).
    version, emprise) ; noms préfixés, uniques, snake_case, rôles connus ; `__statique` unique ; pièce : `__chapeau`
    et `__led` (extras `led`, `led_intensite` = maison.json, matériau émissif ; idem `led_intensite` sur les `__lumiere_led_*`) ; `__camera_cible` avec `azimut_deg`, `elevation_deg`,
    `ortho_hauteur` et position égaux au calcul de `maison.py` (à 1 mm) ; `__wp_apparition` dans chaque pièce ;
-   extérieur : une `__entree_<pièce>` par pièce, position, vue et `ortho_hauteur` égales au calcul ; nombre minimal de `__wp_*` (voisins existants), de `__lumiere_*` (type,
+   extérieur : une `__entree_<pièce>` par pièce, position, vue et `ortho_hauteur` égales au calcul ; A01 :
+   `__fenetre` (menuiserie opaque, AO sur TEXCOORD_1) et `__vitre` (extra `vitre`, alpha blend, alpha < 1, sans
+   AO ni TEXCOORD_1, sans transmission ; aucun autre matériau en alpha blend), nombre minimal par `--fenetres`
+   et `--vitres` ; nombre minimal de `__wp_*` (voisins existants), de `__lumiere_*` (type,
    couleur, puissance), de `__zone_clic*` (`cliquable`) et de `__anim_*` (sans enfant, POSITION float32,
    échelle 1, **origine identique au brut à 1 mm**) ; ancres et slots sans maillage ;
-2. **extensions** : meshopt, quantification, WebP requis ; ni `KHR_materials_unlit`, ni lumière glTF, ni caméra ;
+2. **extensions** : meshopt, quantification, WebP requis ; ni `KHR_materials_unlit`, ni
+   `KHR_materials_transmission`, ni lumière glTF, ni caméra ;
 3. **matériaux** : PBR métal / rugosité, métal 0, textures WebP, occlusion sur TEXCOORD_1 (attribut présent) ;
 4. **textures décodées** (Blender lit le WebP) : taille, mémoire graphique, couleur moyenne des couleurs de base,
    **convention des normales** : corrélation des canaux R et G de la normale décodée avec −∂h/∂u et −∂h/∂v de la
    carte de hauteur du cache ; OpenGL si les deux sont positives (> 0,3), DirectX donnerait G négatif ;
-5. **budgets** : triangles de la structure, taille du fichier, mémoire graphique ;
+5. **budgets** : triangles de la structure (statique + chapeau + led + fenetre + vitre), taille du fichier,
+   mémoire graphique ;
 6. **réimport** du brut et de l'optimisé dans des scènes vides : mêmes objets, mêmes triangles, boîtes englobantes
    monde à 1 mm, origines des `__anim_*` à 1 mm.
 
@@ -396,6 +439,9 @@ graphique, écarts, leçons. Le détail et les preuves vont dans `docs/rapports/
   1,0) ; `material.emissiveIntensity` = `userData.intensite` × f sur `__led`, `light.intensity` = `puissance` × f
   sur les lumières. Transition d'ambiance : interpoler f. Un léger bloom en post-traitement est possible mais
   facultatif.
+- **Vitres** (`__vitre`, A01) : matériau transparent en alpha blend (`transparent = true` posé par GLTFLoader) ;
+  `castShadow = false` (sinon la vitre fait de l'ombre au soleil), garder `depthWrite = false` ; une face
+  (`side = FrontSide`) tournée vers la pièce. Aucune AO.
 - **Personnage** : il apparaît dans la pièce affichée, à `__wp_apparition`, et circule par le graphe des `__wp_*`
   (`userData.voisins`).
 - **Zones de clic** : `mesh.visible = false`, gardées dans le lancer de rayons (le `Raycaster` de three ne teste

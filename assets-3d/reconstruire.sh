@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reconstruit les assets 3D de Kevin's Room (CONVENTIONS §1, §9, §10) :
 #   1. les scripts Blender dans l'ordre (chacun écrit son .blend, ses aperçus et export/brut/<scène>.glb ; depuis A00b,
-#      un GLB par scène : salon, bureau, chambre, extérieur) ;
+#      un GLB par scène : salon, bureau, chambre, extérieur ; maquettes *_test d'A00b, vrai salon depuis A01) ;
 #   2. l'optimisation de chaque GLB brut vers export/<pièce>.glb (scripts/lib/optimiser.sh : gltf-transform
 #      optimize sans compression de géométrie, textures WebP, puis optimiser.mjs : meshopt, __anim_* en float32) ;
 #   3. la vérification de chaque GLB optimisé par réimport (scripts/lib/verification.py) et `inspect` ;
@@ -12,6 +12,7 @@
 #   bash assets-3d/reconstruire.sh           # reconstruction (textures répétables lues dans le cache si valides)
 #   bash assets-3d/reconstruire.sh --zero    # supprime d'abord tout ce que produisent les scripts de la chaîne, puis
 #                                            # reconstruit (jamais apercus/a00/ ni les GLB de C04 et C09)
+# Ordre : a00b_test avant a01_salon (comparaison.png d'A01 reprend apercus/a00b/led_jour.png).
 # Blender : variable BLENDER si l'emplacement par défaut ne convient pas.
 # Journaux : assets-3d/controle/journaux/ (non versionnés).
 
@@ -40,9 +41,11 @@ BRUT="assets-3d/export/brut"
 EXPORT="assets-3d/export"
 
 # Scripts Blender, dans l'ordre. a00_test (socle v1, maison à deux niveaux) est gardé dans le dépôt mais retiré de
-# la chaîne depuis A00b : il lit maison.json version 1 et ne tourne plus avec la version 2.
+# la chaîne depuis A00b : il lit maison.json version 1 et ne tourne plus avec la version 2. a00b_test reste dans la
+# chaîne (maquettes du bureau, de la chambre et de l'extérieur, référence du salon).
 SCRIPTS=(
   a00b_test
+  a01_salon
 )
 # Scènes exportées (un GLB par scène), dans l'ordre d'optimisation et de vérification, avec leurs attentes
 # (arguments de verification.py). Un GLB brut sans attentes fait échouer la reconstruction.
@@ -51,6 +54,7 @@ PIECES=(
   bureau_test
   chambre_test
   exterieur_test
+  salon
 )
 BUDGETS="--budget-structure 3000 --taille-max 1500000 --memoire-max-mo 64"
 declare -A ATTENTES=(
@@ -58,9 +62,13 @@ declare -A ATTENTES=(
   [bureau_test]="--piece bureau --wp 2 --lumieres 2 --zones 1 --anims 0 $BUDGETS"
   [chambre_test]="--piece chambre --wp 2 --lumieres 2 --zones 1 --anims 0 $BUDGETS"
   [exterieur_test]="--piece exterieur --wp 0 --lumieres 0 --zones 0 --anims 0 $BUDGETS"
+  [salon]="--piece salon --wp 3 --lumieres 2 --zones 0 --anims 0 --fenetres 1 --vitres 1 $BUDGETS"
 )
 # Produits de la chaîne (supprimés par --zero) : aperçus, AO, .blend.
-APERCUS="assets-3d/apercus/a00b"
+APERCUS=(
+  assets-3d/apercus/a00b
+  assets-3d/apercus/a01
+)
 # GLB bruts hérités d'étapes retirées de la chaîne (gardés, ni optimisés ni vérifiés) : piece_test (a00_test, v1).
 HERITES=(
   piece_test
@@ -69,10 +77,11 @@ HERITES=(
 OPTION_TEXTURES=""
 
 if [[ "${1:-}" == "--zero" ]]; then
-  echo "=== --zero : suppression des produits de la chaîne (blend/a00b_*.blend, blend/textures/, blend/ao_a00b/," \
-       "export/brut/<scènes>, export/<scènes>, $APERCUS/, $JOURNAUX/) ; rien de C04, de C09 ni de apercus/a00/"
-  rm -rf assets-3d/blend/textures assets-3d/blend/ao_a00b "$JOURNAUX" "$APERCUS"
-  rm -f assets-3d/blend/a00b_*.blend assets-3d/blend/a00b_*.blend1
+  echo "=== --zero : suppression des produits de la chaîne (blend/a00b_*.blend, blend/a01_*.blend, blend/textures/," \
+       "blend/ao_a00b/, blend/ao_a01/, export/brut/<scènes>, export/<scènes>, ${APERCUS[*]}, $JOURNAUX/) ;" \
+       "rien de C04, de C09 ni de apercus/a00/"
+  rm -rf assets-3d/blend/textures assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 "$JOURNAUX" "${APERCUS[@]}"
+  rm -f assets-3d/blend/a00b_*.blend assets-3d/blend/a00b_*.blend1 assets-3d/blend/a01_*.blend assets-3d/blend/a01_*.blend1
   for piece in "${PIECES[@]}"; do rm -f "$BRUT/$piece.glb" "$EXPORT/$piece.glb"; done
 fi
 mkdir -p "$JOURNAUX" "$BRUT"
@@ -94,7 +103,7 @@ for s in "${SCRIPTS[@]}"; do
   echo "=== $s (Blender)"
   debut=$SECONDS
   lancer_blender "$s" --python "assets-3d/scripts/$s.py"
-  grep -aE "^(CONTROLE|CAMERA|ENTREE|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|\[uv\]|\[export\]|\[apercu\])" \
+  grep -aE "^(CONTROLE|CAMERA|ENTREE|WP|LAMES|APERCU|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|\[uv\]|\[export\]|\[apercu\])" \
     "$JOURNAUX/$s.log"
   echo "durée Blender : $((SECONDS - debut)) s"
 done
@@ -129,13 +138,15 @@ for piece in "${PIECES[@]}"; do
 done
 
 echo "=== aperçus"
-for png in "$APERCUS"/*.png; do
-  taille=$(stat -c %s "$png")
-  printf "%-42s %8d octets · %s\n" "$png" "$taille" "$(file -b "$png" | cut -d, -f2-3)"
-  (( taille <= 600000 )) || { echo "ERREUR $png > 600 Ko" >&2; exit 1; }
+for d in "${APERCUS[@]}"; do
+  for png in "$d"/*.png; do
+    taille=$(stat -c %s "$png")
+    printf "%-42s %8d octets · %s\n" "$png" "$taille" "$(file -b "$png" | cut -d, -f2-3)"
+    (( taille <= 600000 )) || { echo "ERREUR $png > 600 Ko" >&2; exit 1; }
+  done
 done
 
 echo "=== SHA-256"
 for piece in "${PIECES[@]}"; do sha256sum "$BRUT/$piece.glb" "$EXPORT/$piece.glb"; done
-sha256sum "$APERCUS"/*.png
+for d in "${APERCUS[@]}"; do sha256sum "$d"/*.png; done
 echo "=== reconstruction terminée"

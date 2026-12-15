@@ -9,7 +9,9 @@ hauteur et masque de mortier (contrôles seulement, jamais exportés). Aucune lu
 
 Matériaux disponibles (`textures(nom)`) :
   - "mur_briques" : mur_briques_peintes (procédural rendu périodique, cuit), teinté vers palette.MUR_BLANC_CASSE ;
-  - "toit_tuiles" : toit_tuiles_terre_cuite (images 2K réduites en 1K), teinté vers palette.TOIT_VIOLET.
+  - "toit_tuiles" : toit_tuiles_terre_cuite (images 2K réduites en 1K), teinté vers palette.TOIT_VIOLET ;
+  - "sol_lames"   : lames de bois « procédural maison » (A01, numpy, aucune source téléchargée), réglages de
+                    maison.json (style_coupe.sol), teintées vers la couleur du sol (#A8754A).
 
 Cache (blend/textures/<nom>/, non versionné, régénérable) : les PNG finaux et `cle.txt`. La clé est le SHA-256 de
 la source .blend, des réglages, du code de ce module, de pbr.py et de cuisson.py, et de la version de Blender. Si
@@ -27,6 +29,7 @@ import bpy
 import numpy as np
 
 import cuisson
+import maison
 import outils
 import palette
 import pbr
@@ -60,6 +63,29 @@ REGLAGES = {
         "teinte": palette.TOIT_VIOLET,
         "images": {"couleur": "roof_BaseColor.jpg", "normale": "roof_Normal.jpg",
                    "rugosite": "roof_Roughness.jpg", "hauteur": "roof_Displacement.jpg"},
+    },
+    # A01 : lames de bois procédurales (aucune source : « procédural maison », sources/LICENCES.md). Les valeurs
+    # validées par Kévin (largeur, longueurs, sens, variation, joints, teinte, rugosité) viennent de maison.json ;
+    # ici, seulement le dessin du bois (fil et veines : bruits périodiques, longueurs de corrélation en m et
+    # amplitudes relatives de la clarté) et la graine.
+    "sol_lames": {
+        "procedural": "sol_lames (A01, numpy)",
+        "teinte": maison.style()["sol"]["couleur"],
+        "rugosite": maison.style()["sol"]["rugosite"],
+        "lames": {k: v for k, v in maison.style()["sol"]["lames"].items() if k != "description"},
+        "fil": {"long_m": 0.25, "large_m": 0.0012, "clarte": 0.035, "rugosite": 0.04, "relief_m": 0.00008},
+        "veines": {"long_m": 0.9, "large_m": 0.010, "clarte": 0.05},
+        "taches": {"long_m": 0.15, "large_m": 0.04, "clarte": 0.025},
+        "chroma_lame": 0.05,
+        "joint_clarte": 0.5,
+        "joint_chroma": 0.3,
+        "joint_rugosite": 0.85,
+        # Bords des lames arrondis sur 4 mm (≈ 1,4 px) : en 1,5 mm, le relief des joints de bout (seul relief selon
+        # X) était effacé par la compression WebP de la normale (A01, essais au rapport).
+        "arrondi_m": 0.004,
+        "arrondi_profondeur_m": 0.0005,
+        "graine": 101,
+        "surechantillonnage": 2,
     },
 }
 # Contrôles de la teinte (C09) : le détail doit survivre.
@@ -100,7 +126,8 @@ def _sha256_fichier(chemin):
 def cle_cache(nom):
     r = REGLAGES[nom]
     h = hashlib.sha256()
-    h.update(_sha256_fichier(os.path.join(SOURCES, r["fichier"])).encode())
+    if "fichier" in r:
+        h.update(_sha256_fichier(os.path.join(SOURCES, r["fichier"])).encode())
     h.update(json.dumps(r, sort_keys=True).encode())
     h.update(json.dumps([TAILLE_TEXTURE, REPETITION_M]).encode())
     for module in ("materiaux.py", "pbr.py", "cuisson.py"):
@@ -378,6 +405,179 @@ def teinter(nom, px):
     return teinte, infos
 
 
+# ====================================================================== A01 : lames de bois procédurales
+
+def lames_plan(nom):
+    """Calepinage d'une répétition de REPETITION_M (m) à partir des réglages de maison.json :
+      - rangs : nombre entier de rangs par répétition, le plus proche de la largeur demandée ;
+      - lames par rang : le plus petit nombre entier k tel que k × longueur_max ≥ répétition et
+        k × longueur_min ≤ répétition (lames les plus longues possibles) ;
+      - longueurs possibles d'une lame : [max(lmin, L − (k−1) lmax), min(lmax, L − (k−1) lmin)].
+    Renvoie un dictionnaire (rangs, largeur, par_rang, longueur effective min et max)."""
+    lm = REGLAGES[nom]["lames"]
+    L = REPETITION_M
+    rangs = max(1, round(L / lm["largeur"]))
+    k = math.ceil(L / lm["longueur_max"] - 1e-9)
+    if k * lm["longueur_min"] > L + 1e-9:
+        erreur(f"{nom} : aucune longueur de lame entre {lm['longueur_min']} et {lm['longueur_max']} m ne pave "
+               f"{L:g} m avec un nombre entier de lames")
+    lo = max(lm["longueur_min"], L - (k - 1) * lm["longueur_max"])
+    hi = min(lm["longueur_max"], L - (k - 1) * lm["longueur_min"])
+    return {"rangs": rangs, "largeur": L / rangs, "par_rang": k, "lmin": lo, "lmax": hi}
+
+
+def lames_resume(nom):
+    """Lignes du journal (LAMES) : calcul du nombre entier de rangs, de lames et de motifs par répétition."""
+    lm = REGLAGES[nom]["lames"]
+    pl = lames_plan(nom)
+    L = REPETITION_M
+    return [
+        f"{nom} : répétition {L:g} m ({TAILLE_TEXTURE} px, {DENSITE_PX_M:.1f} px/m), sens {lm['sens']}",
+        f"{nom} : largeur demandée {lm['largeur']:g} m -> {L:g} / {lm['largeur']:g} = {L / lm['largeur']:.3f} rangs, "
+        f"arrondi à {pl['rangs']} rangs entiers -> largeur {pl['largeur'] * 100:.2f} cm "
+        f"({pl['largeur'] * DENSITE_PX_M:.2f} px) ; {pl['rangs']} × {pl['largeur']:.6f} = "
+        f"{pl['rangs'] * pl['largeur']:.6f} m",
+        f"{nom} : longueurs demandées {lm['longueur_min']:g} à {lm['longueur_max']:g} m -> {pl['par_rang']} lames "
+        f"entières par rang et par répétition (somme = {L:g} m), longueurs possibles {pl['lmin']:g} à "
+        f"{pl['lmax']:g} m",
+        f"{nom} : {pl['rangs']} rangs × {pl['par_rang']} lames = {pl['rangs'] * pl['par_rang']} lames par "
+        f"répétition de {L:g} m × {L:g} m ; fil, veines et taches : bruits filtrés en fréquence sur la grille "
+        f"périodique de la répétition (1 motif par répétition, raccord exact)",
+    ]
+
+
+def _bruit_periodique(rng, n, taille_m, long_m, large_m):
+    """Bruit gaussien périodique sur la répétition (n × n px pour taille_m) : bruit blanc filtré dans le domaine
+    des fréquences par une gaussienne anisotrope (longueur de corrélation long_m selon u = X, large_m selon v = Y).
+    Une FFT est périodique par nature : aucune couture. Normalisé (moyenne 0, écart-type 1)."""
+    blanc = rng.standard_normal((n, n))
+    f = np.fft.rfft2(blanc)
+    fv = np.fft.fftfreq(n, d=taille_m / n)[:, None]       # cycles par mètre, lignes = v (Y)
+    fu = np.fft.rfftfreq(n, d=taille_m / n)[None, :]      # colonnes = u (X)
+    g = np.exp(-2.0 * np.pi ** 2 * ((fu * long_m) ** 2 + (fv * large_m) ** 2))
+    b = np.fft.irfft2(f * g, s=(n, n))
+    return (b - b.mean()) / max(b.std(), 1e-12)
+
+
+def _fabriquer_lames(nom):
+    """Lames de bois procédurales (A01) en numpy, calculées à `suréchantillonnage` × la taille finale puis réduites
+    par moyennes 2 × 2 (pbr.reduire_2x : bords adoucis, raccord exact). Repère de la texture = UV REPETE : u le
+    long de X (est-ouest, longueur des lames), v le long de Y (largeur), ligne 0 en bas (v = 0).
+    Couleur : clarté et chroma OKLab autour de la couleur visée, variation par lame (± variation_clarte), fil,
+    veines et taches ; joints fins plus sombres. Hauteur (m) : joints en creux de profondeur_joint, bords des lames
+    légèrement arrondis, relief du fil. Normale OpenGL tirée de la hauteur (différences centrées, périodiques).
+    Rugosité : base de maison.json, fil, joints plus mats. Renvoie {couleur, normale, rugosite, hauteur}."""
+    r = REGLAGES[nom]
+    lm = r["lames"]
+    pl = lames_plan(nom)
+    L = REPETITION_M
+    ech = r["surechantillonnage"]
+    n = TAILLE_TEXTURE * ech
+    p = L / n
+    rng = np.random.default_rng(outils.GRAINE + r["graine"])
+    # Calepinage : par rang, un premier joint o (aléatoire) puis des lames de longueurs tirées dans [lmin, lmax],
+    # la dernière fermant la répétition ; joints de deux rangs voisins (le dernier et le premier compris) écartés
+    # d'au moins decalage_min.
+    def ecart(a, b):
+        d = abs(a - b) % L
+        return min(d, L - d)
+    rangs = []
+    for i in range(pl["rangs"]):
+        for _ in range(10000):
+            o = float(rng.uniform(0.0, L))
+            longueurs = [float(rng.uniform(pl["lmin"], pl["lmax"])) for _ in range(pl["par_rang"] - 1)]
+            reste = L - sum(longueurs)
+            if not pl["lmin"] - 1e-9 <= reste <= pl["lmax"] + 1e-9:
+                continue
+            joints = [o]
+            for lg in longueurs:
+                joints.append((joints[-1] + lg) % L)
+            voisins = [rangs[-1]] if rangs else []
+            if i == pl["rangs"] - 1:
+                voisins.append(rangs[0])
+            if all(ecart(a, b) >= lm["decalage_min"] for v in voisins for a in joints for b in v["joints"]):
+                rangs.append({"joints": joints, "longueurs": longueurs + [reste]})
+                break
+        else:
+            erreur(f"{nom} : calepinage impossible (rang {i}, décalage minimal {lm['decalage_min']} m)")
+    centres = (np.arange(n) + 0.5) * p
+    u = centres[None, :].repeat(n, 0)                      # X
+    v = centres[:, None].repeat(n, 1)                      # Y
+    w = pl["largeur"]
+    # Rangs décalés d'une demi-largeur : le bord de la texture (v = 0) passe au milieu d'une lame, pas dans un
+    # joint (sinon les deux flancs du joint se font face au raccord et faussent l'indice de raccord, cf. C09).
+    vd = (v + w / 2) % L
+    rang = np.minimum((vd // w).astype(int), pl["rangs"] - 1)
+    dy = np.minimum(vd - rang * w, (rang + 1) * w - vd)     # distance au joint long le plus proche
+    joints = np.array([rg["joints"] for rg in rangs])       # (rangs, par_rang)
+    jr = joints[rang]                                       # (n, n, par_rang)
+    rel = (u[:, :, None] - jr) % L
+    dx = np.minimum(rel, L - rel).min(axis=2)               # distance au joint de bout le plus proche
+    rel0 = (u - jr[:, :, 0]) % L                            # position depuis le premier joint du rang
+    debuts = np.array([[0.0] + list(np.cumsum(rg["longueurs"])[:-1]) for rg in rangs])
+    lame_dans_rang = (rel0[:, :, None] >= debuts[rang]).sum(axis=2) - 1
+    lame = rang * pl["par_rang"] + lame_dans_rang          # identifiant de lame, périodique
+    nb = pl["rangs"] * pl["par_rang"]
+    d = np.minimum(dx, dy)
+    demi = lm["joint"] / 2
+    joint = np.clip((demi + p / 2 - d) / p, 0.0, 1.0)      # couverture du joint (antialiasée)
+    arr = np.clip(1.0 - (d - demi) / r["arrondi_m"], 0.0, 1.0) * (d > demi)
+    # Bruits périodiques ; chaque lame lit le bruit décalé d'un nombre entier de pixels (raccord conservé).
+    champs = {k: _bruit_periodique(rng, n, L, r[k]["long_m"], r[k]["large_m"]) for k in ("fil", "veines", "taches")}
+    decal = rng.integers(0, n, size=(nb, 2))
+    iv = (np.arange(n)[:, None] + decal[lame, 0]) % n
+    iu = (np.arange(n)[None, :] + decal[lame, 1]) % n
+    fil, veines, taches = (champs[k][iv, iu] for k in ("fil", "veines", "taches"))
+    clarte_lame = rng.uniform(-lm["variation_clarte"], lm["variation_clarte"], nb)
+    chroma_lame = rng.uniform(-r["chroma_lame"], r["chroma_lame"], nb)
+    cible = pbr.lineaire_vers_oklab(pbr.srgb_vers_lineaire(pbr.hex_vers_srgb(r["teinte"])))
+    facteur = (1 + clarte_lame[lame]) * (1 + r["fil"]["clarte"] * fil + r["veines"]["clarte"] * np.tanh(veines)
+                                         + r["taches"]["clarte"] * taches)
+    facteur *= 1 - r["joint_clarte"] * joint
+    lab = np.empty((n, n, 3))
+    lab[:, :, 0] = cible[0] * facteur
+    ch = (1 + chroma_lame[lame]) * (1 - r["joint_chroma"] * joint)
+    lab[:, :, 1] = cible[1] * ch
+    lab[:, :, 2] = cible[2] * ch
+    lin = np.clip(pbr.oklab_vers_lineaire(lab.reshape(-1, 3)).reshape(n, n, 3), 0.0, 1.0)
+    couleur = pbr.lineaire_vers_srgb(lin)
+    hauteur = -lm["profondeur_joint"] * (d <= demi) - r["arrondi_profondeur_m"] * arr ** 2         + r["fil"]["relief_m"] * fil
+    dhdu = (np.roll(hauteur, -1, axis=1) - np.roll(hauteur, 1, axis=1)) / (2 * p)
+    dhdv = (np.roll(hauteur, -1, axis=0) - np.roll(hauteur, 1, axis=0)) / (2 * p)
+    nrm = np.dstack([-dhdu, -dhdv, np.ones_like(dhdu)])
+    nrm /= np.linalg.norm(nrm, axis=2, keepdims=True)
+    rug = np.clip(r["rugosite"] + r["fil"]["rugosite"] * fil, 0.0, 1.0)
+    rug = rug + (r["joint_rugosite"] - rug) * joint
+    hmin, hmax = float(hauteur.min()), float(hauteur.max())
+    h01 = (hauteur - hmin) / (hmax - hmin)
+    px = {"couleur": couleur, "normale": nrm * 0.5 + 0.5, "rugosite": np.dstack([rug] * 3),
+          "hauteur": np.dstack([h01] * 3)}
+    modes = {"couleur": "srgb", "normale": "normale", "rugosite": "lineaire", "hauteur": "lineaire"}
+    for _ in range(int(math.log2(ech))):
+        px = {k: pbr.reduire_2x(v, modes[k]) for k, v in px.items()}
+    # Clarté moyenne de chaque lame dans la texture finale, hors joints et bords arrondis (bloc d'ech × ech px
+    # entièrement dans la lame) : variation réelle d'une lame à l'autre.
+    plein = ((joint == 0) & (arr == 0)).reshape(TAILLE_TEXTURE, ech, TAILLE_TEXTURE, ech).all(axis=(1, 3))
+    ids = lame[::ech, ::ech][plein]
+    lab_f = pbr.lineaire_vers_oklab(pbr.srgb_vers_lineaire(px["couleur"].reshape(-1, 3)))[:, 0]
+    l_lame = np.bincount(ids, weights=lab_f[plein.ravel()], minlength=nb) / np.maximum(np.bincount(ids, minlength=nb), 1)
+    ecarts_lames = l_lame / l_lame.mean() - 1
+    # Contrôles du calepinage (lignes [controle]) : sommes exactes, décalages, clarté par lame.
+    sommes = [sum(rg["longueurs"]) for rg in rangs]
+    toutes = [lg for rg in rangs for lg in rg["longueurs"]]
+    dec = min(ecart(a, b) for i in range(len(rangs)) for a in rangs[i]["joints"]
+              for b in rangs[(i + 1) % len(rangs)]["joints"])
+    print(f"[controle] {nom} : {pl['rangs']} rangs × {pl['par_rang']} lames = {nb} lames par répétition ; somme des "
+          f"longueurs par rang {min(sommes):.6f} … {max(sommes):.6f} m (= {L:g}) ; longueurs {min(toutes):.3f} … "
+          f"{max(toutes):.3f} m ; décalage minimal des joints entre rangs voisins {dec:.3f} m "
+          f"(consigne {lm['decalage_min']:g}) ; joint {lm['joint'] * 1000:.1f} mm, creux "
+          f"{lm['profondeur_joint'] * 1000:.1f} mm")
+    print(f"[controle] {nom} : clarté OKLab moyenne par lame (hors joints, avant calage) : écart à la moyenne "
+          f"{ecarts_lames.min():+.1%} … {ecarts_lames.max():+.1%}, écart-type {ecarts_lames.std():.1%} "
+          f"(tirage ± {lm['variation_clarte']:.0%})")
+    return px
+
+
 def _controler(nom, px):
     cr, cg, conv = pbr.convention_normale(px["normale"], px["hauteur"])
     print(f"[controle] {nom} normale : corrélation R {cr:+.2f} G {cg:+.2f} -> {conv}")
@@ -425,7 +625,12 @@ def textures(nom):
         print(f"[cache] {nom} : textures lues dans blend/textures/{nom}/ (clé {cle[:12]})")
     else:
         print(f"[cache] {nom} : calcul (clé {cle[:12]})")
-        px = _cuire_mur(nom) if "briques" in REGLAGES[nom] else _lire_toit(nom)
+        if "lames" in REGLAGES[nom]:
+            px = _fabriquer_lames(nom)
+        elif "briques" in REGLAGES[nom]:
+            px = _cuire_mur(nom)
+        else:
+            px = _lire_toit(nom)
         px["couleur_source"] = px["couleur"]
         px["couleur"], _ = teinter(nom, px)
         _controler(nom, px)
@@ -518,6 +723,16 @@ def materiau_emissif(nom, couleur, intensite, rugosite=0.4):
     bsdf = m.node_tree.nodes["BSDF"]
     bsdf.inputs["Emission Color"].default_value = palette.hex_vers_lineaire(couleur)
     bsdf.inputs["Emission Strength"].default_value = intensite
+    return m
+
+
+def materiau_vitre(nom, couleur, alpha, rugosite):
+    """Vitre (A01) : Principled BSDF standard, couleur claire (hex sRGB), alpha < 1 en mélange (exporté en glTF
+    `alphaMode` BLEND), rugosité faible, métal 0 ; pas de transmission (pas de KHR_materials_transmission), pas
+    d'AO, une seule face (doubleSided false : seule la face tournée vers la pièce est vue)."""
+    m = pbr_materiau(nom, couleur=couleur, rugosite=rugosite)
+    m.node_tree.nodes["BSDF"].inputs["Alpha"].default_value = alpha
+    m.surface_render_method = "BLENDED"
     return m
 
 

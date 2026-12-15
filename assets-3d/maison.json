@@ -46,27 +46,72 @@
       "debord_sous_murs": 0.3,
       "chanfrein": 0.01,
       "couleur_tranche": "#5E5048",
+      "rugosite": 0.9,
       "description": "sous le sol fini, débordant sous les murs, coupée net côtés sud et est"
     },
     "sol": {
       "couleur": "#A8754A",
       "rugosite": 0.55,
-      "description": "bois chaud uni en A00b ; les lames cuites viendront en A01"
+      "materiau": "sol_lames",
+      "lames": {
+        "largeur": 0.15,
+        "longueur_min": 1.2,
+        "longueur_max": 2.4,
+        "sens": "est-ouest",
+        "variation_clarte": 0.08,
+        "joint": 0.003,
+        "profondeur_joint": 0.001,
+        "decalage_min": 0.3,
+        "description": "Lames de bois procédurales (A01, matériau sol_lames de lib/materiaux.py, « procédural maison », aucune source téléchargée), posées dans le sens est-ouest, joints décalés. `couleur` = teinte moyenne visée (calage OKLab de C09), `rugosite` = rugosité de base. La texture se répète tous les 3 m (materiaux.REPETITION_M) avec un nombre entier de rangs et de lames : 3 / 0,15 = 20 rangs exacts (décision de Kévin, 2026-12-14 : 15 cm au lieu de 14 cm, qui donnait 21 rangs de 14,29 cm) et la longueur d'une lame est bornée par la répétition (deux lames par rang : 1,2 à 1,8 m). decalage_min = écart minimal entre les joints de deux rangs voisins."
+      },
+      "description": "dessus de la dalle : lames de bois cuites en A01 (bois chaud uni #A8754A dans les maquettes A00b)"
+    },
+    "plinthe": {
+      "hauteur": 0.08,
+      "epaisseur": 0.015,
+      "chanfrein": 0.01,
+      "couleur": "#EEE9E0",
+      "rugosite": 0.6,
+      "description": "bois peint blanc cassé, au pied des deux murs de fond (A01), fusionnée dans __statique ; seule l'arête haute côté pièce est chanfreinée"
+    },
+    "fenetre": {
+      "profil": 0.06,
+      "profondeur_dormant": 0.07,
+      "profondeur_battant": 0.05,
+      "retrait_battant": 0.01,
+      "battants": 2,
+      "chanfrein": 0.01,
+      "couleur": "#3B2A22",
+      "rugosite": 0.6,
+      "appui": { "debord": 0.04, "epaisseur": 0.03 },
+      "vitre": { "couleur": "#D6ECE8", "alpha": 0.25, "rugosite": 0.05 },
+      "description": "Menuiserie des fenêtres (A01) : dormant et battants en bois peint brun foncé, profils de 6 cm, posés dans l'épaisseur du mur côté intérieur (dormant affleurant la face intérieure, battants en retrait de 1 cm), appui intérieur en bois sous le dormant, débordant de 4 cm dans la pièce. Nœud <pièce>__fenetre (opaque, fusionné, AO propre) ; vitre à part, <pièce>__vitre (alpha blend, sans AO, jamais cuite) : un quadrilatère par battant, au milieu de l'épaisseur du battant, tourné vers la pièce."
+    },
+    "ao_px": {
+      "statique": 1024,
+      "chapeau": 256,
+      "fenetre": 256,
+      "description": "taille des AO cuites des pièces construites (A01) : __statique en 1024, __chapeau en 256 (décision de Kévin, CONVENTIONS §7), __fenetre en 256 (petit objet) ; ni la vitre ni la LED n'ont d'AO. Les maquettes A00b restent en 1024."
     }
   },
   "pieces": [
     {
-      "nom": "salon", "glb": "salon.glb", "etape": "A01",
+      "nom": "salon", "glb": "salon.glb", "etape": "A01", "etat": "construite",
       "emprise": { "x": [-3.0, 3.0], "y": [-3.5, 3.5] },
       "ouvertures": [
         { "nom": "fenetre_salon", "type": "fenetre", "mur": "ouest", "centre": 0.0, "largeur": 2.0, "hauteur": 1.4, "allege": 0.9,
-          "note": "Validée par Kévin (2026-12-14). Trou seul ; la fenêtre est modélisée en A01." }
+          "note": "Validée par Kévin (2026-12-14). Menuiserie et vitre modélisées en A01 (style_coupe.fenetre)." }
+      ],
+      "points_de_passage": [
+        { "nom": "apparition", "position": [0.0, 0.0], "voisins": ["fond", "fenetre"] },
+        { "nom": "fond", "position": [-2.0, 2.5], "voisins": ["apparition"] },
+        { "nom": "fenetre", "position": [-2.2, 0.0], "voisins": ["apparition"] }
       ],
       "led_intensite": { "jour": 0.1, "crepuscule": 0.6, "nuit": 1.0 },
       "description": "Pièce principale (guitare, manga ?) : 6 × 7 m utiles."
     },
     {
-      "nom": "bureau", "glb": "bureau.glb", "etape": "à fixer",
+      "nom": "bureau", "glb": "bureau.glb", "etape": "à fixer", "etat": "maquette",
       "emprise": { "x": [-2.25, 2.25], "y": [-2.25, 2.25] },
       "ouvertures": [
         { "nom": "fenetre_bureau", "type": "fenetre", "mur": "nord", "centre": 0.6, "largeur": 1.4, "hauteur": 1.3, "allege": 1.0,
@@ -76,7 +121,7 @@
       "description": "Bureau (jeux vidéo) : 4,5 × 4,5 m utiles."
     },
     {
-      "nom": "chambre", "glb": "chambre.glb", "etape": "à fixer",
+      "nom": "chambre", "glb": "chambre.glb", "etape": "à fixer", "etat": "maquette",
       "emprise": { "x": [-2.5, 2.5], "y": [-2.5, 2.5] },
       "ouvertures": [
         { "nom": "fenetre_chambre", "type": "fenetre", "mur": "ouest", "centre": 0.5, "largeur": 1.4, "hauteur": 1.3, "allege": 0.9,
