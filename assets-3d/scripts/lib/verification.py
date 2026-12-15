@@ -24,6 +24,10 @@ Contrôles (ERREUR au premier écart, code de retour 1 à la fin s'il y en a eu)
      meuble = true, type et dimensions = maison.json, position et rotation du brut = maison.json, matériaux opaques
      avec AO sur TEXCOORD_1 et image d'AO à la taille `ao_px` de maison.json ; zones de clic sans matériau, avec
      `cible` ; triangles des meubles ≤ --budget-meubles ;
+     A02b : pose assise : les `__wp_*` qui déclarent `assise` dans maison.json portent l'extra `assise`
+     (meuble, hauteur_m, point, regard, rotation_y_deg) = maison.extras_assise, regard horizontal unitaire cohérent
+     avec rotation_y_deg, point dans l'emprise du siège à sa hauteur d'assise, wp devant le siège ; aucun autre
+     nœud ne porte `assise` ; nombre minimal par --assises ;
   2. extensions : meshopt, quantification et WebP requis ; ni KHR_materials_unlit, ni KHR_materials_transmission,
      ni caméra, ni lumière glTF ;
   3. matériaux PBR métal/rugosité (métal = 0) ; textures WebP ; occlusion sur TEXCOORD_1 et attribut présent ;
@@ -113,7 +117,7 @@ def arguments():
         "anims": int(val("--anims", 0)),
         "fenetres": int(val("--fenetres", 0)), "vitres": int(val("--vitres", 0)),
         "budget_structure": int(val("--budget-structure", 3000)),
-        "meubles": int(val("--meubles", 0)),
+        "meubles": int(val("--meubles", 0)), "assises": int(val("--assises", 0)),
         "budget_meubles": int(val("--budget-meubles", maison.style_meubles()["budget_triangles"])),
         "taille_max": int(val("--taille-max", 1_500_000)),
         "memoire_max_mo": float(val("--memoire-max-mo", 64)),
@@ -479,6 +483,75 @@ def controler_meubles(g, gb, a, par_role, tailles_images):
     return total
 
 
+def controler_assises(g, a, par_role):
+    """Pose assise (A02b) : les points de passage qui déclarent `assise` dans maison.json portent l'extra `assise`
+    = maison.extras_assise (meuble, hauteur_m = assise du meuble, point et regard glTF, rotation_y_deg) ; regard
+    horizontal unitaire, cohérent avec rotation_y_deg ; point d'assise dans l'emprise du siège, à sa hauteur
+    d'assise ; point de passage devant le siège (côté façade). Aucun autre nœud ne porte `assise`. Nombre minimal
+    par --assises."""
+    import math
+    noeuds = g["nodes"]
+    if a["piece"] == "exterieur":
+        attendus = {}
+    else:
+        attendus = {w["nom"]: w for w in maison.points_de_passage(a["piece"]) if w.get("assise")}
+    trouves = 0
+    for i, n in enumerate(noeuds):
+        ex = n.get("extras", {})
+        if "assise" not in ex:
+            continue
+        nom_wp = ex.get("wp")
+        if i not in par_role.get("wp", []) or nom_wp not in attendus:
+            erreur(f"{n['name']} : extra assise sur un nœud qui n'est pas un point de passage assis de maison.json")
+            continue
+        w = attendus[nom_wp]
+        att = maison.extras_assise(a["piece"], w["assise"])
+        pa = maison.pose_assise(a["piece"], w["assise"])
+        exa = ex["assise"]
+        defauts = []
+        if exa.get("meuble") != att["meuble"]:
+            defauts.append(f"meuble {exa.get('meuble')} (maison.json : {att['meuble']})")
+        for k in ("hauteur_m", "rotation_y_deg"):
+            if not abs(float(exa.get(k, math.nan)) - att[k]) <= 1e-4:        # NaN (extra absent) : défaut
+                defauts.append(f"{k} {exa.get(k)} (maison.json : {att[k]})")
+        for k in ("point", "regard"):
+            v = exa.get(k, [])
+            if len(v) != 3 or max(abs(float(x) - y) for x, y in zip(v, att[k])) > 1e-4:
+                defauts.append(f"{k} {v} (maison.json : {att[k]})")
+        m = next(x for x in maison.meubles(a["piece"]) if x["nom"] == w["assise"])
+        if abs(att["hauteur_m"] - m["assise"]) > 1e-9:
+            defauts.append("hauteur ≠ assise du meuble")
+        rg = att["regard"]
+        if abs(math.hypot(*rg) - 1) > 1e-6 or abs(rg[1]) > 1e-9:
+            defauts.append(f"regard {rg} non horizontal ou non unitaire")
+        t = math.radians(att["rotation_y_deg"])
+        if abs(math.sin(t) - rg[0]) > 1e-6 or abs(math.cos(t) - rg[2]) > 1e-6:
+            defauts.append(f"rotation_y_deg {att['rotation_y_deg']} incohérente avec le regard {rg}")
+        (e0, e1) = m["emprise"]
+        px, py, pz = pa["point_blender"]
+        if not (e0[0] < px < e1[0] and e0[1] < py < e1[1]) or abs(pz - m["assise"]) > 1e-9:
+            defauts.append(f"point d'assise {pa['point_blender']} hors de l'assise du meuble")
+        t_wp = n.get("translation", [0, 0, 0])               # empty : non quantifié
+        devant = (t_wp[0] - att["point"][0]) * rg[0] + (t_wp[2] - att["point"][2]) * rg[2]
+        lateral = abs((t_wp[0] - att["point"][0]) * rg[2] - (t_wp[2] - att["point"][2]) * rg[0])
+        if devant <= 0:
+            defauts.append(f"point de passage derrière le siège ({devant:.3f} m le long du regard)")
+        if defauts:
+            erreur(f"assise {n['name']} : {' ; '.join(defauts)}")
+        else:
+            trouves += 1
+            ok(f"assise {n['name']} : {json.dumps(exa, ensure_ascii=False, sort_keys=True)} = maison.json · regard "
+               f"unitaire, horizontal, = rotation_y_deg · point dans l'assise de {m['nom']} à {m['assise']:g} m · "
+               f"wp à {devant:.3f} m devant le point d'assise (écart latéral {lateral:.3f} m)")
+    manquants = sorted(set(attendus) - {noeuds[i].get("extras", {}).get("wp") for i in range(len(noeuds))
+                                        if "assise" in noeuds[i].get("extras", {})})
+    if manquants and a["assises"] > 0:      # maquettes A00b (salon_test) : mêmes noms de pièce, sans siège
+        erreur(f"points de passage sans extra assise : {manquants}")
+    if trouves < a["assises"]:
+        erreur(f"{trouves} poses assises (au moins {a['assises']})")
+    return trouves
+
+
 def controler_origines(g, gb, par_role):
     noms_b = {n.get("name"): n for n in gb["nodes"]}
     for i in par_role.get("anim", []):
@@ -605,6 +678,7 @@ def main():
     controler_origines(g, gb, par_role)
     _, tailles = controler_materiaux(g, binaire, a)
     controler_meubles(g, gb, a, par_role, tailles)
+    controler_assises(g, a, par_role)
 
     tri = {g["nodes"][i]["name"]: triangles_maillage(g, g["nodes"][i]["mesh"])
            for i in range(len(g["nodes"])) if "mesh" in g["nodes"][i]}

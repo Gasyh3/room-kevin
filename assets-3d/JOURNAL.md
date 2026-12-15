@@ -2,6 +2,41 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-15 — A02b : correctif d'A02 (réponses de Kévin aux 7 questions)
+
+**Résumé** : aucun nouvel objet ; `salon.glb` seul change (brut et optimisé).
+- Q7 d'abord, seule : angle de lissage des chanfreins (`style_meubles.modeles.lissage` : 30° chanfrein droit,
+  50° pavés arrondis en tissu, limite du Bevel 30°) et écart de 3 mm entre blocs de livres
+  (`modeles.bibliotheque.livres.ecart`) passés dans `maison.json` : `salon.glb` **identique au bit près**
+  (`d5ad5482…`), les 85 SHA (GLB et PNG) inchangés ;
+- palette sauge et crème (décision de Kévin) : tissu **#556B4D**, tapis fond **#E6D7B9**, losanges et filet
+  **#6F8464**, bord **#556B4D** ; bois, parquet, murs, fenêtre, LED et caméra inchangés ;
+- fauteuil à **0,35 m** du meuble vinyle (X −1,505 → −1,755) ; **exception nommée** `salon.exceptions_passage`
+  (fauteuil ↔ meuble vinyle), le seuil de 0,6 m reste pour toutes les autres paires ; wp `fauteuil` suit
+  (−0,68 → −0,93 ; −1,7) ; contrôle nouveau : place de la guitare **atteignable** (grille de 5 cm des positions
+  du personnage reliées à l'apparition) ;
+- **pose assise** : extra `assise` (meuble, hauteur_m, point et regard glTF, rotation_y_deg) sur `__wp_fauteuil`
+  et `__wp_canape`, calculé depuis le siège dans `maison.json` (`maison.pose_assise`), contrôlé par
+  `verification.py --assises 2` ;
+- `cible` = `manga` / `musique` et budget des gros meubles 4 000 triangles **validés** (CONVENTIONS §5, §7) ;
+- aperçus dans `apercus/a02b/` ; `apercus/a02/` devient une **archive figée** (liste `FIGES` de
+  `reconstruire.sh` : contrôlée, jamais effacée ni refaite).
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` (368 s) puis sans option (135 s) → codes 0, mêmes SHA entre
+les deux passages ; `c04.sh`, `c09.sh` : codes 0, SHA de référence. Empreinte A02b `781e16e7a18ebf00` (13 objets,
+4 164 triangles). `salon.glb` 658 996 → **673 600 o** (brut 7 115 100 o) ; triangles des meubles 3 316 / 4 000 ;
+mémoire graphique 53,3 Mo (inchangée).
+
+**Teintes mesurées après WebP** (ΔE OKLab) : tissu / sol **0,138** (A02 : 0,074), tissu / bois 0,125, tapis
+(moyenne) / sol 0,203, fond du tapis / sol 0,287, **fond du tapis / mur 0,033**, **bord du tapis / tissu 0,005**.
+Nuit : clarté OKLab du canapé 0,173 (A02 : 0,217), chroma 0,034 : silhouette lisible, couleur éteinte.
+
+**Leçons** :
+- sortir une constante du code vers `maison.json` se prouve par un SHA identique avant tout autre changement ;
+- un aperçu dont l'étape a été remplacée devient une archive : il ne doit plus être effacé par `--zero` ;
+- une couleur froide et sombre (vert sauge) sous une LED à 2700 K perd presque toute sa chroma : juger la nuit
+  avant de valider une palette.
+
 ## 2026-12-15 — A02 : gros meubles du salon
 
 **Résumé** : le salon d'A01 (structure inchangée) reçoit ses six gros meubles, dans `export/salon.glb` (un nœud

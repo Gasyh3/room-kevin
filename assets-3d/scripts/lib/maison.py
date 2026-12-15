@@ -316,13 +316,13 @@ def tailles_ao():
 
 
 def points_de_passage(nom):
-    """Points de passage d'une pièce : [{nom, position (x, y, sol), voisins}], positions dans le repère de la
-    pièce ; contrôle : `apparition` présent, voisins existants et réciproques, points dans l'emprise utile."""
+    """Points de passage d'une pièce : [{nom, position (x, y, sol), voisins, assise (nom du siège ou None, A02b)}],
+    positions dans le repère de la pièce ; contrôle : `apparition` présent, voisins existants et réciproques, points dans l'emprise utile."""
     p = piece(nom)
     res = []
     for w in _brute(nom).get("points_de_passage", []):
         res.append({"nom": w["nom"], "position": (w["position"][0], w["position"][1], p["sol_z"]),
-                    "voisins": list(w["voisins"])})
+                    "voisins": list(w["voisins"]), "assise": w.get("assise")})
     noms = {w["nom"] for w in res}
     if res and "apparition" not in noms:
         raise ValueError(f"{nom} : point de passage « apparition » absent")
@@ -519,3 +519,59 @@ def place_guitare(nom):
         return None
     (x, y), (l, pr) = g["position"], g["dimensions"]
     return ((x - l / 2, y - pr / 2), (x + l / 2, y + pr / 2))
+
+
+# ====================================================================== A02b (ajouts) : exceptions de passage, pose assise
+
+def exceptions_passage(nom):
+    """Paires de meubles dispensées du passage minimal (A02b, `pieces[].exceptions_passage`) : {frozenset((a, b)):
+    entrée de maison.json}. Contrôle : deux meubles existants et distincts, pas de doublon."""
+    noms = {m["nom"] for m in meubles(nom)}
+    res = {}
+    for e in _brute(nom).get("exceptions_passage", []):
+        paire = frozenset(e["entre"])
+        if len(e["entre"]) != 2 or len(paire) != 2 or not paire <= noms:
+            raise ValueError(f"{nom} : exception de passage {e['entre']} (deux meubles distincts de la pièce attendus)")
+        if paire in res:
+            raise ValueError(f"{nom} : exception de passage {e['entre']} en double")
+        res[paire] = e
+    return res
+
+
+def vers_gltf(x, y, z):
+    """Point ou direction du repère Blender de la pièce vers glTF (+Y en haut) : (x, z, −y)."""
+    return (x, z, -y)
+
+
+def pose_assise(nom, meuble):
+    """Pose assise sur un siège (A02b) : tout est tiré du meuble de maison.json (dimensions, assise, position,
+    rotation) et de son modèle (`dossier_ep`, `coussin_dossier_ep`).
+      - `hauteur_m` : dessus des coussins d'assise (`assise` du meuble) ;
+      - `point` : milieu de l'assise libre (largeur : centre du siège ; profondeur : entre l'avant du siège et les
+        coussins de dossier), à la hauteur d'assise : repère de la pièce (Blender) et glTF ;
+      - `regard` : direction de la façade du siège (horizontale, unitaire) ; `rotation_y_deg` : rotation autour de
+        +y glTF qui amène +z local glTF (regard du personnage, CONVENTIONS §5) sur `regard`."""
+    m = next((x for x in meubles(nom) if x["nom"] == meuble), None)
+    if m is None or "assise" not in m:
+        raise ValueError(f"{nom} : {meuble} n'est pas un siège de la pièce (meuble avec `assise` attendu)")
+    md = style_meubles()["modeles"][m["type"]]
+    _, pr, _ = m["dimensions"]
+    y_local = (-pr / 2 + (pr / 2 - md["dossier_ep"] - md["coussin_dossier_ep"])) / 2
+    dx, dy = _tourner(0.0, y_local, m["rotation_deg"])
+    point = (m["position"][0] + dx, m["position"][1] + dy, piece(nom)["sol_z"] + m["assise"])
+    fx, fy = m["facade"]
+    g = vers_gltf(fx, fy, 0.0)
+    return {"meuble": meuble, "hauteur_m": float(m["assise"]), "point_blender": point,
+            "point": vers_gltf(*point), "regard": g,
+            "rotation_y_deg": math.degrees(math.atan2(g[0], g[2])) % 360.0,
+            "profondeur_libre_m": pr / 2 - md["dossier_ep"] - md["coussin_dossier_ep"] + pr / 2}
+
+
+def extras_assise(nom, meuble):
+    """Extra `assise` d'un point de passage (contrat v2, CONVENTIONS §5), arrondi au µm."""
+    p = pose_assise(nom, meuble)
+
+    def r(v):
+        return [round(float(x), 6) + 0.0 for x in v]
+    return {"meuble": meuble, "hauteur_m": round(p["hauteur_m"], 6), "point": r(p["point"]), "regard": r(p["regard"]),
+            "rotation_y_deg": round(p["rotation_y_deg"], 6)}

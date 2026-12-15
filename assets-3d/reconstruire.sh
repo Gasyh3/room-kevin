@@ -16,7 +16,9 @@
 # (aperçus des murs extérieurs bleus : rouvre blend/a00b_test.blend, rendus seulement, aucun export) ; a01_salon
 # avant a02_salon (A02 : salon meublé, reprend la construction d'A01 ; comparaison.png d'A02 reprend
 # apercus/a01/salon.png). Depuis A02, a01_salon exporte le salon vide dans blend/a01_salon.glb (non versionné) et
-# a02_salon produit export/brut/salon.glb.
+# a02_salon produit export/brut/salon.glb. Depuis A02b, a02_salon écrit ses aperçus dans apercus/a02b/ ;
+# apercus/a02/ (salon d'A02) est une archive figée (comme apercus/a00/) : jamais effacée ni refaite, seulement
+# contrôlée (taille, SHA-256) ; comparaison.png d'A02b en reprend salon.png.
 # Blender : variable BLENDER si l'emplacement par défaut ne convient pas.
 # Journaux : assets-3d/controle/journaux/ (non versionnés).
 
@@ -68,14 +70,18 @@ declare -A ATTENTES=(
   [bureau_test]="--piece bureau --wp 2 --lumieres 2 --zones 1 --anims 0 $BUDGETS"
   [chambre_test]="--piece chambre --wp 2 --lumieres 2 --zones 1 --anims 0 $BUDGETS"
   [exterieur_test]="--piece exterieur --wp 0 --lumieres 0 --zones 0 --anims 0 $BUDGETS"
-  [salon]="--piece salon --wp 5 --lumieres 2 --zones 2 --anims 0 --fenetres 1 --vitres 1 --meubles 6 $BUDGETS"
+  [salon]="--piece salon --wp 5 --lumieres 2 --zones 2 --anims 0 --fenetres 1 --vitres 1 --meubles 6 --assises 2 $BUDGETS"
 )
 # Produits de la chaîne (supprimés par --zero) : aperçus, AO, .blend.
 APERCUS=(
   assets-3d/apercus/a00b
   assets-3d/apercus/a01
-  assets-3d/apercus/a02
+  assets-3d/apercus/a02b
   assets-3d/apercus/a00c
+)
+# Aperçus d'étapes dont le code a changé depuis (archives versionnées) : contrôlés, jamais effacés ni refaits.
+FIGES=(
+  assets-3d/apercus/a02
 )
 # GLB bruts hérités d'étapes retirées de la chaîne (gardés, ni optimisés ni vérifiés) : piece_test (a00_test, v1).
 HERITES=(
@@ -87,7 +93,8 @@ OPTION_TEXTURES=""
 if [[ "${1:-}" == "--zero" ]]; then
   echo "=== --zero : suppression des produits de la chaîne (blend/a00b_*.blend, blend/a01_*.blend, blend/a01_salon.glb," \
        "blend/a02_*.blend, blend/textures/, blend/ao_a00b/, blend/ao_a01/, blend/ao_a02/, blend/a00c_avant.png," \
-       "export/brut/<scènes>, export/<scènes>, ${APERCUS[*]}, $JOURNAUX/) ; rien de C04, de C09 ni de apercus/a00/"
+       "export/brut/<scènes>, export/<scènes>, ${APERCUS[*]}, $JOURNAUX/) ; rien de C04, de C09, de apercus/a00/ ni de" \
+       "${FIGES[*]}"
   rm -rf assets-3d/blend/textures assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 assets-3d/blend/ao_a02 "$JOURNAUX" \
          "${APERCUS[@]}"
   rm -f assets-3d/blend/a00b_*.blend assets-3d/blend/a00b_*.blend1 assets-3d/blend/a01_*.blend assets-3d/blend/a01_*.blend1 \
@@ -114,7 +121,7 @@ for s in "${SCRIPTS[@]}"; do
   echo "=== $s (Blender)"
   debut=$SECONDS
   lancer_blender "$s" --python "assets-3d/scripts/$s.py"
-  grep -aE "^(CONTROLE|MEUBLES|ZONE|CAMERA|ENTREE|WP|LAMES|APERCU|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|\[uv\]|\[export\]|\[apercu\]|\[a00c\]|CONTRASTE)" \
+  grep -aE "^(CONTROLE|MEUBLES|ASSISE|ZONE|CAMERA|ENTREE|WP|LAMES|APERCU|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|\[uv\]|\[export\]|\[apercu\]|\[a00c\]|CONTRASTE)" \
     "$JOURNAUX/$s.log"
   echo "durée Blender : $((SECONDS - debut)) s"
 done
@@ -149,7 +156,7 @@ for piece in "${PIECES[@]}"; do
 done
 
 echo "=== aperçus"
-for d in "${APERCUS[@]}"; do
+for d in "${APERCUS[@]}" "${FIGES[@]}"; do
   for png in "$d"/*.png; do
     taille=$(stat -c %s "$png")
     printf "%-42s %8d octets · %s\n" "$png" "$taille" "$(file -b "$png" | cut -d, -f2-3)"
@@ -159,5 +166,5 @@ done
 
 echo "=== SHA-256"
 for piece in "${PIECES[@]}"; do sha256sum "$BRUT/$piece.glb" "$EXPORT/$piece.glb"; done
-for d in "${APERCUS[@]}"; do sha256sum "$d"/*.png; done
+for d in "${APERCUS[@]}" "${FIGES[@]}"; do sha256sum "$d"/*.png; done
 echo "=== reconstruction terminée"

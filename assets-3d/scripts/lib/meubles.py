@@ -23,9 +23,17 @@ EPS = 1e-6
 _TYPES = {}
 
 
-def _pave(cle, a, b, mat, chanfrein, segments=1, pied=False, lisse=30.0):
+def _lissage():
+    """Angles de lissage et limite du Bevel des chanfreins (`style_meubles.modeles.lissage`, A02b)."""
+    return maison.style_meubles()["modeles"]["lissage"]
+
+
+def _pave(cle, a, b, mat, chanfrein, segments=1, pied=False, lisse=None):
+    """Pavé (boîte locale) ; `lisse` = angle de lissage (°), par défaut celui des chanfreins droits."""
     if not all(b[i] - a[i] > EPS for i in range(3)):
         raise ValueError(f"pavé {cle} vide : {a} -> {b}")
+    if lisse is None:
+        lisse = _lissage()["chanfrein_deg"]
     return {"cle": cle, "boite": (tuple(a), tuple(b)), "mat": mat, "chanfrein": chanfrein, "segments": segments,
             "pied": pied, "lisse": lisse}
 
@@ -60,19 +68,20 @@ def _siege(m, md):
     if not zs < assise < H or assise + md["coussin_dossier_h"] > H + EPS or zs + md["accoudoir_h"] > H + EPS:
         raise ValueError(f"{m['nom']} : proportions impossibles (socle {zs}, assise {assise}, hauteur {H})")
     ch, cc, sc = md["chanfrein"], md["chanfrein_coussin"], md["segments_coussin"]
+    lc = _lissage()["coussin_deg"]               # pavés arrondis en tissu (coussins, accoudoirs, dossier)
     res = _pieds(L, P, md)
     res.append(_pave("socle", (x0, y0, hp), (x1, y1, zs), "tissu", ch))
-    res.append(_pave("accoudoir_g", (x0, y0, zs), (x0 + a, y1, zs + md["accoudoir_h"]), "tissu", cc, sc, lisse=50.0))
-    res.append(_pave("accoudoir_d", (x1 - a, y0, zs), (x1, y1, zs + md["accoudoir_h"]), "tissu", cc, sc, lisse=50.0))
-    res.append(_pave("dossier", (x0 + a, y1 - d, zs), (x1 - a, y1, H), "tissu", cc, sc, lisse=50.0))
+    res.append(_pave("accoudoir_g", (x0, y0, zs), (x0 + a, y1, zs + md["accoudoir_h"]), "tissu", cc, sc, lisse=lc))
+    res.append(_pave("accoudoir_d", (x1 - a, y0, zs), (x1, y1, zs + md["accoudoir_h"]), "tissu", cc, sc, lisse=lc))
+    res.append(_pave("dossier", (x0 + a, y1 - d, zs), (x1 - a, y1, H), "tissu", cc, sc, lisse=lc))
     n = md["coussins"]
     xa, xb = x0 + a, x1 - a
     w = (xb - xa - (n + 1) * j) / n
     for i in range(n):
         u0 = xa + j + i * (w + j)
-        res.append(_pave(f"coussin_{i}", (u0, y0, zs), (u0 + w, y1 - d, assise), "tissu", cc, sc, lisse=50.0))
+        res.append(_pave(f"coussin_{i}", (u0, y0, zs), (u0 + w, y1 - d, assise), "tissu", cc, sc, lisse=lc))
         res.append(_pave(f"coussin_dossier_{i}", (u0, y1 - d - md["coussin_dossier_ep"], assise),
-                         (u0 + w, y1 - d, assise + md["coussin_dossier_h"]), "tissu", cc, sc, lisse=50.0))
+                         (u0 + w, y1 - d, assise + md["coussin_dossier_h"]), "tissu", cc, sc, lisse=lc))
     return res
 
 
@@ -114,7 +123,7 @@ def _bibliotheque(m, md):
             c = rng.randrange(nb_couleurs)
             res.append(_pave(f"livres_{k}_{i}", (x, y0 + lv["retrait"], bas[k]), (x + w, y0 + lv["retrait"] + p, bas[k] + h),
                              f"livre_{c}", 0.0))
-            x += w + 0.003      # 3 mm entre deux blocs : pas de faces confondues
+            x += w + lv["ecart"]          # écart entre deux blocs : pas de faces confondues
             i += 1
     return res
 
@@ -306,10 +315,19 @@ def controler(nom):
                   f"({len(structure)} boîtes) {v_struct:.9f} m³ · entre meubles {v_entre:.9f} m³ · à l'intérieur "
                   f"d'un meuble {v_dedans:.9f} m³ -> {'OK' if bon else 'ERREUR'}")
     ok &= bon
-    # 3. passages entre les meubles (sauf tapis)
+    # 3. passages entre les meubles (sauf tapis) ; A02b : une paire déclarée dans `exceptions_passage` n'a pas à
+    #    laisser passer le personnage (aucun contact tout de même : contrôle 2) ; l'exception doit servir
+    exceptions = maison.exceptions_passage(nom)
     for a, b, d in passages(nom):
-        bon = d >= sm["passage_min"] - EPS
-        lignes.append(f"passage {a} ↔ {b} : {d:.3f} m ({'OK' if bon else 'ERREUR'}, minimum {sm['passage_min']:g} m)")
+        if frozenset((a, b)) in exceptions:
+            utile = d < sm["passage_min"] - EPS
+            bon = d > EPS and utile
+            lignes.append(f"passage {a} ↔ {b} : {d:.3f} m (EXCEPTION déclarée, {exceptions[frozenset((a, b))]['decision']} :"
+                          f" passage non exigé, sans contact -> {'OK' if bon else 'ERREUR'}"
+                          + ("" if utile else ", exception inutile : à retirer") + ")")
+        else:
+            bon = d >= sm["passage_min"] - EPS
+            lignes.append(f"passage {a} ↔ {b} : {d:.3f} m ({'OK' if bon else 'ERREUR'}, minimum {sm['passage_min']:g} m)")
         ok &= bon
     # 4. devant une fenêtre : rien de plus haut que l'allège
     for o in maison.ouvertures(nom):
@@ -343,6 +361,20 @@ def controler(nom):
                       f"({g[1][0] - g[0][0]:.2f} × {g[1][1] - g[0][1]:.2f} m) : {dedans or 'libre'} -> "
                       f"{'OK' if not dedans else 'ERREUR'}")
         ok &= not dedans
+        # A02b : place atteignable depuis l'apparition (grille des positions libres du personnage)
+        grille = positions_libres(nom)
+        bon, pos, d = acces(nom, g, grille)
+        lignes.append(f"accès à la place de la guitare : grille de {grille[0] * 100:g} cm, {len(grille[1])} positions "
+                      f"libres, {len(grille[2])} reliées à l'apparition ; la plus proche ({pos[0]:+.3f} ; {pos[1]:+.3f}) "
+                      f"à {d:.3f} m de la place -> {'OK' if bon else 'ERREUR'} (au plus rayon + pas = "
+                      f"{sm['rayon_personnage'] + grille[0]:.2f} m)")
+        ok &= bon
+        for m in maison.meubles(nom):              # information : accès aux meubles cliquables
+            if m.get("zone_clic"):
+                e = m["emprise"]
+                bon_m, pos_m, d_m = acces(nom, ((e[0][0], e[0][1]), (e[1][0], e[1][1])), grille)
+                lignes.append(f"accès à {m['nom']} (information) : position la plus proche ({pos_m[0]:+.3f} ; "
+                              f"{pos_m[1]:+.3f}) à {d_m:.3f} m -> {'atteignable' if bon_m else 'NON atteignable'}")
     # 6. points de passage et trajets du personnage à rayon_personnage au moins des meubles (sauf tapis)
     r = sm["rayon_personnage"]
     obs = obstacles(nom)
@@ -364,14 +396,74 @@ def controler(nom):
             lignes.append(f"trajet {w['nom']} → {v} : à {d:.3f} m de {qui} au plus près "
                           f"({'OK' if bon else 'ERREUR'}, rayon {r:g} m)")
             ok &= bon
+    # 7. A02b : pose assise des points de passage qui déclarent `assise` (devant le siège, sur l'axe de sa façade)
+    for w in wps.values():
+        if not w.get("assise"):
+            continue
+        pa = maison.pose_assise(nom, w["assise"])
+        m = next(x for x in maison.meubles(nom) if x["nom"] == w["assise"])
+        fx, fy = m["facade"]
+        vx, vy = w["position"][0] - pa["point_blender"][0], w["position"][1] - pa["point_blender"][1]
+        devant, lateral = vx * fx + vy * fy, abs(vx * fy - vy * fx)
+        d = _distance_point_rect(w["position"], m["emprise"])
+        bon = devant > 0 and lateral < m["dimensions"][0] / 2 and d >= r - EPS
+        lignes.append(f"assise wp {w['nom']} -> {w['assise']} : hauteur {pa['hauteur_m']:g} m · point "
+                      f"({pa['point_blender'][0]:+.3f} ; {pa['point_blender'][1]:+.3f}) · regard "
+                      f"{pa['rotation_y_deg']:g}° (glTF) · wp à {devant:.3f} m devant le point, écart latéral "
+                      f"{lateral:.3f} m, à {d:.3f} m du siège -> {'OK' if bon else 'ERREUR'}")
+        ok &= bon
     return lignes, ok
+
+
+def positions_libres(nom):
+    """Positions libres du personnage (A02b) : grille de pas `pas_controle_acces` sur l'emprise utile réduite de
+    `rayon_personnage`, centres à `rayon_personnage` au moins de tout meuble (sauf tapis) et de la place de la
+    guitare (occupée dès A03) ; puis celles reliées à
+    `apparition` de proche en proche (4-voisinage). Renvoie (pas, {(i, j): (x, y)} libres, ensemble des reliées)."""
+    sm = maison.style_meubles()
+    p = maison.piece(nom)
+    r, pas = sm["rayon_personnage"], sm["pas_controle_acces"]
+    (x0, x1), (y0, y1) = p["x"], p["y"]
+    obs = list(obstacles(nom).values())
+    g = maison.place_guitare(nom)
+    if g is not None:
+        obs.append(((g[0][0], g[0][1], 0.0), (g[1][0], g[1][1], 0.0)))
+    nx, ny = int(round((x1 - x0) / pas)), int(round((y1 - y0) / pas))
+    libres = {}
+    for i in range(nx):
+        for j in range(ny):
+            x, y = x0 + (i + 0.5) * pas, y0 + (j + 0.5) * pas
+            if x0 + r - EPS <= x <= x1 - r + EPS and y0 + r - EPS <= y <= y1 - r + EPS \
+                    and all(_distance_point_rect((x, y), e) >= r - EPS for e in obs):
+                libres[(i, j)] = (x, y)
+    app = next(w for w in maison.points_de_passage(nom) if w["nom"] == "apparition")["position"]
+    depart = min(libres, key=lambda k: math.hypot(libres[k][0] - app[0], libres[k][1] - app[1]))
+    relies, pile = {depart}, [depart]
+    while pile:
+        i, j = pile.pop()
+        for k in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+            if k in libres and k not in relies:
+                relies.add(k)
+                pile.append(k)
+    return pas, libres, relies
+
+
+def acces(nom, rect, libres_relies=None):
+    """Une place (rectangle au sol ((x0, y0), (x1, y1))) est atteignable si une position libre reliée à
+    `apparition` est à `rayon_personnage` + `pas_controle_acces` au plus de la place (le personnage la touche).
+    Renvoie (atteignable, position la plus proche ou None, distance)."""
+    sm = maison.style_meubles()
+    pas, libres, relies = libres_relies or positions_libres(nom)
+    r3 = ((rect[0][0], rect[0][1], 0.0), (rect[1][0], rect[1][1], 0.0))
+    meilleur = min(((_distance_point_rect(libres[k], r3), libres[k]) for k in relies), default=(math.inf, None))
+    return meilleur[0] <= sm["rayon_personnage"] + pas + EPS, meilleur[1], meilleur[0]
 
 
 # ====================================================================== construction (Blender)
 
 def _pave_maillage(nom, p, col, materiau):
     """Pavé d'un meuble en maillage Blender, dans le repère local du meuble : Bevel de `segments` segments sur
-    toutes les arêtes (limite 30°), lissage jusqu'à `lisse` degrés (coussins : les segments du Bevel sont lissés)."""
+    toutes les arêtes (limite `lissage.limite_biseau_deg`), lissage jusqu'à `lisse` degrés (coussins : les segments du Bevel sont lissés)."""
     import bmesh
     import bpy
     import outils
@@ -392,7 +484,7 @@ def _pave_maillage(nom, p, col, materiau):
         mod.width = p["chanfrein"]
         mod.segments = p["segments"]
         mod.limit_method = "ANGLE"
-        mod.angle_limit = math.radians(30)
+        mod.angle_limit = math.radians(_lissage()["limite_biseau_deg"])
         mod.harden_normals = False
         mod.use_clamp_overlap = True
         outils.lisser(o, p["lisse"])

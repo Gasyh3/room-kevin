@@ -99,6 +99,7 @@
     "jeu_mur": 0.02,
     "passage_min": 0.6,
     "rayon_personnage": 0.3,
+    "pas_controle_acces": 0.05,
     "profondeur_devant_fenetre": 1.0,
     "marge_zone_clic": 0.03,
     "budget_triangles": 4000,
@@ -107,11 +108,11 @@
     "materiaux": {
       "bois_meuble": { "couleur": "#5E3F2B", "rugosite": 0.5,
                        "description": "bois des meubles, « procédural maison » (A02, numpy, aucune source) : même dessin que sol_lames (fil, veines, taches) sans joints, plus foncé que le sol (#A8754A) pour s'en détacher ; couleur seule (rugosité constante, pas de normale : relief du fil invisible à la distance de jeu)" },
-      "tissu": { "couleur": "#A9563A", "rugosite": 0.9,
-                 "description": "tissu uni chaud (terre cuite) du canapé et du fauteuil, « procédural maison » (A02) : chiné fin, fils irréguliers, bouclettes en relief (normale OpenGL), rugosité constante" },
-      "tapis": { "fond": "#3F5F73", "motif": "#E3D5BA", "bord": "#2C4152", "rugosite": 0.95,
+      "tissu": { "couleur": "#556B4D", "rugosite": 0.9,
+                 "description": "tissu uni vert sauge olive (Olive Sage, A02b : décision de Kévin, palette sauge et crème ; terre cuite #A9563A en A02) du canapé et du fauteuil, « procédural maison » (A02) : chiné fin, fils irréguliers, bouclettes en relief (normale OpenGL), rugosité constante" },
+      "tapis": { "fond": "#E6D7B9", "motif": "#6F8464", "bord": "#556B4D", "rugosite": 0.95,
                  "bord_largeur": 0.12, "filet_largeur": 0.025, "filet_retrait": 0.04, "trait_largeur": 0.025, "losanges": [4, 2],
-                 "description": "tapis à motif simple, « procédural maison » (A02) : bord bleu ardoise foncé, filet crème, champ bleu ardoise à treillis de losanges crème (losanges = nombre de losanges entiers en longueur et en largeur du champ), laine chinée et relief des fibres (normale OpenGL) ; une seule image par tapis (UV propres au tapis, 341,3 px/m)" },
+                 "description": "tapis à motif simple, « procédural maison » (A02 ; couleurs A02b, décision de Kévin : fond crème chaud Warm Cream, losanges et filet vert mousse Moss Sage, bord vert sauge olive Olive Sage ; en A02 : #3F5F73, #E3D5BA, #2C4152) : bord, filet (couleur du motif), champ à treillis de losanges (losanges = nombre de losanges entiers en longueur et en largeur du champ), laine chinée et relief des fibres (normale OpenGL) ; une seule image par tapis (UV propres au tapis, 341,3 px/m)" },
       "livres": { "couleurs": ["#7A2E2E", "#2F4F6F", "#C9A227", "#3D5A3D", "#D8CFC0", "#5A4A6A"], "rugosite": 0.7,
                   "description": "livres en blocs unis de la bibliothèque (pas de mangas détaillés : A03)" }
     },
@@ -126,14 +127,16 @@
                     "description": "même construction que le canapé, un seul coussin, dossier plus haut" },
       "bibliotheque": { "panneau": 0.02, "fond": 0.008, "socle_h": 0.06, "compartiments": 5, "chanfrein": 0.003,
                         "livres": { "compartiments": [0, 1, 4], "remplissage": 0.72, "largeur_bloc": [0.08, 0.24], "hauteur": [0.2, 0.3],
-                                    "profondeur": [0.2, 0.24], "retrait": 0.02, "graine": 301 },
+                                    "profondeur": [0.2, 0.24], "retrait": 0.02, "ecart": 0.003, "graine": 301 },
                         "description": "côtés, dessus, socle, étagères et fond en bois ; livres en blocs unis dans les compartiments listés (0 = en bas) ; les compartiments 2 et 3 (hauteur des yeux) restent vides pour les mangas d'A03" },
       "meuble_vinyle": { "panneau": 0.02, "fond": 0.008, "colonnes": 2, "rangees": 2, "chanfrein": 0.003,
                          "description": "caisson à cases ouvertes (2 × 2 = 4 cases de 0,57 × 0,32 m : un vinyle de 31,5 cm y tient debout), sans vinyle (A03)" },
       "meuble_tele": { "panneau": 0.02, "fond": 0.008, "pieds_h": 0.1, "pied_cote": 0.035, "pied_retrait": 0.08, "niche_l": 0.58,
                        "portes": 2, "jeu_porte": 0.004, "ep_porte": 0.02, "chanfrein": 0.003,
                        "description": "meuble bas sur pieds : niche ouverte à gauche (console d'A03), deux portes à droite" },
-      "tapis": { "chanfrein": 0.003, "description": "plaque de l'épaisseur du tapis, motif sur le dessus (UV propres)" }
+      "tapis": { "chanfrein": 0.003, "description": "plaque de l'épaisseur du tapis, motif sur le dessus (UV propres)" },
+      "lissage": { "chanfrein_deg": 30, "coussin_deg": 50, "limite_biseau_deg": 30,
+                   "description": "Lissage des chanfreins (A02b, sortis du code d'A02 sans changer le rendu) : chanfrein_deg = angle de lissage des pavés à chanfrein droit d'un segment (bois des meubles, socle des sièges, tapis : 30°, les faces du chanfrein à 45° restent vives) ; coussin_deg = angle de lissage des pavés arrondis en tissu (coussins, accoudoirs, dossier : 50°, les segments du Bevel sont lissés) ; limite_biseau_deg = limite d'angle du Bevel (toutes les arêtes d'un pavé sont à 90°)." }
     },
     "ao_petits_objets": { "taille_px": 512, "par": "piece",
                           "description": "Règle préparée pour A03 (décision A00 Q8, pas encore appliquée en A02) : les petits objets d'une pièce partagent UNE AO commune de 512 px (un seul atlas par pièce, nœud par objet, couche AO commune), au lieu d'une AO par objet comme les gros meubles." }
@@ -150,14 +153,16 @@
         { "nom": "apparition", "position": [0.0, 0.0], "voisins": ["fond", "fenetre", "fauteuil"] },
         { "nom": "fond", "position": [-0.5, 2.4], "voisins": ["apparition", "canape"] },
         { "nom": "fenetre", "position": [-2.2, 0.0], "voisins": ["apparition"] },
-        { "nom": "fauteuil", "position": [-0.68, -1.7], "voisins": ["apparition"] },
-        { "nom": "canape", "position": [1.3, 1.85], "voisins": ["fond"] }
+        { "nom": "fauteuil", "position": [-0.93, -1.7], "voisins": ["apparition"], "assise": "fauteuil",
+          "note": "devant l'assise du fauteuil, sur l'axe de sa façade, à 0,4 m de lui (A02b : suit le fauteuil, −0,25 m en X)" },
+        { "nom": "canape", "position": [1.3, 1.85], "voisins": ["fond"], "assise": "canape",
+          "note": "devant l'assise du canapé, sur l'axe de sa façade, sur le tapis" }
       ],
       "meubles": [
         { "nom": "canape", "type": "canape", "dimensions": [2.0, 0.9, 0.8], "assise": 0.45, "position": [1.3, 0.8], "rotation_deg": 180, "ao_px": 512,
           "note": "coin télé : face au meuble télé, dos vers le côté ouvert (sud) ; l'avant repose sur le tapis" },
-        { "nom": "fauteuil", "type": "fauteuil", "dimensions": [0.85, 0.85, 0.95], "assise": 0.45, "position": [-1.505, -1.7], "rotation_deg": 90, "ao_px": 256,
-          "note": "coin salon : devant le meuble vinyle (passage de 0,6 m entre les deux), tourné vers la pièce (est)" },
+        { "nom": "fauteuil", "type": "fauteuil", "dimensions": [0.85, 0.85, 0.95], "assise": 0.45, "position": [-1.755, -1.7], "rotation_deg": 90, "ao_px": 256,
+          "note": "coin salon : à 0,35 m devant le meuble vinyle (A02b, décision de Kévin ; 0,6 m en A02), tourné vers la pièce (est) ; pas de passage entre les deux (exceptions_passage)" },
         { "nom": "tapis", "type": "tapis", "dimensions": [2.4, 1.7, 0.01], "position": [1.3, 1.8], "rotation_deg": 0, "ao_px": 256,
           "note": "sous l'avant du canapé (0,3 m), entre le canapé et le meuble télé" },
         { "nom": "bibliotheque", "type": "bibliotheque", "dimensions": [0.9, 0.35, 1.9], "position": [-2.805, 1.55], "rotation_deg": 90, "ao_px": 512, "contre": "ouest",
@@ -167,7 +172,11 @@
         { "nom": "meuble_tele", "type": "meuble_tele", "dimensions": [1.6, 0.45, 0.5], "position": [1.3, 3.255], "rotation_deg": 0, "ao_px": 256, "contre": "nord",
           "note": "mur nord, centré sur le canapé" }
       ],
-      "place_guitare": { "position": [-2.73, -2.55], "dimensions": [0.5, 0.5], "note": "emprise réservée pour la guitare et son support (A03) : aucun meuble dedans" },
+      "exceptions_passage": [
+        { "entre": ["fauteuil", "meuble_vinyle"], "decision": "Kévin, A02b (2026-12-15)",
+          "note": "fauteuil rapproché à 0,35 m du meuble vinyle : ce passage n'est plus exigé (le personnage n'y passe pas ; le vinyle s'atteint par le nord, la guitare par le sud). Seule cette paire déroge à style_meubles.passage_min ; aucun chevauchement toléré." }
+      ],
+      "place_guitare": { "position": [-2.73, -2.55], "dimensions": [0.5, 0.5], "note": "emprise réservée pour la guitare et son support (A03) : aucun meuble dedans ; atteignable (contrôle : une position libre du personnage touche la place et se relie à l'apparition)" },
       "led_intensite": { "jour": 0.1, "crepuscule": 0.6, "nuit": 1.0 },
       "description": "Pièce principale (guitare, manga ?) : 6 × 7 m utiles."
     },

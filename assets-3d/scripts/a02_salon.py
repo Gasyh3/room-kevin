@@ -10,10 +10,12 @@ Produit (chemins relatifs à assets-3d/) :
   blend/textures/{bois_meuble,tissu,tapis_salon}/   textures des meubles (cache, non versionné)
   blend/ao_a02/*.png                      AO cuites (non versionnées, embarquées dans le GLB)
   export/brut/salon.glb                   export brut ; optimisé par reconstruire.sh -> export/salon.glb
-  apercus/a02/salon.png, salon_nuit.png, plan_salon.png, coin_salon.png, coin_tele.png, comparaison.png
+  apercus/a02b/salon.png, salon_nuit.png, plan_salon.png, coin_salon.png, coin_tele.png, comparaison.png
+  (depuis A02b ; apercus/a02/ est l'archive figée d'A02, plus produite : le salon d'A02 n'existe plus dans le
+  code, comme apercus/a00/)
 
 Lancement (voir reconstruire.sh et CONVENTIONS §1), depuis la racine du dépôt, APRÈS a01_salon (comparaison.png
-reprend apercus/a01/salon.png) :
+reprend apercus/a02/salon.png, archive figée d'A02) :
   "/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup \
       --python-exit-code 1 --python assets-3d/scripts/a02_salon.py
 
@@ -22,6 +24,7 @@ __vitre, __camera_cible, __lumiere_led_nord, __lumiere_led_ouest), les meubles (
 __tapis, __bibliotheque, __meuble_vinyle, __meuble_tele : un nœud par meuble, extras meuble, type,
 dimensions), les points de passage (__wp_apparition, __wp_fond, __wp_fenetre, __wp_fauteuil, __wp_canape) et
 les zones de clic (__zone_clic_manga sur la bibliothèque, __zone_clic_musique sur le meuble vinyle).
+A02b : __wp_fauteuil et __wp_canape portent l'extra `assise` (pose assise, maison.extras_assise).
 
 Idempotent : repart d'une scène vide ; le salon meublé est construit deux fois de suite et comparé (ligne
 IDEMPOTENCE). Les seules valeurs du script sont celles des aperçus (cadrages, cotes, étiquettes).
@@ -50,8 +53,8 @@ ASSETS = os.path.dirname(ICI)
 BLEND = os.path.join(ASSETS, "blend", "a02_salon.blend")
 AO_DOSSIER = os.path.join(ASSETS, "blend", "ao_a02")
 BRUT = os.path.join(ASSETS, "export", "brut", f"{NOM}.glb")
-APERCUS = os.path.join(ASSETS, "apercus", "a02")
-APERCU_A01 = os.path.join(ASSETS, "apercus", "a01", "salon.png")   # salon vide, même caméra, même jour
+APERCUS = os.path.join(ASSETS, "apercus", "a02b")
+APERCU_A02 = os.path.join(ASSETS, "apercus", "a02", "salon.png")   # salon d'A02 (archive), même caméra, jour
 
 BUDGET_STRUCTURE = a01_salon.BUDGET_STRUCTURE
 TAILLE_APERCU = a01_salon.TAILLE_APERCU
@@ -59,6 +62,8 @@ TAILLE_GROS_PLAN = a01_salon.TAILLE_GROS_PLAN        # 1024 × 576 (en 1280 × 7
 MARGE_COIN_M = 0.3                                   # gros plans des coins : boîtes agrandies de 30 cm
 COTE_MAX_M = 2.15                                    # plan : passages cotés jusqu'à cette distance
 Z_PLAN = 2.0                                         # plan : cotes et points dessinés au-dessus des meubles
+COULEUR_EXCEPTION = "#E07B00"                        # plan : passage déclaré en exception (A02b)
+DECALAGE_EXCEPTION = (0.8, 0.75)                     # plan : étiquette de l'exception, au nord-est de la cote (hors du mur)
 COL = a01_salon.COL
 COL_APERCU = "APERCU_A02"
 erreur = outils.erreur
@@ -114,8 +119,12 @@ def finaliser(parties, zones):
     vides = [outils.empty(f"{NOM}__camera_cible", col, c["cible"], proprietes=coupe.extras_camera(c))]
     for wp in maison.points_de_passage(NOM):
         print(f"WP {NOM} : {wp['nom']} · position (Blender) {wp['position']} · voisins {wp['voisins']}")
-        vides.append(outils.empty(f"{NOM}__wp_{wp['nom']}", col, wp["position"], proprietes={
-            "wp": wp["nom"], "voisins": list(wp["voisins"])}, affichage="SINGLE_ARROW"))
+        extras = {"wp": wp["nom"], "voisins": list(wp["voisins"])}
+        if wp.get("assise"):                    # A02b : pose assise tirée du siège (maison.json)
+            extras["assise"] = maison.extras_assise(NOM, wp["assise"])
+            print(f"ASSISE {NOM} : wp {wp['nom']} · {extras['assise']}")
+        vides.append(outils.empty(f"{NOM}__wp_{wp['nom']}", col, wp["position"], proprietes=extras,
+                                  affichage="SINGLE_ARROW"))
     vides += coupe.lumieres_led(NOM, col)
     vides += zones
     for z in zones:
@@ -191,19 +200,27 @@ def elements_plan(col):
     """Plan coté : passages entre meubles (≤ COTE_MAX_M), points de passage et trajets, place de la guitare,
     zone devant la fenêtre ; textes à plat."""
     res = []
+    exceptions = maison.exceptions_passage(NOM)
     for a, b, d in meubles.passages(NOM):
         if d > COTE_MAX_M:
             continue
+        exc = frozenset((a, b)) in exceptions             # A02b : passage non exigé, coté en orange
+        couleur = COULEUR_EXCEPTION if exc else "#B0102A"
         obs = meubles.obstacles(NOM)
         pa, pb = meubles.points_proches(obs[a], obs[b], fraction=0.75)   # cote décalée des points de passage
-        res.append(barre(f"APERCU_cote_{a}_{b}", col, pa, pb, Z_PLAN, "#B0102A", largeur=0.03))
+        res.append(barre(f"APERCU_cote_{a}_{b}", col, pa, pb, Z_PLAN, couleur, largeur=0.03))
         mx, my = (pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2
         lg = max(math.hypot(pb[0] - pa[0], pb[1] - pa[1]), 1e-9)
         nx, ny = -(pb[1] - pa[1]) / lg, (pb[0] - pa[0]) / lg          # normale au trait, texte à côté
         if nx < 0 or (abs(nx) < 1e-9 and ny < 0):
             nx, ny = -nx, -ny
-        res += etiquette(f"APERCU_txt_cote_{a}_{b}", f"{d:.2f} m", col,
-                         (mx + 0.42 * nx, my + 0.2 * ny, Z_PLAN + 0.02), 0.2, "#B0102A")
+        if exc:                                  # étiquette au nord-est de la cote, hors du mur et des autres cotes
+            res += etiquette(f"APERCU_txt_cote_{a}_{b}", f"{d:.2f} m (exception)", col,
+                             (mx + DECALAGE_EXCEPTION[0], my + DECALAGE_EXCEPTION[1], Z_PLAN + 0.02), 0.17,
+                             couleur)
+        else:
+            res += etiquette(f"APERCU_txt_cote_{a}_{b}", f"{d:.2f} m", col,
+                             (mx + 0.42 * nx, my + 0.2 * ny, Z_PLAN + 0.02), 0.2, couleur)
     wps = {w["nom"]: w for w in maison.points_de_passage(NOM)}
     vus = set()
     for w in wps.values():
@@ -303,10 +320,10 @@ def apercus(parties, fin, mats):
         apercu.rendre(scene, cam_iso, os.path.join(APERCUS, "salon_nuit.png"), objets + [humain] + lampes)
     apercu.monde(scene)
 
-    # Comparaison : salon vide d'A01 (même caméra, même jour) et salon meublé d'A02.
-    if not os.path.exists(APERCU_A01):
-        erreur(f"{APERCU_A01} absent : lancer a01_salon avant a02_salon")
-    coupe.cote_a_cote(os.path.join(APERCUS, "comparaison.png"), APERCU_A01, os.path.join(APERCUS, "salon.png"))
+    # Comparaison : salon d'A02 (archive figée, même caméra, même jour) et salon d'A02b.
+    if not os.path.exists(APERCU_A02):
+        erreur(f"{APERCU_A02} absent : archive des aperçus d'A02 (versionnée)")
+    coupe.cote_a_cote(os.path.join(APERCUS, "comparaison.png"), APERCU_A02, os.path.join(APERCUS, "salon.png"))
 
 
 # ====================================================================== principal
