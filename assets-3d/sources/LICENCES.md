@@ -34,6 +34,14 @@ code du dépôt (même licence que le dépôt).
 |---|---|---|---|---|
 | `sol_lames` | **procédural maison** (numpy : calepinage des lames, bruits périodiques filtrés en fréquence, joints, normale tirée de la hauteur) | `scripts/lib/materiaux.py` (`_fabriquer_lames`) | `maison.json` (`style_coupe.sol`) et `materiaux.REGLAGES["sol_lames"]` | 2026-12-14 |
 
+## Variantes teintées (A00c)
+
+Même source, même cuisson, aucune nouvelle licence : seule la teinte change (`materiaux.REGLAGES`, `variante_de`).
+
+| Nom | Source | Teinte | Date |
+|---|---|---|---|
+| `mur_briques_exterieur` | `mur_briques_peintes/` (ligne ci-dessus, Royalty Free), cuisson de `mur_briques` | #B9DCF9 (`maison.json`, `exterieur.mur`) | 2026-12-15 |
+
 ## Sources C04 (plus utilisées)
 
 Déplacées en C08 (accord de Kévin) dans `sources/materiaux/` ; `scripts/c04_test.py` les lit encore, seulement

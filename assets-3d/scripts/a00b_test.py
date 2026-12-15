@@ -71,6 +71,9 @@ def creer_materiaux():
     e = maison.donnees()["exterieur"]
     return {
         "brique": materiaux.pbr_materiau("MAT_mur_briques", textures=materiaux.textures("mur_briques")),
+        # A00c : murs extérieurs (façades et pignons) en variante teintée du même mur (maison.json, exterieur.mur).
+        "brique_exterieur": materiaux.pbr_materiau(f"MAT_{e['mur']['materiau']}",
+                                                   textures=materiaux.textures(e["mur"]["materiau"])),
         "tuile": materiaux.pbr_materiau("MAT_toit_tuiles", textures=materiaux.textures("toit_tuiles")),
         "chapeau": materiaux.pbr_materiau("MAT_chapeau", couleur=s["chapeau"]["couleur"],
                                           rugosite=s["chapeau"]["rugosite"]),
@@ -98,7 +101,8 @@ def construire_piece(nom, mats):
 
 
 def toit(nom, e, col, mats):
-    """Toit à deux pans (prisme selon X, chanfrein léger) et volume des pignons en briques sous les pans."""
+    """Toit à deux pans (prisme selon X, chanfrein léger) et volume des pignons en briques sous les pans (briques
+    des murs extérieurs, A00c)."""
     t = e["toit"]
     (x0, x1) = e["emprise"]["x"]
     tg = math.tan(math.radians(t["pente_deg"]))
@@ -120,7 +124,7 @@ def toit(nom, e, col, mats):
         outils.appliquer_modificateurs([pans])
     pignons = prisme_x(f"{nom}__pignons", [(cy - t["demi_portee"], t["appui_z"]), (cy + t["demi_portee"], t["appui_z"]),
                                             (cy, t["faitage_z"])], x0, x1, col)
-    pignons.data.materials.append(mats["brique"])
+    pignons.data.materials.append(mats["brique_exterieur"])
     return [pans, pignons]
 
 
@@ -129,7 +133,7 @@ def construire_exterieur(mats):
     un sol plat provisoire, fusionnés dans exterieur__statique."""
     col = outils.collection(col_scene("exterieur"))
     e = maison.exterieur()
-    murs = boite("exterieur__murs", e["murs"], col, mats["brique"])
+    murs = boite("exterieur__murs", e["murs"], col, mats["brique_exterieur"])
     chanfreiner(murs, e["mur_chanfrein"], sauf_z=(e["murs"][0][2], e["murs"][1][2]))
     parties = [murs] + toit("exterieur", e, col, mats)
     for o in e["ouvertures"]:

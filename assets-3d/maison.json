@@ -138,6 +138,8 @@
     "hauteur_murs": 5.6,
     "hauteur_etage": 2.8,
     "mur_chanfrein": 0.01,
+    "mur": { "couleur": "#B9DCF9", "materiau": "mur_briques_exterieur",
+             "description": "Murs extérieurs de la maison (façades et pignons), A00c : briques peintes teintées vers un bleu clair pour détacher la maison du sable. `couleur` = teinte moyenne visée (calage OKLab de C09, même source et même cuisson que le mur intérieur, qui garde son blanc cassé #E3DED6) ; `materiau` = variante de lib/materiaux.py. #B9DCF9 = #BDE0FE (demandé) avec la clarté OKLab × 0,985 : #BDE0FE (bleu à 254/255) écrêtait 50,5 % des pixels ; #B9DCF9 en écrête 0,2 %, sous le seuil de 1 % de C09 (décision de Kévin, 2026-12-15)." },
     "toit": { "pente_deg": 35.0, "faitage": "x", "debord_egout": 0.3, "debord_pignon": 0.3, "epaisseur": 0.12, "chanfrein": 0.02 },
     "sol_provisoire": { "marge": { "x": 5.0, "y": 5.5 }, "epaisseur": 0.1, "couleur": "#C9B98F", "rugosite": 0.9 },
     "vitre": { "couleur": "#2B3440", "rugosite": 0.25, "saillie": 0.02 },

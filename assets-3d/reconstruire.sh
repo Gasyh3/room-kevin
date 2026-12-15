@@ -12,7 +12,8 @@
 #   bash assets-3d/reconstruire.sh           # reconstruction (textures répétables lues dans le cache si valides)
 #   bash assets-3d/reconstruire.sh --zero    # supprime d'abord tout ce que produisent les scripts de la chaîne, puis
 #                                            # reconstruit (jamais apercus/a00/ ni les GLB de C04 et C09)
-# Ordre : a00b_test avant a01_salon (comparaison.png d'A01 reprend apercus/a00b/led_jour.png).
+# Ordre : a00b_test avant a01_salon (comparaison.png d'A01 reprend apercus/a00b/led_jour.png) et avant a00c_apercus
+# (aperçus des murs extérieurs bleus : rouvre blend/a00b_test.blend, rendus seulement, aucun export).
 # Blender : variable BLENDER si l'emplacement par défaut ne convient pas.
 # Journaux : assets-3d/controle/journaux/ (non versionnés).
 
@@ -46,6 +47,7 @@ EXPORT="assets-3d/export"
 SCRIPTS=(
   a00b_test
   a01_salon
+  a00c_apercus
 )
 # Scènes exportées (un GLB par scène), dans l'ordre d'optimisation et de vérification, avec leurs attentes
 # (arguments de verification.py). Un GLB brut sans attentes fait échouer la reconstruction.
@@ -68,6 +70,7 @@ declare -A ATTENTES=(
 APERCUS=(
   assets-3d/apercus/a00b
   assets-3d/apercus/a01
+  assets-3d/apercus/a00c
 )
 # GLB bruts hérités d'étapes retirées de la chaîne (gardés, ni optimisés ni vérifiés) : piece_test (a00_test, v1).
 HERITES=(
@@ -78,10 +81,11 @@ OPTION_TEXTURES=""
 
 if [[ "${1:-}" == "--zero" ]]; then
   echo "=== --zero : suppression des produits de la chaîne (blend/a00b_*.blend, blend/a01_*.blend, blend/textures/," \
-       "blend/ao_a00b/, blend/ao_a01/, export/brut/<scènes>, export/<scènes>, ${APERCUS[*]}, $JOURNAUX/) ;" \
+       "blend/ao_a00b/, blend/ao_a01/, blend/a00c_avant.png, export/brut/<scènes>, export/<scènes>, ${APERCUS[*]}, $JOURNAUX/) ;" \
        "rien de C04, de C09 ni de apercus/a00/"
   rm -rf assets-3d/blend/textures assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 "$JOURNAUX" "${APERCUS[@]}"
-  rm -f assets-3d/blend/a00b_*.blend assets-3d/blend/a00b_*.blend1 assets-3d/blend/a01_*.blend assets-3d/blend/a01_*.blend1
+  rm -f assets-3d/blend/a00b_*.blend assets-3d/blend/a00b_*.blend1 assets-3d/blend/a01_*.blend assets-3d/blend/a01_*.blend1 \
+        assets-3d/blend/a00c_avant.png
   for piece in "${PIECES[@]}"; do rm -f "$BRUT/$piece.glb" "$EXPORT/$piece.glb"; done
 fi
 mkdir -p "$JOURNAUX" "$BRUT"
@@ -103,7 +107,7 @@ for s in "${SCRIPTS[@]}"; do
   echo "=== $s (Blender)"
   debut=$SECONDS
   lancer_blender "$s" --python "assets-3d/scripts/$s.py"
-  grep -aE "^(CONTROLE|CAMERA|ENTREE|WP|LAMES|APERCU|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|\[uv\]|\[export\]|\[apercu\])" \
+  grep -aE "^(CONTROLE|CAMERA|ENTREE|WP|LAMES|APERCU|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|\[uv\]|\[export\]|\[apercu\]|\[a00c\]|CONTRASTE)" \
     "$JOURNAUX/$s.log"
   echo "durée Blender : $((SECONDS - debut)) s"
 done

@@ -167,8 +167,9 @@ l'image. `ortho_hauteur` (hauteur visible du cadre, m) = max(hauteur occupée, l
 dans un écran 16:9 avec 8 % de marge de chaque côté.
 
 **Scène extérieure** (`exterieur`, provisoire, **pas aux dimensions des pièces**) : volume simple de **8 × 6 m**
-(X −4 → +4, Y −3 → +3 ; 6 × 5 m en A00b, agrandi à la demande de Kévin), murs en briques #E3DED6 de 5,6 m (deux
-étages de 2,8 m suggérés), toit à deux pans violet #6E4A9E à 35° (faîtage selon X à Z ≈ 7,70 m, débords 0,3 m,
+(X −4 → +4, Y −3 → +3 ; 6 × 5 m en A00b, agrandi à la demande de Kévin), murs en briques peintes **bleu clair
+#B9DCF9** (A00c, `exterieur.mur` de `maison.json`, matériau `mur_briques_exterieur` : façades et pignons ; les
+murs intérieurs des pièces gardent #E3DED6) de 5,6 m (deux étages de 2,8 m suggérés), toit à deux pans violet #6E4A9E à 35° (faîtage selon X à Z ≈ 7,70 m, débords 0,3 m,
 épaisseur 0,12 m), sans intérieur, posé sur un sol plat provisoire défini par sa **marge** autour du volume (5 m
 en X, 5,5 m en Y : 18 × 17 m). Fenêtres et porte : boîtes sombres en saillie de 2 cm sur la façade. L'ancre de
 l'enseigne est centrée au-dessus de la porte (`enseigne.au_dessus_de`).
@@ -260,13 +261,20 @@ Décor **réaliste** : Principled BSDF standard exporté en PBR glTF métal / ru
 | Nom | Source | Cuisson | Teinte (moyenne visée, mesurée) |
 |---|---|---|---|
 | `mur_briques` | `mur_briques_peintes` (procédural) | 3 passes Cycles ; briques ≈ 22,1 × 6,5 cm, joint ≈ 1,0 cm, 13 × 40 par répétition de 3 m, joints en creux | **#E3DED6** blanc cassé (source #CCC0B1) — **à valider à l'œil** |
+| `mur_briques_exterieur` | **variante** de `mur_briques` (A00c) : même source, même cuisson, cartes relues dans `blend/textures/mur_briques/` | aucune : normale, rugosité, hauteur et mortier recopiés ; couleur = `mur_briques_couleur_source` teintée | **#B9DCF9** bleu clair (`maison.json`, `exterieur.mur.couleur`), murs extérieurs seulement : #BDE0FE demandé, clarté OKLab × 0,985 (décision de Kévin, 2026-12-15) car #BDE0FE écrêtait 50,5 % des pixels ; 0,2 % écrêtés |
 | `toit_tuiles` | `toit_tuiles_terre_cuite` (images 2K) | réduction 2K → 1K exacte | **#6E4A9E** violet (source #DD7048) |
 | `sol_lames` | **procédural maison** (A01, numpy, aucune source : `LICENCES.md`) | calcul en 2048 px puis moyennes 2 × 2 ; calepinage par répétition de 3 m : 20 rangs de 15 cm (décision de Kévin, 2026-12-14 : 3 / 0,15 = 20 rangs exacts ; la largeur est toujours arrondie à un nombre entier de rangs), 2 lames par rang (1,2 à 1,8 m ; 2,4 m demandés, impossible avec 2 lames sur 3 m ; répétition de 3 m gardée par décision de Kévin, 2026-12-14), joints de bout décalés ≥ 0,3 m d'un rang à l'autre, rangs décalés d'une demi-largeur (bord de texture au milieu d'une lame) ; clarté ± 8 % par lame, fil, veines et taches (bruits gaussiens anisotropes filtrés par FFT : périodiques par construction) ; joints de 3 mm plus sombres et en creux de 1 mm, bords arrondis sur 4 mm (0,5 mm de chute : un arrondi plus fin ne survit pas au WebP, voir le rapport A01) ; normale OpenGL tirée de la hauteur ; rugosité 0,55 ± fil, 0,85 dans les joints ; fil gardé tel quel, à revoir en finition après A02 (Kévin, 2026-12-14) | **#A8754A** (source #A7744A) |
 
 **Teinte** (`materiaux.teinter`, `pbr.teinter_vers`) : en OKLab, clarté multipliée (contrastes relatifs gardés),
 écarts de chroma tournés et mis à l'échelle, calage itératif sur la **moyenne linéaire** (= dernier mip de
 mipmap du GPU). Contrôles bloquants : corrélation des clartés ≥ 0,98, contraste des joints à ± 0,05, ≤ 1 % de
-pixels écrêtés.
+pixels écrêtés. Une teinte très claire et saturée (un canal près de 255) écrête vite : mesurer avant de la fixer
+(A00c : #BDE0FE, bleu à 254/255, écrêtait 50,5 % des pixels).
+
+**Variante** (A00c) : un matériau qui ne diffère d'un autre que par la teinte déclare `variante_de` dans
+`REGLAGES` ; ses cartes non teintées sont relues dans le cache de sa base (cuite d'abord si besoin, jamais deux
+fois), et sa clé de cache contient celle de sa base. Ses images portent son propre nom
+(`mur_briques_exterieur_<carte>`).
 
 **Cache** : `blend/textures/<matériau>/` (PNG finaux + `cle.txt`). Clé = SHA-256 de la source (aucune pour un
 procédural maison), des réglages, du code de `materiaux.py`, `pbr.py`, `cuisson.py` et de la version de Blender ;
@@ -278,11 +286,11 @@ qu'on ait cuit ou lu.
 
 Budgets **par scène** (inchangés depuis A00 ; une scène = une pièce ou l'extérieur) :
 
-| Quoi | Budget | A01 salon (fini, vide) | A00b salon / bureau / chambre (maquettes) | A00b extérieur |
+| Quoi | Budget | A01 salon (fini, vide) | A00b salon / bureau / chambre (maquettes) | Extérieur (A00c, murs bleus) |
 |---|---|---|---|---|
 | Structure (statique + chapeau + led + fenetre + vitre) | ≤ 3 000 triangles | **824** (172 + 56 + 20 + 572 + 4) | 216 / 216 / 216 | 164 |
-| GLB optimisé | ≤ 1,5 Mo | **282 600 o** (brut 3 884 684 o) | 185 616 / 187 016 / 186 664 o | 365 460 o (8 × 6 m) |
-| Mémoire graphique des textures | **calculée et notée**, cible ≤ 64 Mo en WebP | **39,8 Mo** (7 images 1024² + 2 AO 256²) | 28,0 Mo chacune (5 images 1024²) | 39,1 Mo (7 images) |
+| GLB optimisé | ≤ 1,5 Mo | **282 600 o** (brut 3 884 684 o) | 185 616 / 187 016 / 186 664 o | 367 364 o (8 × 6 m ; 365 460 o avant A00c) |
+| Mémoire graphique des textures | **calculée et notée**, cible ≤ 64 Mo en WebP | **39,8 Mo** (7 images 1024² + 2 AO 256²) | 28,0 Mo chacune (5 images 1024²) | 39,1 Mo (7 images, inchangée en A00c) |
 | Objets | fixés à leur étape | 5 maillages, 2 lumières, racine, cible, 3 wp | — | — |
 
 Détail du salon A01 : couleur, normale et ORM du sol (3 × 1024²), couleur et normale du mur, ORM des briques
@@ -323,6 +331,14 @@ soit 20 px/m de densité médiane au lieu de 79 : suffisant pour un ombrage auss
   direction de la caméra), `comparaison.png` (A00b `led_jour.png` à gauche, A01 `salon.png` à droite, réduits de
   moitié, PNG écrit sans métadonnée par `coupe.ecrire_png`). Les deux gros plans sont en **1024 × 576** (en
   1280 × 720, le détail des briques et du bois dépasse 600 Ko).
+- A00c (`apercus/a00c/`, `scripts/a00c_apercus.py`, après `a00b_test` : rouvre `blend/a00b_test.blend`, rendus
+  seulement) : `exterieur.png` (vue d'ensemble, jour, identique à `apercus/a00b/exterieur.png`),
+  `exterieur_crepuscule.png` et `exterieur_nuit.png` (même caméra, éclairages d'aperçu du script : crépuscule
+  = soleil bas et chaud ; nuit = monde de `led_nuit` + lune froide faible), `contraste.png` (pied de l'angle
+  sud-est sur le sable, 1024 × 576, 3 m de large), `comparaison.png` (avant : mur avec la couleur du mur intérieur
+  #E3DED6, rendu intermédiaire `blend/a00c_avant.png`, identique à l'ancien aperçu ; après : #B9DCF9). Lignes
+  `CONTRASTE` du journal : mur / sable dans OKLab (clarté, chroma, teinte, ΔE) et rapport de luminance, sur les
+  couleurs de base et mesurés dans les rendus.
 - Les aperçus sont **ouverts et décrits** dans le rapport de chaque étape.
 
 ## §9 Export, optimisation, compression

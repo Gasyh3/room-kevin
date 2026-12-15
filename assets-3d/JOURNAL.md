@@ -2,6 +2,35 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-15 — A00c : murs extérieurs bleus (#B9DCF9)
+
+**Résumé** : les murs extérieurs de la maison (façades et pignons) passent du blanc cassé au **bleu clair
+#B9DCF9** pour détacher la maison du sable ; les murs intérieurs des pièces gardent #E3DED6.
+- `maison.json` : `exterieur.mur` = { `couleur` #B9DCF9, `materiau` `mur_briques_exterieur` } ;
+- `lib/materiaux.py` : **variante** `mur_briques_exterieur` (`variante_de: mur_briques`) : même source, même
+  cuisson, cartes relues dans le cache de `mur_briques` (normale, rugosité, hauteur, mortier identiques au bit
+  près), seule la couleur source est teintée ;
+- `a00b_test.py` : murs et pignons de l'extérieur avec `MAT_mur_briques_exterieur` ;
+- `scripts/a00c_apercus.py` (dans la chaîne, après a00b_test) : aperçus `apercus/a00c/`, lignes `CONTRASTE`.
+
+**Teinte** : #BDE0FE demandé (bleu à 254/255) écrêtait **50,5 %** des pixels (≤ 1 % exigé). Premier passage avec
+une dérogation, puis **décision de Kévin (2026-12-15) : #B9DCF9** (clarté OKLab × 0,985, écart 0,013 à
+#BDE0FE) : 0,22 % écrêtés, corrélation des clartés 1,0000, joints 1,110 → 1,107 ; dérogation retirée du code.
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` (401 s, recuisson du mur : PNG identiques au bit près),
+puis sans option (102 s) → codes 0, mêmes SHA (GLB et PNG). `c04.sh`, `c09.sh` : codes 0, SHA de référence.
+Seuls `exterieur_test.glb` (brut et optimisé) et `apercus/a00b/exterieur.png` changent ; `salon.glb` identique.
+
+**Extérieur** : GLB 365 460 → **367 364 o** ; mémoire graphique **39,1 Mo** (inchangée, 7 images) ; couleur
+mesurée après WebP **#B9DCF9** (écart OKLab 0,0000).
+
+**Leçons** :
+- une teinte très claire et saturée sature un canal : mesurer l'écrêtage AVANT de la fixer (essai sur
+  `couleur_source` du cache, sans toucher la chaîne) ;
+- variante de teinte = relire la cuisson de la base, ne pas recuire (4 min épargnées, cartes identiques) ;
+- en rendu AgX sous soleil chaud, le bleu clair ressort nettement plus gris (chroma OKLab 0,055 en texture,
+  0,019 dans l'aperçu de jour).
+
 ## 2026-12-14 — A01 : salon en coupe fini et vide
 
 **Résumé** : premier GLB « réel », `export/salon.glb` (pièce vide, sans meuble ni objet) :

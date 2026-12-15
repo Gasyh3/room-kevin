@@ -11,7 +11,9 @@ Matériaux disponibles (`textures(nom)`) :
   - "mur_briques" : mur_briques_peintes (procédural rendu périodique, cuit), teinté vers palette.MUR_BLANC_CASSE ;
   - "toit_tuiles" : toit_tuiles_terre_cuite (images 2K réduites en 1K), teinté vers palette.TOIT_VIOLET ;
   - "sol_lames"   : lames de bois « procédural maison » (A01, numpy, aucune source téléchargée), réglages de
-                    maison.json (style_coupe.sol), teintées vers la couleur du sol (#A8754A).
+                    maison.json (style_coupe.sol), teintées vers la couleur du sol (#A8754A) ;
+  - "mur_briques_exterieur" : VARIANTE de "mur_briques" (A00c) : même source, même cuisson (les cartes cuites de
+                    mur_briques sont relues dans son cache), seule la teinte change : maison.json, exterieur.mur.
 
 Cache (blend/textures/<nom>/, non versionné, régénérable) : les PNG finaux et `cle.txt`. La clé est le SHA-256 de
 la source .blend, des réglages, du code de ce module, de pbr.py et de cuisson.py, et de la version de Blender. Si
@@ -68,6 +70,12 @@ REGLAGES = {
     # validées par Kévin (largeur, longueurs, sens, variation, joints, teinte, rugosité) viennent de maison.json ;
     # ici, seulement le dessin du bois (fil et veines : bruits périodiques, longueurs de corrélation en m et
     # amplitudes relatives de la clarté) et la graine.
+    # A00c : murs extérieurs, variante teintée du mur en briques (même cuisson). Couleur : maison.json
+    # (exterieur.mur).
+    maison.donnees()["exterieur"]["mur"]["materiau"]: {
+        "variante_de": "mur_briques",
+        "teinte": maison.donnees()["exterieur"]["mur"]["couleur"],
+    },
     "sol_lames": {
         "procedural": "sol_lames (A01, numpy)",
         "teinte": maison.style()["sol"]["couleur"],
@@ -128,6 +136,8 @@ def cle_cache(nom):
     h = hashlib.sha256()
     if "fichier" in r:
         h.update(_sha256_fichier(os.path.join(SOURCES, r["fichier"])).encode())
+    if "variante_de" in r:                          # variante : la clé suit celle des cartes de base
+        h.update(cle_cache(r["variante_de"]).encode())
     h.update(json.dumps(r, sort_keys=True).encode())
     h.update(json.dumps([TAILLE_TEXTURE, REPETITION_M]).encode())
     for module in ("materiaux.py", "pbr.py", "cuisson.py"):
@@ -589,7 +599,7 @@ def _controler(nom, px):
         if max(rx, ry) > 1.3:
             erreur(f"couture probable sur {nom} {cle} (indice {max(rx, ry):.2f})")
     if "mortier" in px:
-        r = REGLAGES[nom]
+        r = REGLAGES[REGLAGES[nom].get("variante_de", nom)]       # une variante garde les briques de sa base
         mortier, hauteur = px["mortier"][:, :, 0], px["hauteur"][:, :, 0]
         joints, briques = mortier > 0.25, mortier < 0.02
         creux = float(hauteur[joints].mean() - hauteur[briques].mean())
@@ -610,13 +620,32 @@ def _ecrire_png(dossier, nom_fichier, px, non_couleur):
     bpy.data.images.remove(img)
 
 
-def textures(nom):
-    """Textures répétables finales du matériau `nom`, relues depuis le cache (calculées si besoin).
-    Renvoie {"couleur", "normale", "rugosite", "hauteur", (+ "mortier")} -> images Blender."""
-    if nom not in REGLAGES:
-        erreur(f"matériau inconnu : {nom}")
+def _cartes(nom):
+    base = REGLAGES[nom].get("variante_de", nom)
+    return list(CARTES_EXPORTEES) + ["hauteur"] + (["mortier"] if "briques" in REGLAGES[base] else [])
+
+
+def _lire_variante(nom):
+    """Cartes non teintées d'une variante : celles de son matériau de base, relues dans son cache (cuit si besoin) ;
+    la couleur est la source cuite AVANT teinte (couleur_source)."""
+    base = REGLAGES[nom]["variante_de"]
+    dossier = _assurer_cache(base)
+    px = {}
+    for k in _cartes(nom):
+        fichier = f"{base}_{'couleur_source' if k == 'couleur' else k}.png"
+        img = bpy.data.images.load(os.path.join(dossier, fichier), check_existing=False)
+        img.colorspace_settings.name = "Non-Color"          # valeurs encodées telles quelles
+        px[k] = pbr.lire_pixels(img)[:, :, :3]
+        bpy.data.images.remove(img)
+    print(f"[cache] {nom} : variante de {base}, cartes relues dans blend/textures/{base}/")
+    return px
+
+
+def _assurer_cache(nom):
+    """Calcule les PNG finaux du matériau `nom` dans blend/textures/<nom>/ s'ils manquent ou si la clé a changé.
+    Renvoie le dossier."""
     dossier = os.path.join(CACHE, nom)
-    cles = list(CARTES_EXPORTEES) + ["hauteur"] + (["mortier"] if "briques" in REGLAGES[nom] else [])
+    cles = _cartes(nom)
     cle = cle_cache(nom)
     fichier_cle = os.path.join(dossier, "cle.txt")
     present = os.path.exists(fichier_cle) and open(fichier_cle).read().strip() == cle and all(
@@ -625,7 +654,9 @@ def textures(nom):
         print(f"[cache] {nom} : textures lues dans blend/textures/{nom}/ (clé {cle[:12]})")
     else:
         print(f"[cache] {nom} : calcul (clé {cle[:12]})")
-        if "lames" in REGLAGES[nom]:
+        if "variante_de" in REGLAGES[nom]:
+            px = _lire_variante(nom)
+        elif "lames" in REGLAGES[nom]:
             px = _fabriquer_lames(nom)
         elif "briques" in REGLAGES[nom]:
             px = _cuire_mur(nom)
@@ -639,6 +670,16 @@ def textures(nom):
             _ecrire_png(dossier, f"{nom}_{k}.png", px[k], non_couleur=k not in ("couleur", "couleur_source"))
         with open(fichier_cle, "w") as f:
             f.write(cle + "\n")
+    return dossier
+
+
+def textures(nom):
+    """Textures répétables finales du matériau `nom`, relues depuis le cache (calculées si besoin).
+    Renvoie {"couleur", "normale", "rugosite", "hauteur", (+ "mortier")} -> images Blender."""
+    if nom not in REGLAGES:
+        erreur(f"matériau inconnu : {nom}")
+    dossier = _assurer_cache(nom)
+    cles = _cartes(nom)
     res = {}
     for k in cles:
         img = bpy.data.images.load(os.path.join(dossier, f"{nom}_{k}.png"), check_existing=False)
