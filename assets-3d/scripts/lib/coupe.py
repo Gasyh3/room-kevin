@@ -239,7 +239,7 @@ def lumieres_led(nom, col):
 
 def cuire_et_exporter(nom, parties, racine, vides, col, a_cuire, tailles_ao, dossier_ao, chemin_brut, budget,
                       reglages_ao=None, roles_structure=("statique", "chapeau", "led"), masques=(),
-                      repetitions=None, uv_existantes=()):
+                      repetitions=None, uv_existantes=(), avant_export=None):
     """UV (REPETE puis AO), AO propre à chaque objet de `a_cuire` (taille par rôle : `tailles_ao`), matériaux avec
     AO, comptes, export brut.
     - Les objets de même taille d'AO sont cuits ensemble, dans l'ordre de `a_cuire` ; tous les objets de la
@@ -247,7 +247,10 @@ def cuire_et_exporter(nom, parties, racine, vides, col, a_cuire, tailles_ao, dos
       masqués au rendu le temps de la cuisson.
     - En A00b, une seule taille (1024) : un seul appel, exactement comme avant la factorisation.
     - A02 : `repetitions` (rôle -> m) : répétition des UV REPETE d'un rôle (meubles : 1,5 m ; sinon
-      materiaux.REPETITION_M) ; `uv_existantes` : rôles dont la couche REPETE est déjà faite (tapis : UV propres)."""
+      materiaux.REPETITION_M) ; `uv_existantes` : rôles dont la couche REPETE est déjà faite (tapis : UV propres).
+    - A03 : `avant_export` (fonction sans argument, facultative) appelée après la pose des AO propres et avant les
+      comptes et l'export : AO commune des petits objets (masqués, dans `masques`, pendant la cuisson des AO
+      propres : la cuisson de la structure et des meubles n'est pas refaite pour eux)."""
     reglages_ao = dict(cuisson.AO_DEFAUT) if reglages_ao is None else reglages_ao
     for o in parties.values():
         o.parent = racine
@@ -278,6 +281,8 @@ def cuire_et_exporter(nom, parties, racine, vides, col, a_cuire, tailles_ao, dos
         o.data.uv_layers.active = o.data.uv_layers[materiaux.UV_REPETE]
         for i, m in enumerate(list(o.data.materials)):      # jamais materials.clear() (indices des faces)
             o.data.materials[i] = materiaux.avec_ao(m, ao[role], f"__{nom}_{role}")
+    if avant_export is not None:
+        avant_export()
     structure = [parties[k] for k in roles_structure if k in parties]
     outils.compter_triangles(structure, budget, f"structure {nom} ({' + '.join(k for k in parties if k in roles_structure)})")
     for o in structure:

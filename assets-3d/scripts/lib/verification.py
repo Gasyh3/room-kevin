@@ -28,6 +28,13 @@ Contrôles (ERREUR au premier écart, code de retour 1 à la fin s'il y en a eu)
      (meuble, hauteur_m, point, regard, rotation_y_deg) = maison.extras_assise, regard horizontal unitaire cohérent
      avec rotation_y_deg, point dans l'emprise du siège à sa hauteur d'assise, wp devant le siège ; aucun autre
      nœud ne porte `assise` ; nombre minimal par --assises ;
+     A03 : un nœud maillé par nœud de petit objet de lib/petits_objets.py (`<piece>__<nœud>`, nombre minimal par
+     --petits-objets), extras = petits_objets.extras, pose du brut = maison.json ; matériaux opaques avec AO sur
+     TEXCOORD_1 toutes dans UNE image commune `<piece>_petits_objets_ao` à la taille de
+     style_meubles.ao_petits_objets ; dalle de l'écran (extra ecran) opaque, sans AO ni TEXCOORD_1, UV TEXCOORD_0
+     dans [0, 1] au réimport ; couvercle (extra vitre) en alpha blend sans AO ; triangles ≤ --budget-petits ;
+     zones de clic : la boîte réimportée englobe les objets et le meuble de ses extras ; écarts OKLab (ΔE) de la
+     couleur du corps de la guitare aux couleurs moyennes, après WebP, du sol, du mur, du bois et du tissu ;
   2. extensions : meshopt, quantification et WebP requis ; ni KHR_materials_unlit, ni KHR_materials_transmission,
      ni caméra, ni lumière glTF ;
   3. matériaux PBR métal/rugosité (métal = 0) ; textures WebP ; occlusion sur TEXCOORD_1 et attribut présent ;
@@ -39,6 +46,7 @@ Contrôles (ERREUR au premier écart, code de retour 1 à la fin s'il y en a eu)
      englobantes monde à 1 mm près, origines des `__anim_*` identiques à 1 mm près.
 """
 
+import functools
 import json
 import os
 import re
@@ -52,6 +60,7 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ICI)
 import maison  # noqa: E402
 import pbr  # noqa: E402
+import petits_objets  # noqa: E402
 
 ASSETS = os.path.normpath(os.path.join(ICI, "..", ".."))
 CACHE = os.path.join(ASSETS, "blend", "textures")
@@ -118,6 +127,8 @@ def arguments():
         "fenetres": int(val("--fenetres", 0)), "vitres": int(val("--vitres", 0)),
         "budget_structure": int(val("--budget-structure", 3000)),
         "meubles": int(val("--meubles", 0)), "assises": int(val("--assises", 0)),
+        "petits_objets": int(val("--petits-objets", 0)),
+        "budget_petits": int(val("--budget-petits", maison.style_petits_objets()["budget_triangles"])),
         "budget_meubles": int(val("--budget-meubles", maison.style_meubles()["budget_triangles"])),
         "taille_max": int(val("--taille-max", 1_500_000)),
         "memoire_max_mo": float(val("--memoire-max-mo", 64)),
@@ -180,10 +191,20 @@ def noms_meubles(piece):
     return [] if piece == "exterieur" else [m["nom"] for m in maison.meubles(piece)]
 
 
+@functools.lru_cache(maxsize=None)
+def noms_petits_objets(piece):
+    """Nœuds des petits objets de la pièce (A03) ; aucun pour l'extérieur et les maquettes sans petits objets."""
+    if piece == "exterieur" or not maison.petits_objets(piece):
+        return []
+    return tuple(petits_objets.noeuds(piece))
+
+
 def role(nom, piece):
     reste = nom[len(piece) + 2:]
     if reste in noms_meubles(piece):
         return "meuble", reste
+    if reste in noms_petits_objets(piece):
+        return "petit_objet", reste
     for r in ROLES:
         if reste == r or (r.endswith("_") and reste.startswith(r)) or (r == "zone_clic" and reste.startswith(r)):
             return r.rstrip("_"), reste
@@ -337,6 +358,7 @@ def controler_contrat(g, a):
             ok(f"zone de clic {noeuds[i]['name']} : {json.dumps(exz, ensure_ascii=False)} · sans matériau")
     controler_fenetres(g, a, un("fenetre", True), un("vitre", True))
     un("meuble", True)
+    un("petit_objet", True)
     un("ancre", False)
     un("slot", False)
     entrees = un("entree", False)
@@ -420,10 +442,17 @@ def controler_fenetres(g, a, fenetres, vitres):
                    f"{[round(x, 4) for x in pm.get('baseColorFactor', [])[:3]]} · rugosité "
                    f"{pm.get('roughnessFactor', 1.0):.3f} · sans AO ni transmission · doubleSided "
                    f"{m.get('doubleSided', False)}")
-    vitres_mats = {pr["material"] for i in vitres for pr in prims(i)}
+    # A03 : un nœud de petit objet à l'extra vitre = true (couvercle fumé de la platine) peut être en alpha blend
+    transparents = list(vitres) + [i for i, n in enumerate(noeuds) if "mesh" in n
+                                   and n.get("extras", {}).get("vitre") is True and i not in vitres]
+    vitres_mats = {pr["material"] for i in transparents for pr in prims(i)}
     for mi, m in enumerate(mats):
         if m.get("alphaMode", "OPAQUE") == "BLEND" and mi not in vitres_mats:
-            erreur(f"matériau {m['name']} en alpha blend hors d'une __vitre")
+            erreur(f"matériau {m['name']} en alpha blend hors d'une __vitre ou d'un nœud à l'extra vitre")
+    for i in transparents:
+        for pr in prims(i):
+            if mats[pr["material"]].get("alphaMode") != "BLEND":
+                erreur(f"{noeuds[i]['name']} : extra vitre mais matériau {mats[pr['material']]['name']} non BLEND")
 
 
 def controler_meubles(g, gb, a, par_role, tailles_images):
@@ -552,6 +581,144 @@ def controler_assises(g, a, par_role):
     return trouves
 
 
+def _normal(v):
+    if isinstance(v, dict):
+        return {k: _normal(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_normal(x) for x in v]
+    return round(float(v), 4) if isinstance(v, (int, float)) and not isinstance(v, bool) else v
+
+
+def controler_petits_objets(g, gb, a, par_role, tailles_images, couleurs):
+    """Petits objets (A03) : nœuds, extras, pose du brut, matériaux et AO commune, dalle de l'écran, couvercle,
+    budget de triangles ; écarts OKLab de la guitare aux grandes surfaces (après WebP). Renvoie le nombre de
+    triangles des petits objets."""
+    import math
+    import numpy as np
+    noeuds, mats, textures = g["nodes"], g.get("materials", []), g.get("textures", [])
+    noms_b = {n.get("name"): n for n in gb["nodes"]}
+    ids = par_role.get("petit_objet", [])
+    attendus = {} if not noms_petits_objets(a["piece"]) else petits_objets.noeuds(a["piece"])
+    if a["petits_objets"] == 0 and not ids:
+        return 0
+    trouves = {noeuds[i]["name"].split("__", 1)[1]: i for i in ids}
+    if len(ids) < a["petits_objets"] or sorted(trouves) != sorted(attendus):
+        erreur(f"petits objets : {sorted(trouves)} (lib/petits_objets.py : {sorted(attendus)}, au moins "
+               f"{a['petits_objets']})")
+    taille_ao = maison.style_meubles()["ao_petits_objets"]["taille_px"]
+    nom_ao = f"{a['piece']}_petits_objets_ao"
+    images_ao, total, rouge = set(), 0, None
+    for nn, i in sorted(trouves.items()):
+        n, att = noeuds[i], attendus[nn]
+        ex = n.get("extras", {})
+        defauts = []
+        ex_att = petits_objets.extras(a["piece"], nn, att)
+        if _normal(ex) != _normal(ex_att):
+            defauts.append(f"extras {ex} (attendu {ex_att})")
+        b = noms_b.get(n["name"], {})
+        t = b.get("translation", [0, 0, 0])
+        q = b.get("rotation", [0, 0, 0, 1])
+        r = math.radians(att["rotation_deg"])
+        t_att = maison.vers_gltf(*att["origine"])
+        q_att = (0.0, math.sin(r / 2), 0.0, math.cos(r / 2))
+        ecart_q = min(max(abs(x - y) for x, y in zip(q, q_att)), max(abs(x + y) for x, y in zip(q, q_att)))
+        if max(abs(x - y) for x, y in zip(t, t_att)) > TOLERANCE_M or ecart_q > 1e-5:
+            defauts.append(f"pose du brut T {t} R {q} (maison.json T {list(t_att)} R {q_att})")
+        tri = triangles_maillage(g, n["mesh"])
+        total += tri
+        noms_mats = []
+        for pr in g["meshes"][n["mesh"]]["primitives"]:
+            mt = mats[pr["material"]]
+            noms_mats.append(mt["name"])
+            pm = mt.get("pbrMetallicRoughness", {})
+            if att["cle"] == "dalle":
+                if mt.get("alphaMode", "OPAQUE") != "OPAQUE" or "occlusionTexture" in mt or "TEXCOORD_1" in pr["attributes"] \
+                        or "TEXCOORD_0" not in pr["attributes"] or "emissiveTexture" in mt \
+                        or max(mt.get("emissiveFactor", [0, 0, 0])) > 0:
+                    defauts.append(f"dalle {mt['name']} : opaque, sans AO ni TEXCOORD_1, avec TEXCOORD_0, sans émission")
+                continue
+            if att["cle"] == "couvercle":
+                if mt.get("alphaMode") != "BLEND" or "occlusionTexture" in mt or "TEXCOORD_1" in pr["attributes"]:
+                    defauts.append(f"couvercle {mt['name']} : alpha blend sans AO attendu")
+                continue
+            if mt.get("alphaMode", "OPAQUE") != "OPAQUE" or "occlusionTexture" not in mt \
+                    or "TEXCOORD_1" not in pr["attributes"]:
+                defauts.append(f"matériau {mt['name']} : opaque avec AO attendu")
+                continue
+            src, _ = source_texture(textures[mt["occlusionTexture"]["index"]])
+            images_ao.add(src)
+            if nn == "guitare" and "rouge_guitare" in mt["name"]:
+                rouge = pm.get("baseColorFactor", [1, 1, 1, 1])[:3]
+        if defauts:
+            erreur(f"petit objet {n['name']} : {' ; '.join(defauts)}")
+        else:
+            ok(f"petit objet {n['name']} : {ex['type']} · {ex['dimensions']} m · support {ex['support']} · pose du "
+               f"brut = maison.json · {tri} triangles · {', '.join(sorted(set(noms_mats)))}")
+    noms_ao = sorted(g["images"][s_].get("name", "") for s_ in images_ao)
+    if len(images_ao) != 1 or not noms_ao[0].startswith(nom_ao) \
+            or tailles_images.get(next(iter(images_ao))) != (taille_ao, taille_ao):
+        erreur(f"AO des petits objets : {noms_ao} {[tailles_images.get(s_) for s_ in images_ao]} (une seule image "
+               f"{nom_ao} de {taille_ao} px attendue)")
+    else:
+        ok(f"AO commune des petits objets : une image {noms_ao[0]} {taille_ao}×{taille_ao} pour tous les matériaux opaques")
+    print(f"TRIANGLES petits objets : {total} / budget {a['budget_petits']}")
+    if total > a["budget_petits"]:
+        erreur(f"petits objets : {total} triangles > {a['budget_petits']}")
+    if rouge is None:
+        erreur("guitare : matériau rouge_guitare introuvable")
+    else:
+        lab_g = pbr.lineaire_vers_oklab(np.array(rouge))
+        hexa = pbr.srgb_vers_hex(pbr.lineaire_vers_srgb(np.array(rouge)))
+        print(f"ECART guitare {hexa} : OKLab L {lab_g[0]:.3f} a {lab_g[1]:+.3f} b {lab_g[2]:+.3f} · chroma "
+              f"{math.hypot(lab_g[1], lab_g[2]):.3f} (aplat : identique après WebP)")
+        for nom_tex in ("sol_lames_couleur", "mur_briques_couleur", "bois_meuble_couleur", "tissu_couleur"):
+            if nom_tex not in couleurs:
+                erreur(f"ΔE guitare : texture {nom_tex} absente")
+                continue
+            lab_t = pbr.lineaire_vers_oklab(couleurs[nom_tex])
+            de = float(np.linalg.norm(lab_g - lab_t))
+            hx = pbr.srgb_vers_hex(pbr.lineaire_vers_srgb(couleurs[nom_tex]))
+            print(f"ECART guitare / {nom_tex} ({hx} après WebP, L {lab_t[0]:.3f}) : ΔE OKLab {de:.3f}")
+    return total
+
+
+def controler_zones_et_ecran(g, piece, r_opt):
+    """Après le réimport de l'optimisé (scène courante) : boîtes des zones de clic englobant leurs objets et leur
+    meuble (extras), UV TEXCOORD_0 de la dalle de l'écran dans [0, 1] (A03)."""
+    for n in g["nodes"]:
+        ex = n.get("extras", {})
+        if ex.get("cliquable") is not True or not ex.get("objets"):
+            continue
+        z = r_opt.get(n["name"], {}).get("boite")
+        dedans = [f"{piece}__{o}" for o in ex["objets"]] + ([f"{piece}__{ex['meuble']}"] if ex.get("meuble") else [])
+        hors = []
+        for o in dedans:
+            bo = r_opt.get(o, {}).get("boite")
+            if z is None or bo is None or any(bo[0][i] < z[0][i] - TOLERANCE_M or bo[1][i] > z[1][i] + TOLERANCE_M
+                                              for i in range(3)):
+                hors.append(o.split("__", 1)[1])
+        if hors:
+            erreur(f"{n['name']} : n'englobe pas {hors}")
+        else:
+            ok(f"{n['name']} (cible {ex.get('cible')}) englobe {[o.split('__', 1)[1] for o in dedans]} (réimport)")
+    for n in g["nodes"]:
+        if n.get("extras", {}).get("ecran") is not True:
+            continue
+        o = bpy.data.objects.get(n["name"])
+        if o is None or o.type != "MESH" or not o.data.uv_layers:
+            erreur(f"{n['name']} : écran sans UV au réimport")
+            continue
+        uv = o.data.uv_layers[0].data
+        us = [d.uv[0] for d in uv]
+        vs = [d.uv[1] for d in uv]
+        if min(us) < -1e-3 or max(us) > 1 + 1e-3 or min(vs) < -1e-3 or max(vs) > 1 + 1e-3 \
+                or max(us) - min(us) < 0.999 or max(vs) - min(vs) < 0.999:
+            erreur(f"{n['name']} : UV {min(us):.3f}…{max(us):.3f} × {min(vs):.3f}…{max(vs):.3f} (0–1 attendu)")
+        else:
+            ok(f"écran {n['name']} : UV TEXCOORD_0 u {min(us):.3f}…{max(us):.3f} v {min(vs):.3f}…{max(vs):.3f} "
+               f"(réimport, {len(o.data.uv_layers)} couche(s) UV) · extras {json.dumps(n['extras'], ensure_ascii=False)}")
+
+
 def controler_origines(g, gb, par_role):
     noms_b = {n.get("name"): n for n in gb["nodes"]}
     for i in par_role.get("anim", []):
@@ -629,6 +796,7 @@ def controler_materiaux(g, binaire, a):
 
     memoire = 0
     tailles = {}
+    couleurs = {}
     for i, info in sorted(images.items()):
         img = bpy.data.images.load(info["chemin"], check_existing=False)
         img.colorspace_settings.name = "Non-Color"           # valeurs encodées telles quelles
@@ -642,6 +810,7 @@ def controler_materiaux(g, binaire, a):
         px = pbr.lire_pixels(img)
         if "baseColorTexture" in usages:
             lin, srgb = pbr.moyenne_couleur(px[:, :, :3])
+            couleurs[info["nom"]] = pbr.srgb_vers_lineaire(px[:, :, :3]).reshape(-1, 3).mean(0)
             print(f"COULEUR {info['nom']} : moyenne {lin} (linéaire) / {srgb} (valeurs sRGB), après WebP")
         if "normalTexture" in usages:
             base = next((n for n in noms_cache if info["nom"].startswith(n)), None)
@@ -666,7 +835,7 @@ def controler_materiaux(g, binaire, a):
           f"comprises) / cible {a['memoire_max_mo']:g} Mo")
     if memoire > a["memoire_max_mo"]:
         erreur(f"mémoire graphique {memoire:.1f} Mo > {a['memoire_max_mo']:g} Mo")
-    return memoire, tailles
+    return memoire, tailles, couleurs
 
 
 def main():
@@ -676,9 +845,10 @@ def main():
     gb, _ = lire_glb(a["brut"])
     par_role = controler_contrat(g, a)
     controler_origines(g, gb, par_role)
-    _, tailles = controler_materiaux(g, binaire, a)
+    _, tailles, couleurs = controler_materiaux(g, binaire, a)
     controler_meubles(g, gb, a, par_role, tailles)
     controler_assises(g, a, par_role)
+    controler_petits_objets(g, gb, a, par_role, tailles, couleurs)
 
     tri = {g["nodes"][i]["name"]: triangles_maillage(g, g["nodes"][i]["mesh"])
            for i in range(len(g["nodes"])) if "mesh" in g["nodes"][i]}
@@ -715,6 +885,7 @@ def main():
                   f"optimisé {tuple(round(x, 4) for x in io['origine'])} · écart {e * 1000:.3f} mm")
             if e > TOLERANCE_M:
                 erreur(f"{nom} : origine déplacée au réimport ({e * 1000:.2f} mm)")
+    controler_zones_et_ecran(g, a["piece"], r_opt)      # scène courante : l'optimisé réimporté
     print(f"REIMPORT {len(r_opt)} objets · triangles identiques · boîtes englobantes : écart max "
           f"{ecart_max * 1000:.3f} mm (tolérance {TOLERANCE_M * 1000:g} mm)")
     print(f"VERIFICATION {a['piece']} : " + ("OK" if not erreurs else f"{len(erreurs)} ERREUR(S)"))

@@ -1,6 +1,10 @@
 """A02 — gros meubles du salon : canapé, fauteuil, tapis, bibliothèque, meuble vinyle, meuble télé bas. Aucun
 petit objet (A03), aucun personnage.
 
+Depuis A03 : retiré de la chaîne (reconstruire.sh). a03_salon.py produit export/brut/salon.glb et importe ce module
+(matériaux des meubles, éléments du plan) ; apercus/a02b/ est une archive figée. Lancé seul, main() s'arrête en
+erreur (il écraserait l'archive et le salon d'A03).
+
 Le salon d'A01 est reconstruit tel quel (a01_salon.creer_materiaux et a01_salon.construire : même code), puis les
 meubles sont posés par lib/meubles.py d'après maison.json (style_meubles, pieces[salon].meubles) ; tout est cuit
 ensemble (les meubles ombrent le sol et les murs dans l'AO de __statique) et exporté dans salon.glb.
@@ -330,6 +334,7 @@ def apercus(parties, fin, mats):
 
 def main():
     print(f"[a02] Blender {bpy.app.version_string} · maison.json version {maison.version()}")
+    erreur("a02_salon.py est retiré de la chaîne depuis A03 (module importé par a03_salon.py) : lancer a03_salon.py")
     if maison.version() != 2:
         erreur(f"maison.json version {maison.version()} (2 attendue)")
     outils.nouvelle_scene()

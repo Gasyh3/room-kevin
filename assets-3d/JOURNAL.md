@@ -2,6 +2,32 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-16 — A03 : petits objets des hobbys du salon
+
+**Résumé** : guitare électrique (corps #9B2335) sur support en A au sol dans `place_guitare` ; téléviseur
+1,12 × 0,65 m (dalle `salon__ecran` à part, UV 0–1, éteinte, sans émissif), console **debout**, manette sur le
+meuble télé ; platine (couvercle fumé à part) sur le meuble vinyle ; vinyles (7 blocs) et mangas (8 séries,
+tranches dessinées sans texte) dans leurs cases. Code : `lib/petits_objets.py` (modèles réutilisables, contrôles
+purs, construction), `a03_salon.py` (remplace `a02_salon` dans la chaîne ; `a02_salon.py` devient un module et
+son `main()` s'arrête en erreur). Valeurs dans `maison.json` (`style_petits_objets`, `pieces[salon].petits_objets`,
+3 wp nouveaux : `sud_fauteuil`, `guitare`, `tele`). Zones de clic nouvelles `guitare` et `jeux_video` ;
+`manga` et `musique` agrandies aux objets. AO commune 512 px (une cuisson, 8 nœuds). `apercus/a02b/` devient une
+archive figée ; aperçus dans `apercus/a03/`.
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` puis sans option → codes 0, mêmes SHA entre les deux ;
+`c04.sh`, `c09.sh` : codes 0, SHA de référence. Empreinte A03 `7246b7b933d30b34` (25 objets, 5 348 triangles) ;
+AO de la structure et des meubles identiques au bit près à A02b. `salon.glb` 677 076 → **755 388 o** (brut
+7 364 928 o) ; petits objets **1 160 / 3 000 triangles** ; mémoire graphique 53,3 → **56,1 Mo** (+ AO commune et
+atlas, 512² chacun).
+
+**Teintes** : guitare #9B2335 (OKLab L 0,458, chroma 0,155 ; aplat, identique après WebP) ; ΔE OKLab au bois
+0,131, au sol 0,183, au tissu 0,214, au mur 0,469. Dans les aperçus : jour L 0,522 chroma 0,140, nuit L 0,064
+chroma 0,023 (presque noire sous la LED seule).
+
+**Leçons** : la mesure de teinte par projection doit exclure les pièces posées sur la surface mesurée (plaque,
+micros) et les pixels de bord : premier chiffre faux (L 0,624). La séparation d'axes sur enveloppes convexes
+suffit pour prouver « aucun volume commun » sans Blender (69 pièces en ≈ 1 s). Rapport : `docs/rapports/A03.md`.
+
 ## 2026-12-15 — A02b : correctif d'A02 (réponses de Kévin aux 7 questions)
 
 **Résumé** : aucun nouvel objet ; `salon.glb` seul change (brut et optimisé).

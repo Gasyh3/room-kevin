@@ -575,3 +575,24 @@ def extras_assise(nom, meuble):
         return [round(float(x), 6) + 0.0 for x in v]
     return {"meuble": meuble, "hauteur_m": round(p["hauteur_m"], 6), "point": r(p["point"]), "regard": r(p["regard"]),
             "rotation_y_deg": round(p["rotation_y_deg"], 6)}
+
+
+# ====================================================================== A03 (ajouts) : petits objets
+# Rien de ce qui précède n'a changé.
+
+def style_petits_objets():
+    """Section `style_petits_objets` de maison.json (A03) : budget, tolérance de pose, matériaux, atlas, modèles."""
+    return donnees()["style_petits_objets"]
+
+
+def petits_objets(nom):
+    """Petits objets d'une pièce (A03, `pieces[].petits_objets`) : entrées de maison.json (copies). Contrôle : noms
+    uniques, distincts de ceux des meubles."""
+    res = [dict(o) for o in _brute(nom).get("petits_objets", [])]
+    noms = [o["nom"] for o in res] + [n for o in res for n in o.get("noeuds", {}).values()]
+    if len(set(noms)) != len(noms):
+        raise ValueError(f"{nom} : noms de petits objets en double {noms}")
+    pris = set(noms) & {m["nom"] for m in meubles(nom)}
+    if pris:
+        raise ValueError(f"{nom} : petits objets qui portent le nom d'un meuble {sorted(pris)}")
+    return res

@@ -139,7 +139,101 @@
                    "description": "Lissage des chanfreins (A02b, sortis du code d'A02 sans changer le rendu) : chanfrein_deg = angle de lissage des pavés à chanfrein droit d'un segment (bois des meubles, socle des sièges, tapis : 30°, les faces du chanfrein à 45° restent vives) ; coussin_deg = angle de lissage des pavés arrondis en tissu (coussins, accoudoirs, dossier : 50°, les segments du Bevel sont lissés) ; limite_biseau_deg = limite d'angle du Bevel (toutes les arêtes d'un pavé sont à 90°)." }
     },
     "ao_petits_objets": { "taille_px": 512, "par": "piece",
-                          "description": "Règle préparée pour A03 (décision A00 Q8, pas encore appliquée en A02) : les petits objets d'une pièce partagent UNE AO commune de 512 px (un seul atlas par pièce, nœud par objet, couche AO commune), au lieu d'une AO par objet comme les gros meubles." }
+                          "description": "Règle préparée pour A03 (décision A00 Q8, pas encore appliquée en A02) : les petits objets d'une pièce partagent UNE AO commune de 512 px (un seul atlas par pièce, nœud par objet, couche AO commune), au lieu d'une AO par objet comme les gros meubles. Appliquée depuis A03 (style_petits_objets)." }
+  },
+  "style_petits_objets": {
+    "description": "Petits objets des pièces (A03), ceux qu'on clique : modèles paramétrés communs aux trois pièces (lib/petits_objets.py), matériaux en aplats, petit atlas commun (tranches des mangas et des pochettes), AO commune de la pièce (style_meubles.ao_petits_objets). Les objets d'une pièce sont dans pieces[].petits_objets (type, position, rotation, support, teintes). Repère local d'un objet : origine au centre de sa base, posée sur son support, largeur selon X, façade vers -Y local ; rotation_deg autour de Z, quelconque (0 = façade au sud). Objets rangés dans des cases (support « cases ») : repère du meuble porteur. Aucun objet générique ne porte de marque, de logo, de titre ni de texte (dépôt public).",
+    "budget_triangles": 3000,
+    "tolerance_pose": 0.001,
+    "lissage_deg": 40,
+    "controle": { "pas_visibilite": 0.02, "face_camera_min": 0.2,
+                  "description": "contrôle de visibilité depuis la caméra de la pièce (A03, information) : points tirés tous les pas_visibilite m sur les faces d'un nœud tournées vers la caméra (cosinus > face_camera_min), rayon vers la caméra (orthographique) arrêté par un pavé de meuble ou un autre objet opaque" },
+    "materiaux": {
+      "noir_mat": { "couleur": "#1C1C1F", "rugosite": 0.7, "description": "boîtier de la console, socle de la platine" },
+      "noir_satine": { "couleur": "#222226", "rugosite": 0.45, "description": "support de guitare (métal noir, métal 0 : règle du décor)" },
+      "noir_cadre": { "couleur": "#141416", "rugosite": 0.3, "description": "cadre, dos et pied de l'écran" },
+      "plastique": { "couleur": "#2B2D33", "rugosite": 0.5, "description": "manette, micros, boutons" },
+      "gris_clair": { "couleur": "#5A5D64", "rugosite": 0.5, "description": "bande de façade de la console, croix et sticks de la manette" },
+      "alu": { "couleur": "#BFC2C6", "rugosite": 0.35, "description": "plaque et bras de la platine, chevalet et mécaniques de la guitare (aspect aluminium sans métal : métal 0)" },
+      "rouge_guitare": { "couleur": "#9B2335", "rugosite": 0.35, "description": "corps de la guitare, laque rouge profond" },
+      "blanc_casse": { "couleur": "#EDE6D6", "rugosite": 0.4, "description": "plaque de protection de la guitare" },
+      "erable": { "couleur": "#E2C290", "rugosite": 0.5, "description": "manche et tête de la guitare, érable clair" },
+      "touche": { "couleur": "#3A2A22", "rugosite": 0.6, "description": "touche de la guitare, bois foncé" },
+      "disque": { "couleur": "#0E0E10", "rugosite": 0.25, "description": "disque vinyle sur le plateau" },
+      "etiquette": { "couleur": "#C9A24A", "rugosite": 0.6, "description": "étiquette centrale du disque (unie, sans texte)" },
+      "ecran": { "couleur": "#060608", "rugosite": 0.06, "description": "dalle de l'écran éteint, noir brillant, sans émission (nœud à part, UV 0-1, sans AO : l'application y pose une image en P03)" },
+      "couvercle": { "couleur": "#2A2C30", "alpha": 0.35, "rugosite": 0.08, "description": "couvercle fumé de la platine, alpha blend comme une vitre (extra vitre = true, sans AO)" },
+      "atlas": { "rugosite": 0.7, "description": "tranches des mangas et des pochettes : atlas « procédural maison » (numpy), couleurs de pieces[].petits_objets" }
+    },
+    "atlas": {
+      "taille_px": [512, 512],
+      "densite_px_m": 500,
+      "marge_px": 4,
+      "pastille_px": 8,
+      "trait_tome": 0.78,
+      "variation_pochettes": 0.06,
+      "bord_bloc": 0.7,
+      "description": "petit atlas commun des petits objets d'une pièce (A03) : une région par case rangée (tranches dessinées à densite_px_m), une pastille unie par couleur annexe (pages, couvertures, carton) ; régions rangées en lignes avec marge_px de bord étendu (pas de fuite de couleur dans les mipmaps) ; trait_tome : facteur de clarté du trait d'un pixel entre deux tomes, variation_pochettes : variation de clarté (±) d'un groupe de pochettes, bord_bloc : facteur de clarté du pixel de bord d'un bloc de pochettes"
+    },
+    "modeles": {
+      "guitare": {
+        "longueur": 1.0,
+        "corps": { "hauteur": 0.45, "largeur": 0.33, "epaisseur": 0.045,
+                   "contour": [[0.0, 0.0], [0.4, 0.02], [0.7, 0.08], [0.9, 0.2], [1.0, 0.36], [0.96, 0.5], [0.84, 0.58], [0.8, 0.66],
+                               [0.86, 0.78], [0.88, 0.9], [0.8, 0.99], [0.66, 0.98], [0.5, 0.88], [0.34, 0.82], [0.18, 0.84], [0.0, 0.86]],
+                   "description": "moitié droite du contour (u de 0 à 1 = demi-largeur, v de 0 à 1 = hauteur), de bas en haut ; la moitié gauche est son miroir : double pan coupé symétrique générique" },
+        "plaque": { "epaisseur": 0.002,
+                    "contour": [[-0.15, 0.8], [0.15, 0.8], [0.45, 0.7], [0.7, 0.5], [0.72, 0.3], [0.55, 0.16], [0.3, 0.18], [0.1, 0.34], [-0.2, 0.42], [-0.3, 0.6]],
+                    "description": "contour de la plaque de protection, mêmes coordonnées normalisées que le corps (u de -1 à 1)" },
+        "manche": { "largeur": 0.045, "epaisseur": 0.022, "debut_v": 0.8, "avance": 0.0075 },
+        "touche": { "largeur": 0.044, "epaisseur": 0.006 },
+        "tete": { "largeur": 0.085, "epaisseur": 0.015, "hauteur": 0.17 },
+        "mecaniques": { "par_cote": 3, "taille": [0.018, 0.012, 0.012], "premiere": 0.05, "pas": 0.045 },
+        "micros": { "taille": [0.075, 0.008, 0.04], "v": [0.45, 0.7] },
+        "chevalet": { "taille": [0.08, 0.008, 0.02], "v": 0.3 },
+        "boutons": { "rayon": 0.009, "hauteur": 0.012, "segments": 8, "positions": [[0.55, 0.24], [0.62, 0.38], [0.4, 0.14]] },
+        "inclinaison_deg": 15,
+        "support": { "largeur": 0.3, "profondeur": 0.3, "section": 0.018, "berceau_h": 0.1, "berceau_largeur": 0.3,
+                     "berceau_profondeur": 0.08, "levre_h": 0.03, "levre_ep": 0.012, "levre_l": 0.03, "jeu_dos": 0.003, "fourche": [0.07, 0.03], "jambe_v": 0.75,
+                     "hauteur_fourche": 0.55,
+                     "description": "support en A simplifié, métal noir : deux pieds au sol, traverse arrière, berceau à lèvres (posé sur les pieds par deux poteaux) où repose le bas du corps, montant incliné comme la guitare (à jeu_dos de son dos), fourche (largeur, hauteur ; profondeur : du dos du manche, à jeu_dos, jusqu'au montant) à hauteur_fourche le long de la guitare, jambe arrière de la traverse au montant (à jambe_v de hauteur_fourche) : le A vu de profil" },
+        "description": "guitare électrique générique à double pan coupé (sans marque), debout sur son support au sol ; origine des deux nœuds au sol, au centre du support ; la guitare est inclinée en arrière de inclinaison_deg et repose sur le berceau (point le plus bas à ± tolerance_pose)"
+      },
+      "tele": {
+        "largeur": 1.12, "hauteur": 0.65, "epaisseur": 0.03, "cadre_cote": 0.01, "ratio": [16, 9], "decalage_dalle": 0.0005,
+        "dos": [0.7, 0.03, 0.4], "socle": [0.36, 0.22, 0.012], "col": [0.08, 0.03], "hauteur_bas": 0.09, "recul": 0.02,
+        "description": "écran plat générique sur pied : cadre noir fin (dalle 16:9 de la largeur moins deux cadre_cote, centrée en hauteur), dos plus épais, col et socle ; la dalle est un nœud à part (`<pièce>__ecran`) posée à decalage_dalle devant le cadre ; recul = décalage du cadre vers l'arrière du socle"
+      },
+      "console": {
+        "bande": [0.06, 0.002, 0.25],
+        "description": "boîtier générique posé debout (dimensions = largeur, profondeur, hauteur debout), bande de façade plus claire, sans marque"
+      },
+      "manette": {
+        "corps": [0.11, 0.05, 0.022], "poignee": [0.035, 0.06, 0.025], "poignee_ecart": 0.045, "poignee_angle_deg": 20,
+        "stick": { "rayon": 0.009, "hauteur": 0.01, "segments": 6, "positions": [[-0.025, -0.008], [0.018, 0.012]] },
+        "croix": [0.02, 0.006, 0.004], "croix_position": [-0.03, 0.012], "bouton": { "rayon": 0.005, "hauteur": 0.004, "segments": 6, "positions": [[0.03, -0.006], [0.04, 0.004]] },
+        "description": "manette générique : corps, deux poignées inclinées vers l'arrière, deux sticks, une croix et deux boutons"
+      },
+      "platine": {
+        "socle_h": 0.06, "plaque_ep": 0.004, "plaque_retrait": 0.005,
+        "plateau": { "rayon": 0.15, "hauteur": 0.012, "segments": 16, "centre": [-0.06, 0.0] },
+        "disque": { "rayon": 0.1495, "hauteur": 0.002 },
+        "etiquette": { "rayon": 0.045, "hauteur": 0.0005, "segments": 10 },
+        "pivot": { "rayon": 0.02, "hauteur": 0.02, "segments": 8, "centre": [0.165, 0.11] },
+        "bras": { "taille": [0.008, 0.2, 0.008], "angle_deg": -18 },
+        "boutons": { "taille": [0.03, 0.004, 0.012], "x": [0.12, 0.165] },
+        "description": "platine générique, couvercle fermé : socle noir, plaque aspect alu, plateau, disque et étiquette, pivot et bras ; couvercle fumé (nœud à part `<pièce>__platine_couvercle`, cinq faces, extra vitre) de la hauteur restante"
+      },
+      "vinyles": {
+        "pochette": 0.315, "epaisseur": 0.003, "jeu_cote": 0.01, "retrait": 0.03, "ecart_blocs": 0.002,
+        "description": "pochettes de 31,5 × 31,5 cm debout, en blocs le long de la case (largeur selon X local du meuble) ; chaque bloc avance ou recule de `recul` ; tranches dessinées dans l'atlas (rayures de 1 à 3 pochettes par couleur)"
+      },
+      "mangas": {
+        "tome": [0.016, 0.115, 0.175], "jeu_cote": 0.01, "retrait": 0.02, "ecart_series": 0.004,
+        "bande": [0.08, 0.22], "pastille": [0.8, 0.88], "variation_clarte": 0.03,
+        "description": "tomes de 11,5 × 17,5 cm, 1,6 cm d'épaisseur ([épaisseur, profondeur, hauteur]), en séries côte à côte dans la case ; une série = un pavé dont la façade (tranches) est dessinée dans l'atlas : un tome par bande verticale, trait de séparation, bande de couleur (bande = début et fin en fraction de la hauteur depuis le haut) et pastille près du bas (pastille, idem), sans texte ; tranche blanche à bande de couleur, ou tranche de couleur à bande blanche"
+      }
+    }
   },
   "pieces": [
     {
@@ -150,13 +244,19 @@
           "note": "Validée par Kévin (2026-12-14). Menuiserie et vitre modélisées en A01 (style_coupe.fenetre)." }
       ],
       "points_de_passage": [
-        { "nom": "apparition", "position": [0.0, 0.0], "voisins": ["fond", "fenetre", "fauteuil"] },
-        { "nom": "fond", "position": [-0.5, 2.4], "voisins": ["apparition", "canape"] },
+        { "nom": "apparition", "position": [0.0, 0.0], "voisins": ["fond", "fenetre", "fauteuil", "sud_fauteuil"] },
+        { "nom": "fond", "position": [-0.5, 2.4], "voisins": ["apparition", "canape", "tele"] },
         { "nom": "fenetre", "position": [-2.2, 0.0], "voisins": ["apparition"] },
         { "nom": "fauteuil", "position": [-0.93, -1.7], "voisins": ["apparition"], "assise": "fauteuil",
           "note": "devant l'assise du fauteuil, sur l'axe de sa façade, à 0,4 m de lui (A02b : suit le fauteuil, −0,25 m en X)" },
-        { "nom": "canape", "position": [1.3, 1.85], "voisins": ["fond"], "assise": "canape",
-          "note": "devant l'assise du canapé, sur l'axe de sa façade, sur le tapis" }
+        { "nom": "canape", "position": [1.3, 1.85], "voisins": ["fond", "tele"], "assise": "canape",
+          "note": "devant l'assise du canapé, sur l'axe de sa façade, sur le tapis" },
+        { "nom": "sud_fauteuil", "position": [-1.0, -2.6], "voisins": ["apparition", "guitare"],
+          "note": "A03 : contournement du fauteuil par le sud (le trajet droit de l'apparition à la guitare traverse le fauteuil)" },
+        { "nom": "guitare", "position": [-2.28, -3.02], "voisins": ["sud_fauteuil"],
+          "note": "A03 : endroit libre le plus proche de la guitare (contrôle d'accès : position de la grille la plus proche, (-2,275 ; -3,025)), en face d'elle (au sud-est, côté façade), à rayon_personnage au moins de la guitare, de son support et des meubles" },
+        { "nom": "tele", "position": [1.3, 2.6], "voisins": ["fond", "canape"],
+          "note": "A03 : devant l'écran et la console, sur le tapis, entre le canapé et le meuble télé" }
       ],
       "meubles": [
         { "nom": "canape", "type": "canape", "dimensions": [2.0, 0.9, 0.8], "assise": 0.45, "position": [1.3, 0.8], "rotation_deg": 180, "ao_px": 512,
@@ -177,6 +277,39 @@
           "note": "fauteuil rapproché à 0,35 m du meuble vinyle : ce passage n'est plus exigé (le personnage n'y passe pas ; le vinyle s'atteint par le nord, la guitare par le sud). Seule cette paire déroge à style_meubles.passage_min ; aucun chevauchement toléré." }
       ],
       "place_guitare": { "position": [-2.73, -2.55], "dimensions": [0.5, 0.5], "note": "emprise réservée pour la guitare et son support (A03) : aucun meuble dedans ; atteignable (contrôle : une position libre du personnage touche la place et se relie à l'apparition)" },
+      "petits_objets": [
+        { "nom": "guitare", "type": "guitare", "position": [-2.72, -2.58], "rotation_deg": 45, "support": { "type": "sol" },
+          "zone_clic": "guitare", "noeuds": { "support": "support_guitare" },
+          "note": "guitare électrique sur son support, à la place gardée au sud du meuble vinyle (place_guitare), tournée vers la caméra (façade au sud-est), inclinée en arrière vers l'angle nord-ouest" },
+        { "nom": "tele", "type": "tele", "position": [1.3, 3.24], "rotation_deg": 0, "support": { "type": "meuble", "meuble": "meuble_tele" },
+          "zone_clic": "jeux_video", "noeuds": { "dalle": "ecran" },
+          "note": "écran plat d'environ 50 pouces sur pied, au centre du meuble télé" },
+        { "nom": "console", "type": "console", "dimensions": [0.08, 0.26, 0.3], "position": [1.98, 3.33], "rotation_deg": 0,
+          "support": { "type": "meuble", "meuble": "meuble_tele" }, "zone_clic": "jeux_video",
+          "note": "boîtier de 0,30 × 0,26 × 0,08 m posé debout à l'est de l'écran : à plat, 0,30 m ne tient pas à côté de l'écran (0,24 m libres de chaque côté)" },
+        { "nom": "manette", "type": "manette", "position": [1.97, 3.12], "rotation_deg": 15, "support": { "type": "meuble", "meuble": "meuble_tele" },
+          "zone_clic": "jeux_video", "note": "devant la console, sur le meuble télé" },
+        { "nom": "platine", "type": "platine", "dimensions": [0.45, 0.36, 0.12], "position": [-2.755, -1.395], "rotation_deg": 90,
+          "support": { "type": "meuble", "meuble": "meuble_vinyle" }, "zone_clic": "musique", "noeuds": { "couvercle": "platine_couvercle" },
+          "note": "sur le meuble vinyle, moitié nord (s'atteint par le nord), façade vers la pièce (est)" },
+        { "nom": "vinyles", "type": "vinyles", "support": { "type": "cases", "meuble": "meuble_vinyle" }, "zone_clic": "musique",
+          "cases": [
+            { "case": [0, 0], "blocs": [{ "pochettes": 36, "recul": 0.0 }, { "pochettes": 28, "recul": 0.012 }, { "pochettes": 41, "recul": 0.004 }, { "pochettes": 22, "recul": 0.016 }] },
+            { "case": [0, 1], "blocs": [{ "pochettes": 30, "recul": 0.008 }, { "pochettes": 44, "recul": 0.0 }, { "pochettes": 26, "recul": 0.014 }] }
+          ],
+          "couleurs": ["#8C6A5D", "#5E6E82", "#B8A27A", "#7A5C7E", "#3C3C40", "#C9C2B6", "#9A4F3E", "#4F5B6B", "#A88F86"],
+          "couleurs_annexes": { "carton": "#B9AE98", "couverture": "#6E5A6E" }, "graine": 401,
+          "note": "cases de la colonne sud (les plus visibles depuis la caméra, au-dessus et au sud du fauteuil) ; tranches de couleurs désaturées, rien de vert sauge" },
+        { "nom": "mangas", "type": "mangas", "support": { "type": "cases", "meuble": "bibliotheque" }, "zone_clic": "manga",
+          "cases": [
+            { "case": 2, "series": [{ "tomes": 18, "couleur": "#B23A3A", "tranche": "blanche" }, { "tomes": 9, "couleur": "#2F5D8C", "tranche": "blanche" },
+                                    { "tomes": 12, "couleur": "#E0A82E", "tranche": "couleur" }, { "tomes": 6, "couleur": "#1F1F24", "tranche": "blanche" }] },
+            { "case": 3, "series": [{ "tomes": 24, "couleur": "#6A4C93", "tranche": "blanche" }, { "tomes": 5, "couleur": "#D96C2C", "tranche": "couleur" },
+                                    { "tomes": 10, "couleur": "#3E7CB1", "tranche": "blanche" }, { "tomes": 8, "couleur": "#8E2C48", "tranche": "couleur" }] }
+          ],
+          "couleurs_annexes": { "pages": "#E9E1CF", "blanc": "#EEEAE2" }, "graine": 402,
+          "note": "cases 3 et 4 de la bibliothèque en partant du bas (compartiments 2 et 3, hauteur des yeux) ; tranches blanches à bande de couleur, trois séries à tranche de couleur, sans texte" }
+      ],
       "led_intensite": { "jour": 0.1, "crepuscule": 0.6, "nuit": 1.0 },
       "description": "Pièce principale (guitare, manga ?) : 6 × 7 m utiles."
     },

@@ -547,3 +547,26 @@ def zones_clic(nom, col):
         z.display_type = "WIRE"
         res.append(z)
     return res
+
+
+# ====================================================================== A03 (ajout) : volumes intérieurs des cases
+
+def cases(m):
+    """Volume intérieur de chaque case d'un meuble à cases (A03, repère local du meuble), mêmes calculs que
+    `_bibliotheque` et `_cases` : bibliothèque {compartiment k (0 = en bas): boîte}, meuble à cases
+    {(colonne, rangée): boîte} ; boîte = ((x0, y0, z0), (x1, y1, z1)), de la façade (y0) au fond, du dessus de
+    l'étagère (z0, où l'on pose) au dessous de la suivante. {} pour un autre type."""
+    md = maison.style_meubles()["modeles"][m["type"]]
+    L, P, H = m["dimensions"]
+    x0, x1, y0, y1 = -L / 2, L / 2, -P / 2, P / 2
+    if m["type"] == "bibliotheque":
+        e, f, s, n = md["panneau"], md["fond"], md["socle_h"], md["compartiments"]
+        hc = (H - e - (s + e) - (n - 1) * e) / n
+        return {k: ((x0 + e, y0, s + e + k * (hc + e)), (x1 - e, y1 - f, s + e + k * (hc + e) + hc)) for k in range(n)}
+    if m["type"] == "meuble_vinyle":
+        e, f, c, r = md["panneau"], md["fond"], md["colonnes"], md["rangees"]
+        w = (L - 2 * e - (c - 1) * e) / c
+        h = (H - 2 * e - (r - 1) * e) / r
+        return {(j, k): ((x0 + e + j * (w + e), y0, e + k * (h + e)), (x0 + e + j * (w + e) + w, y1 - f, e + k * (h + e) + h))
+                for j in range(c) for k in range(r)}
+    return {}
