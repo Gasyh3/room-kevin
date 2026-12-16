@@ -14,7 +14,10 @@ Produit (chemins relatifs à assets-3d/) :
   export/brut/salon.glb                   export brut ; optimisé par reconstruire.sh -> export/salon.glb
   apercus/a03/salon.png, salon_nuit.png, plan_salon.png, coin_salon.png, coin_tele.png, objets.png, comparaison.png
 
-Lancement (voir reconstruire.sh et CONVENTIONS §1), depuis la racine du dépôt, APRÈS a01_salon (comparaison.png
+Retiré de la chaîne depuis A04 : main() s'arrête en erreur ; module importé par a04_salon.py (constantes
+d'aperçu), apercus/a03 est une archive figée.
+
+Lancement (avant A04 ; voir reconstruire.sh et CONVENTIONS §1), depuis la racine du dépôt, APRÈS a01_salon (comparaison.png
 reprend apercus/a02b/salon.png, archive figée d'A02b depuis A03) :
   "/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup \
       --python-exit-code 1 --python assets-3d/scripts/a03_salon.py
@@ -398,6 +401,7 @@ def apercus(parties, fin, mats):
 
 def main():
     print(f"[a03] Blender {bpy.app.version_string} · maison.json version {maison.version()}")
+    erreur("a03_salon.py est retiré de la chaîne depuis A04 (module importé par a04_salon.py) : lancer a04_salon.py")
     if maison.version() != 2:
         erreur(f"maison.json version {maison.version()} (2 attendue)")
     outils.nouvelle_scene()

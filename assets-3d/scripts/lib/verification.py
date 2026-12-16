@@ -35,6 +35,12 @@ Contrôles (ERREUR au premier écart, code de retour 1 à la fin s'il y en a eu)
      dans [0, 1] au réimport ; couvercle (extra vitre) en alpha blend sans AO ; triangles ≤ --budget-petits ;
      zones de clic : la boîte réimportée englobe les objets et le meuble de ses extras ; écarts OKLab (ΔE) de la
      couleur du corps de la guitare aux couleurs moyennes, après WebP, du sol, du mur, du bois et du tissu ;
+     A04 : images des affiches (extra affiche) opaques, sans AO ni TEXCOORD_1, texture de couleur sur TEXCOORD_0,
+     UV dans [0, 1] au réimport ; rideaux (modèle à « ao » false) opaques sans AO ; morph targets : exactement
+     --morphs maillages en ont, tous sur des nœuds à l'extra rideau, une cible par primitive, nommée comme l'extra
+     `morph` (targetNames), poids par défaut [0] ; au réimport du brut et de l'optimisé, shape key de ce nom
+     présente et boîte de la forme fermée identique (tolérance) ; écarts OKLab du lin, des feuilles et du pot au
+     sol, au mur, au tissu, au tapis (moyenne et fond de maison.json) et au bois ;
   2. extensions : meshopt, quantification et WebP requis ; ni KHR_materials_unlit, ni KHR_materials_transmission,
      ni caméra, ni lumière glTF ;
   3. matériaux PBR métal/rugosité (métal = 0) ; textures WebP ; occlusion sur TEXCOORD_1 et attribut présent ;
@@ -59,6 +65,7 @@ from mathutils import Vector
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ICI)
 import maison  # noqa: E402
+import palette  # noqa: E402
 import pbr  # noqa: E402
 import petits_objets  # noqa: E402
 
@@ -127,7 +134,7 @@ def arguments():
         "fenetres": int(val("--fenetres", 0)), "vitres": int(val("--vitres", 0)),
         "budget_structure": int(val("--budget-structure", 3000)),
         "meubles": int(val("--meubles", 0)), "assises": int(val("--assises", 0)),
-        "petits_objets": int(val("--petits-objets", 0)),
+        "petits_objets": int(val("--petits-objets", 0)), "morphs": int(val("--morphs", 0)),
         "budget_petits": int(val("--budget-petits", maison.style_petits_objets()["budget_triangles"])),
         "budget_meubles": int(val("--budget-meubles", maison.style_meubles()["budget_triangles"])),
         "taille_max": int(val("--taille-max", 1_500_000)),
@@ -182,6 +189,12 @@ def reimporter(chemin):
             info["boite"] = (Vector([min(p[i] for p in pts) for i in range(3)]),
                              Vector([max(p[i] for p in pts) for i in range(3)]))
             ev.to_mesh_clear()
+            if o.data.shape_keys:                # A04 : boîte de chaque shape key (forme cible complète)
+                info["morphs"] = {}
+                for kb in o.data.shape_keys.key_blocks[1:]:
+                    pk = [o.matrix_world @ d.co for d in kb.data]
+                    info["morphs"][kb.name] = (Vector([min(p[i] for p in pk) for i in range(3)]),
+                                               Vector([max(p[i] for p in pk) for i in range(3)]))
         res[o.name] = info
     return res
 
@@ -608,6 +621,10 @@ def controler_petits_objets(g, gb, a, par_role, tailles_images, couleurs):
     taille_ao = maison.style_meubles()["ao_petits_objets"]["taille_px"]
     nom_ao = f"{a['piece']}_petits_objets_ao"
     images_ao, total, rouge = set(), 0, None
+    couleurs_a04 = {}
+
+    def ao_modele(att):
+        return maison.style_petits_objets()["modeles"][att["objet"]["type"]].get("ao", True)
     for nn, i in sorted(trouves.items()):
         n, att = noeuds[i], attendus[nn]
         ex = n.get("extras", {})
@@ -641,6 +658,17 @@ def controler_petits_objets(g, gb, a, par_role, tailles_images, couleurs):
                 if mt.get("alphaMode") != "BLEND" or "occlusionTexture" in mt or "TEXCOORD_1" in pr["attributes"]:
                     defauts.append(f"couvercle {mt['name']} : alpha blend sans AO attendu")
                 continue
+            if att["cle"] == "image":            # A04 : image d'affiche
+                if mt.get("alphaMode", "OPAQUE") != "OPAQUE" or "occlusionTexture" in mt or "TEXCOORD_1" in pr["attributes"] \
+                        or "TEXCOORD_0" not in pr["attributes"] or "baseColorTexture" not in pm:
+                    defauts.append(f"image {mt['name']} : opaque, sans AO ni TEXCOORD_1, texture de couleur sur TEXCOORD_0")
+                continue
+            if not ao_modele(att):               # A04 : rideaux (forme qui change)
+                if mt.get("alphaMode", "OPAQUE") != "OPAQUE" or "occlusionTexture" in mt or "TEXCOORD_1" in pr["attributes"]:
+                    defauts.append(f"{mt['name']} : opaque sans AO attendu (modèle à ao false)")
+                if "lin" in mt["name"]:
+                    couleurs_a04["lin"] = pm.get("baseColorFactor", [1, 1, 1, 1])[:3]
+                continue
             if mt.get("alphaMode", "OPAQUE") != "OPAQUE" or "occlusionTexture" not in mt \
                     or "TEXCOORD_1" not in pr["attributes"]:
                 defauts.append(f"matériau {mt['name']} : opaque avec AO attendu")
@@ -649,6 +677,10 @@ def controler_petits_objets(g, gb, a, par_role, tailles_images, couleurs):
             images_ao.add(src)
             if nn == "guitare" and "rouge_guitare" in mt["name"]:
                 rouge = pm.get("baseColorFactor", [1, 1, 1, 1])[:3]
+            for k in ("feuille_claire", "feuille", "terre_cuite"):
+                if mt["name"].startswith(f"MAT_{k}_") or mt["name"].startswith(f"MAT_{k}__"):
+                    couleurs_a04[k] = pm.get("baseColorFactor", [1, 1, 1, 1])[:3]
+                    break
         if defauts:
             erreur(f"petit objet {n['name']} : {' ; '.join(defauts)}")
         else:
@@ -679,7 +711,58 @@ def controler_petits_objets(g, gb, a, par_role, tailles_images, couleurs):
             de = float(np.linalg.norm(lab_g - lab_t))
             hx = pbr.srgb_vers_hex(pbr.lineaire_vers_srgb(couleurs[nom_tex]))
             print(f"ECART guitare / {nom_tex} ({hx} après WebP, L {lab_t[0]:.3f}) : ΔE OKLab {de:.3f}")
+    # A04 : lin, feuilles, pot (aplats : identiques après WebP) contre les grandes surfaces
+    refs = {k: couleurs[k] for k in ("sol_lames_couleur", "mur_briques_couleur", "tissu_couleur", "tapis_salon_couleur",
+                                    "bois_meuble_couleur") if k in couleurs}
+    fond = maison.style_meubles()["materiaux"]["tapis"]["fond"]
+    refs[f"tapis fond {fond}"] = np.array(palette.hex_vers_lineaire(fond)[:3])
+    attendus_a04 = sorted({"lin", "feuille", "feuille_claire", "terre_cuite"}
+                          & {q["mat"] for n_ in attendus.values() for q in n_["parties"]})
+    for k in attendus_a04:
+        if k not in couleurs_a04:
+            erreur(f"ΔE A04 : matériau {k} introuvable")
+            continue
+        lab_k = pbr.lineaire_vers_oklab(np.array(couleurs_a04[k]))
+        hx_k = pbr.srgb_vers_hex(pbr.lineaire_vers_srgb(np.array(couleurs_a04[k])))
+        print(f"ECART {k} {hx_k} : OKLab L {lab_k[0]:.3f} a {lab_k[1]:+.3f} b {lab_k[2]:+.3f} · chroma "
+              f"{math.hypot(lab_k[1], lab_k[2]):.3f} · ΔE OKLab "
+              + " · ".join(f"{nom_r} {float(np.linalg.norm(lab_k - pbr.lineaire_vers_oklab(v))):.3f}"
+                           for nom_r, v in refs.items()))
+    controler_morphs(g, a)
     return total
+
+
+def controler_morphs(g, a):
+    """A04 : morph targets (rideaux) : nombre de maillages qui en ont = --morphs, tous sur un nœud à l'extra
+    rideau ; une cible par primitive, targetNames = [extra morph], poids par défaut [0]."""
+    noeuds = g["nodes"]
+    avec = [i for i, n in enumerate(noeuds) if "mesh" in n
+            and any("targets" in pr for pr in g["meshes"][n["mesh"]]["primitives"])]
+    if len(avec) != a["morphs"]:
+        erreur(f"morph targets sur {len(avec)} maillage(s) {[noeuds[i]['name'] for i in avec]} ({a['morphs']} attendu(s))")
+    for i in avec:
+        n = noeuds[i]
+        me = g["meshes"][n["mesh"]]
+        ex = n.get("extras", {})
+        defauts = []
+        if ex.get("rideau") is not True:
+            defauts.append("extra rideau absent")
+        nb = {len(pr.get("targets", [])) for pr in me["primitives"]}
+        if nb != {1}:
+            defauts.append(f"cibles par primitive {sorted(nb)} (1 attendue)")
+        noms = me.get("extras", {}).get("targetNames")
+        if noms != [ex.get("morph")]:
+            defauts.append(f"targetNames {noms} (attendu [{ex.get('morph')!r}])")
+        poids = me.get("weights", [0.0] * max(nb))
+        if poids != [0] and poids != [0.0]:
+            defauts.append(f"poids {poids} ([0] attendu)")
+        if defauts:
+            erreur(f"morph {n['name']} : {' ; '.join(defauts)}")
+        else:
+            attr = sorted(me["primitives"][0]["targets"][0])
+            ok(f"morph {n['name']} : {len(me['primitives'])} primitive(s), 1 cible {noms} ({', '.join(attr)}) · poids "
+               f"{poids} · extras rideau {ex['rideau']} · etat_defaut {ex.get('etat_defaut')} · morph {ex.get('morph')} "
+               f"· jour {ex.get('jour')} · nuit {ex.get('nuit')}")
 
 
 def controler_zones_et_ecran(g, piece, r_opt):
@@ -702,11 +785,11 @@ def controler_zones_et_ecran(g, piece, r_opt):
         else:
             ok(f"{n['name']} (cible {ex.get('cible')}) englobe {[o.split('__', 1)[1] for o in dedans]} (réimport)")
     for n in g["nodes"]:
-        if n.get("extras", {}).get("ecran") is not True:
+        if n.get("extras", {}).get("ecran") is not True and n.get("extras", {}).get("affiche") is not True:
             continue
         o = bpy.data.objects.get(n["name"])
         if o is None or o.type != "MESH" or not o.data.uv_layers:
-            erreur(f"{n['name']} : écran sans UV au réimport")
+            erreur(f"{n['name']} : écran ou affiche sans UV au réimport")
             continue
         uv = o.data.uv_layers[0].data
         us = [d.uv[0] for d in uv]
@@ -715,7 +798,7 @@ def controler_zones_et_ecran(g, piece, r_opt):
                 or max(us) - min(us) < 0.999 or max(vs) - min(vs) < 0.999:
             erreur(f"{n['name']} : UV {min(us):.3f}…{max(us):.3f} × {min(vs):.3f}…{max(vs):.3f} (0–1 attendu)")
         else:
-            ok(f"écran {n['name']} : UV TEXCOORD_0 u {min(us):.3f}…{max(us):.3f} v {min(vs):.3f}…{max(vs):.3f} "
+            ok(f"{'écran' if n['extras'].get('ecran') else 'affiche'} {n['name']} : UV TEXCOORD_0 u {min(us):.3f}…{max(us):.3f} v {min(vs):.3f}…{max(vs):.3f} "
                f"(réimport, {len(o.data.uv_layers)} couche(s) UV) · extras {json.dumps(n['extras'], ensure_ascii=False)}")
 
 
@@ -879,6 +962,16 @@ def main():
             ecart_max = max(ecart_max, e)
             if e > TOLERANCE_M:
                 erreur(f"réimport {nom} : boîte englobante décalée de {e * 1000:.2f} mm")
+        for k, bm in ib.get("morphs", {}).items():       # A04 : forme fermée des rideaux
+            bo = io.get("morphs", {}).get(k)
+            if bo is None:
+                erreur(f"réimport {nom} : shape key {k} absente de l'optimisé")
+                continue
+            e = max(max(abs(bm[j][i] - bo[j][i]) for i in range(3)) for j in (0, 1))
+            print(f"REIMPORT {nom} shape key {k} : boîte {tuple(round(x, 3) for x in bo[0])} -> "
+                  f"{tuple(round(x, 3) for x in bo[1])} · écart brut / optimisé {e * 1000:.3f} mm")
+            if e > TOLERANCE_M:
+                erreur(f"réimport {nom} : shape key {k} décalée de {e * 1000:.2f} mm")
         if "__anim_" in nom:
             e = (ib["origine"] - io["origine"]).length
             print(f"ORIGINE {nom} (réimport, repère Blender) : brut {tuple(round(x, 4) for x in ib['origine'])} · "

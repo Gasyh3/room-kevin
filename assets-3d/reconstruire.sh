@@ -22,6 +22,9 @@
 # Depuis A03 : a03_salon remplace a02_salon dans la chaîne (salon meublé + petits objets des hobbys ; reprend la
 # construction d'A01 et d'A02, a02_salon n'est plus qu'un module importé) et produit export/brut/salon.glb ; ses
 # aperçus vont dans apercus/a03/ ; apercus/a02b/ devient une archive figée (comparaison.png d'A03 en reprend salon.png).
+# Depuis A04 : a04_salon remplace a03_salon dans la chaîne (salon d'A03 + rideaux, tringle, affiches, plante,
+# pochettes de face, boîtiers de jeux ; a03_salon n'est plus qu'un module importé) et produit export/brut/salon.glb ;
+# ses aperçus vont dans apercus/a04/ ; apercus/a03/ devient une archive figée (comparaison.png d'A04 en reprend salon.png).
 # Blender : variable BLENDER si l'emplacement par défaut ne convient pas.
 # Journaux : assets-3d/controle/journaux/ (non versionnés).
 
@@ -55,7 +58,7 @@ EXPORT="assets-3d/export"
 SCRIPTS=(
   a00b_test
   a01_salon
-  a03_salon
+  a04_salon
   a00c_apercus
 )
 # Scènes exportées (un GLB par scène), dans l'ordre d'optimisation et de vérification, avec leurs attentes
@@ -73,19 +76,20 @@ declare -A ATTENTES=(
   [bureau_test]="--piece bureau --wp 2 --lumieres 2 --zones 1 --anims 0 $BUDGETS"
   [chambre_test]="--piece chambre --wp 2 --lumieres 2 --zones 1 --anims 0 $BUDGETS"
   [exterieur_test]="--piece exterieur --wp 0 --lumieres 0 --zones 0 --anims 0 $BUDGETS"
-  [salon]="--piece salon --wp 8 --lumieres 2 --zones 4 --anims 0 --fenetres 1 --vitres 1 --meubles 6 --assises 2 --petits-objets 10 --budget-petits 3000 $BUDGETS"
+  [salon]="--piece salon --wp 8 --lumieres 2 --zones 4 --anims 0 --fenetres 1 --vitres 1 --meubles 6 --assises 2 --petits-objets 19 --morphs 1 --budget-petits 3000 $BUDGETS"
 )
 # Produits de la chaîne (supprimés par --zero) : aperçus, AO, .blend.
 APERCUS=(
   assets-3d/apercus/a00b
   assets-3d/apercus/a01
-  assets-3d/apercus/a03
+  assets-3d/apercus/a04
   assets-3d/apercus/a00c
 )
 # Aperçus d'étapes dont le code a changé depuis (archives versionnées) : contrôlés, jamais effacés ni refaits.
 FIGES=(
   assets-3d/apercus/a02
   assets-3d/apercus/a02b
+  assets-3d/apercus/a03
 )
 # GLB bruts hérités d'étapes retirées de la chaîne (gardés, ni optimisés ni vérifiés) : piece_test (a00_test, v1).
 HERITES=(
@@ -96,16 +100,16 @@ OPTION_TEXTURES=""
 
 if [[ "${1:-}" == "--zero" ]]; then
   echo "=== --zero : suppression des produits de la chaîne (blend/a00b_*.blend, blend/a01_*.blend, blend/a01_salon.glb," \
-       "blend/a02_*.blend, blend/a03_*.blend, blend/textures/, blend/ao_a00b/, blend/ao_a01/, blend/ao_a02/," \
-       "blend/ao_a03/, blend/a00c_avant.png," \
+       "blend/a02_*.blend, blend/a03_*.blend, blend/a04_*.blend, blend/textures/, blend/ao_a00b/, blend/ao_a01/, blend/ao_a02/," \
+       "blend/ao_a03/, blend/ao_a04/, blend/a00c_avant.png," \
        "export/brut/<scènes>, export/<scènes>, ${APERCUS[*]}, $JOURNAUX/) ; rien de C04, de C09, de apercus/a00/ ni de" \
        "${FIGES[*]}"
-  rm -rf assets-3d/blend/textures assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 assets-3d/blend/ao_a02 assets-3d/blend/ao_a03 \
+  rm -rf assets-3d/blend/textures assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 assets-3d/blend/ao_a02 assets-3d/blend/ao_a03 assets-3d/blend/ao_a04 \
          "$JOURNAUX" \
          "${APERCUS[@]}"
   rm -f assets-3d/blend/a00b_*.blend assets-3d/blend/a00b_*.blend1 assets-3d/blend/a01_*.blend assets-3d/blend/a01_*.blend1 \
         assets-3d/blend/a01_salon.glb assets-3d/blend/a02_*.blend assets-3d/blend/a02_*.blend1 \
-        assets-3d/blend/a03_*.blend assets-3d/blend/a03_*.blend1 \
+        assets-3d/blend/a03_*.blend assets-3d/blend/a03_*.blend1 assets-3d/blend/a04_*.blend assets-3d/blend/a04_*.blend1 \
         assets-3d/blend/a00c_avant.png
   for piece in "${PIECES[@]}"; do rm -f "$BRUT/$piece.glb" "$EXPORT/$piece.glb"; done
 fi

@@ -145,9 +145,11 @@
     "description": "Petits objets des pièces (A03), ceux qu'on clique : modèles paramétrés communs aux trois pièces (lib/petits_objets.py), matériaux en aplats, petit atlas commun (tranches des mangas et des pochettes), AO commune de la pièce (style_meubles.ao_petits_objets). Les objets d'une pièce sont dans pieces[].petits_objets (type, position, rotation, support, teintes). Repère local d'un objet : origine au centre de sa base, posée sur son support, largeur selon X, façade vers -Y local ; rotation_deg autour de Z, quelconque (0 = façade au sud). Objets rangés dans des cases (support « cases ») : repère du meuble porteur. Aucun objet générique ne porte de marque, de logo, de titre ni de texte (dépôt public).",
     "budget_triangles": 3000,
     "tolerance_pose": 0.001,
+    "decalage_mur": 0.0005,
+    "decalage_mur_description": "A04 : objet posé contre un mur de fond (support « mur », affiches, platines de la tringle ; pochettes adossées) : face arrière à decalage_mur de la face intérieure du mur (contact franc sans volume commun, ≤ tolerance_pose)",
     "lissage_deg": 40,
-    "controle": { "pas_visibilite": 0.02, "face_camera_min": 0.2,
-                  "description": "contrôle de visibilité depuis la caméra de la pièce (A03, information) : points tirés tous les pas_visibilite m sur les faces d'un nœud tournées vers la caméra (cosinus > face_camera_min), rayon vers la caméra (orthographique) arrêté par un pavé de meuble ou un autre objet opaque" },
+    "controle": { "pas_visibilite": 0.02, "pas_mesure": 0.005, "face_camera_min": 0.2, "masquage_max": 0.05,
+                  "description": "contrôle de visibilité depuis la caméra de la pièce (A03, information) : points tirés tous les pas_visibilite m sur les faces d'un nœud tournées vers la caméra (cosinus > face_camera_min), rayon vers la caméra (orthographique) arrêté par un pavé de meuble ou un autre objet opaque ; A04 : masquage_max = part au plus des points visibles d'un gros meuble ou d'un objet cliquable que la déco posée au sol (plante) peut cacher (contrôle bloquant) ; pas_mesure = pas des points des lignes MESURE (teintes mesurées dans les aperçus : plusieurs points par pixel) ; échantillonnage en rangées parallèles au plus long côté de chaque triangle (≈ aire / pas² points)" },
     "materiaux": {
       "noir_mat": { "couleur": "#1C1C1F", "rugosite": 0.7, "description": "boîtier de la console, socle de la platine" },
       "noir_satine": { "couleur": "#222226", "rugosite": 0.45, "description": "support de guitare (métal noir, métal 0 : règle du décor)" },
@@ -163,17 +165,31 @@
       "etiquette": { "couleur": "#C9A24A", "rugosite": 0.6, "description": "étiquette centrale du disque (unie, sans texte)" },
       "ecran": { "couleur": "#060608", "rugosite": 0.06, "description": "dalle de l'écran éteint, noir brillant, sans émission (nœud à part, UV 0-1, sans AO : l'application y pose une image en P03)" },
       "couvercle": { "couleur": "#2A2C30", "alpha": 0.35, "rugosite": 0.08, "description": "couvercle fumé de la platine, alpha blend comme une vitre (extra vitre = true, sans AO)" },
-      "atlas": { "rugosite": 0.7, "description": "tranches des mangas et des pochettes : atlas « procédural maison » (numpy), couleurs de pieces[].petits_objets" }
+      "atlas": { "rugosite": 0.7, "description": "tranches des mangas, des pochettes et des boîtiers de jeux, faces des pochettes posées de face (A04) : atlas « procédural maison » (numpy), couleurs de pieces[].petits_objets" },
+      "lin": { "couleur": "#BFAE8E", "rugosite": 0.92, "description": "A04 : rideaux en lin naturel, opaques (sans alpha), sans AO (forme qui change : morph target `ferme`)" },
+      "terre_cuite": { "couleur": "#B8553A", "rugosite": 0.85, "description": "A04 : pot de la plante basse, terre cuite plus rouge que le parquet (ΔE OKLab 0,075 avec #A8754A)" },
+      "terre": { "couleur": "#3B2B22", "rugosite": 0.95, "description": "A04 : terreau du pot" },
+      "feuille": { "couleur": "#3E8A3A", "rugosite": 0.55, "description": "A04 : feuilles de la plante, vert franc (chroma OKLab 0,138 contre 0,07 pour le tissu #5F7A55, ΔE 0,077)" },
+      "feuille_claire": { "couleur": "#5AA048", "rugosite": 0.55, "description": "A04 : jeunes feuilles de la plante, vert franc plus clair (ΔE 0,120 avec le tissu)" }
     },
     "atlas": {
       "taille_px": [512, 512],
       "densite_px_m": 500,
+      "densite_faces_px_m": 380,
       "marge_px": 4,
       "pastille_px": 8,
       "trait_tome": 0.78,
       "variation_pochettes": 0.06,
       "bord_bloc": 0.7,
-      "description": "petit atlas commun des petits objets d'une pièce (A03) : une région par case rangée (tranches dessinées à densite_px_m), une pastille unie par couleur annexe (pages, couvertures, carton) ; régions rangées en lignes avec marge_px de bord étendu (pas de fuite de couleur dans les mipmaps) ; trait_tome : facteur de clarté du trait d'un pixel entre deux tomes, variation_pochettes : variation de clarté (±) d'un groupe de pochettes, bord_bloc : facteur de clarté du pixel de bord d'un bloc de pochettes"
+      "description": "petit atlas commun des petits objets d'une pièce (A03) : une région par case rangée (tranches dessinées à densite_px_m), une pastille unie par couleur annexe (pages, couvertures, carton) ; régions rangées en lignes avec marge_px de bord étendu (pas de fuite de couleur dans les mipmaps) ; trait_tome : facteur de clarté du trait d'un pixel entre deux tomes, variation_pochettes : variation de clarté (±) d'un groupe de pochettes, bord_bloc : facteur de clarté du pixel de bord d'un bloc de pochettes ; A04 : densite_faces_px_m = densité des faces des pochettes posées de face (compositions abstraites, 120 px pour 31,5 cm : l'atlas reste en 512 × 512 ; à 500 px/m, il aurait fallu 512 × 1024 et 1,4 Mo de mémoire graphique de plus) et régions des tranches des boîtiers de jeux à densite_px_m"
+    },
+    "composition": {
+      "sur_echantillonnage": 4,
+      "cercles": { "rayon": [0.08, 0.3], "rayon_accent": [0.05, 0.1] },
+      "bandes": { "angle_deg": [-30, 30], "largeur": [0.05, 0.18], "largeur_accent": [0.02, 0.04] },
+      "blocs": { "cote": [0.15, 0.5], "cote_accent": [0.06, 0.14], "debord": 0.25 },
+      "arcs": { "rayon": [0.2, 0.75], "epaisseur": [0.04, 0.12], "ouverture_deg": [90, 240], "epaisseur_accent": [0.02, 0.04] },
+      "description": "A04 : compositions abstraites générées (images des affiches, faces des pochettes ; sans texte, sans œuvre réelle) : fond uni, `formes` formes tirées (graine) dans `couleurs`, puis une forme d'accent ; tailles en fraction du petit côté de l'image (cercles : rayon ; bandes : largeur d'une bande qui traverse l'image, angle autour de l'horizontale ; blocs : côtés d'un rectangle, qui peut dépasser du bord de l'image de `debord` fois son côté ; arcs : anneau partiel centré sur un bord, rayon, épaisseur, ouverture) ; anticrénelage par sur_echantillonnage × sur_echantillonnage points par pixel"
     },
     "modeles": {
       "guitare": {
@@ -232,6 +248,41 @@
         "tome": [0.016, 0.115, 0.175], "jeu_cote": 0.01, "retrait": 0.02, "ecart_series": 0.004,
         "bande": [0.08, 0.22], "pastille": [0.8, 0.88], "variation_clarte": 0.03,
         "description": "tomes de 11,5 × 17,5 cm, 1,6 cm d'épaisseur ([épaisseur, profondeur, hauteur]), en séries côte à côte dans la case ; une série = un pavé dont la façade (tranches) est dessinée dans l'atlas : un tome par bande verticale, trait de séparation, bande de couleur (bande = début et fin en fraction de la hauteur depuis le haut) et pastille près du bas (pastille, idem), sans texte ; tranche blanche à bande de couleur, ou tranche de couleur à bande blanche"
+      },
+      "tringle": {
+        "diametre": 0.02, "segments": 6, "au_dessus_fenetre": 0.15, "decollement": 0.12, "depassement": 0.07,
+        "supports": { "t": [-0.95, 0.95], "platine": [0.04, 0.008, 0.06], "bras": 0.012 },
+        "description": "A04 : tringle à rideaux noire satinée (diamètre, prisme à `segments` côtés), axe à au_dessus_fenetre du haut de la fenêtre et à decollement de la face intérieure du mur (devant les plinthes et l'appui), de la largeur de la fenêtre plus depassement de chaque côté ; deux supports (platine murale [largeur le long du mur, épaisseur, hauteur] et bras de section carrée `bras` jusqu'à l'axe) à t (m, le long du mur, depuis le centre de la fenêtre). Origine du nœud : sur le mur, au centre de la fenêtre, à la hauteur de l'axe"
+      },
+      "rideaux": {
+        "plis": 9, "points_par_pli": 8, "amplitude_ferme": 0.025, "debord_fenetre": 0.08, "largeur_ouvert": 0.30,
+        "recouvrement": 0.05, "ecart_recouvrement": 0.004, "rampe_recouvrement": 0.1, "jeu_tringle": 0.0005, "bas_sol": 0.01,
+        "jeu_meubles_min": 0.01, "lissage_deg": 180, "ao": false, "morph": "ferme",
+        "etats": { "defaut": "ouvert", "jour": "ouvert", "nuit": "ferme" },
+        "description": "A04 : deux pans de lin pendus devant la tringle (face arrière à jeu_tringle de l'avant de la tringle), du haut de la tringle à bas_sol du sol ; plis verticaux en volume : profil ondulé (plis ondulations par pan, points_par_pli segments par ondulation, creux contre la tringle) extrudé verticalement, lissé (lissage_deg). Fermés (morph target `morph`) : chaque pan va du bord de la fenêtre + debord_fenetre au centre + recouvrement / 2, amplitude amplitude_ferme ; le pan nord passe devant le pan sud sur le recouvrement (avancé de 2 × amplitude + ecart_recouvrement, rampe de rampe_recouvrement m). Ouverts (forme de base du maillage) : chaque pan s'empile sur largeur_ouvert depuis son bord extérieur, même longueur de tissu (amplitude recalculée). Pas d'AO (ao = false : la forme change, AO commune trop diluée), jeu ≥ jeu_meubles_min avec les meubles, ouverts et fermés"
+      },
+      "affiche": {
+        "image": [0.5, 0.7], "ratio": [5, 7], "cadre_face": 0.02, "cadre_ep": 0.02, "retrait_image": 0.005, "image_px": [360, 504],
+        "rugosite_image": 0.7,
+        "description": "A04 : affiche de 50 × 70 cm (image, 5:7) dans un cadre noir fin (cadre_face de face, cadre_ep d'épaisseur ; extérieur 54 × 74 cm), collée au mur (support « mur ») ; l'image est un nœud à part (`<pièce>__<affiche>_image`), quadrilatère en retrait de retrait_image derrière la face du cadre, UV 0-1, sans AO, image image_px (côté long ≤ 512 px) : composition abstraite provisoire générée par script (pieces[].petits_objets[].composition), remplacée par l'application (P04). Origine du nœud : sur le mur, au milieu du bas du cadre"
+      },
+      "plante": {
+        "pot": { "rayon_bas": 0.105, "rayon_haut": 0.135, "hauteur": 0.22, "segments": 10 },
+        "bord": { "rayon": 0.14, "hauteur": 0.03 },
+        "terre": { "retrait": 0.016, "epaisseur": 0.003 },
+        "feuilles": { "nombre": 18, "longueur": [0.27, 0.37], "largeur": [0.05, 0.075], "epaisseur": 0.006, "elevation_deg": [52, 80],
+                      "courbure_deg": [30, 60], "rayon_base": 0.05, "sections": [0.3, 0.65], "largeurs_sections": [0.9, 0.75], "claires": 0.35,
+                      "dispersion_azimut": 0.35 },
+        "hauteur_max": 0.56,
+        "description": "A04 : plante basse en pot de terre cuite (tronc de cône à `segments` côtés, bord plus large, terreau), feuillage en volumes opaques low-poly (pas de cartes en alpha) : `nombre` feuilles arquées partant du terreau (base à rayon_base du centre au plus), longueur, largeur, élévation au départ et courbure tirées au hasard (graine de l'objet) entre les bornes ; chaque feuille : section en losange (largeur × epaisseur) à `sections` de sa longueur, pointe et base en pointe (16 triangles) ; `claires` = part des feuilles en vert clair ; dispersion_azimut = écart au hasard de la direction de chaque feuille, en fraction de l'écart régulier entre deux feuilles ; hauteur totale ≤ hauteur_max"
+      },
+      "pochettes": {
+        "taille": 0.315, "epaisseur": 0.004, "inclinaison_deg": 8, "decalages": [0.06, 0.0, -0.06],
+        "description": "A04 : pochettes de vinyle posées de face, debout sur le dessus d'un meuble, adossées au mur (`contre`) : la première touche le mur par son arête haute (à decalage_mur), chacune des suivantes s'appuie sur la face avant de la précédente, toutes inclinées de inclinaison_deg et posées sur le meuble ; decalages = décalage latéral de chaque pochette (m, le long du mur, de l'arrière vers l'avant) ; faces avant dessinées dans l'atlas (compositions abstraites, sans texte)"
+      },
+      "jeux": {
+        "tome": [0.014, 0.135, 0.19], "jeu_cote": 0.01, "retrait": 0.02, "ecart_series": 0.0, "bandeau": [0.0, 0.13],
+        "description": "A04 : boîtiers de jeux génériques de 13,5 × 19 cm, 1,4 cm d'épaisseur ([épaisseur, profondeur, hauteur]), debout côte à côte dans une case (rangés comme les mangas) ; tranches dessinées dans l'atlas : couleur unie par boîtier, bandeau en haut (début et fin en fraction de la hauteur depuis le haut, couleur annexe `bandeau`), trait de séparation, sans texte"
       }
     }
   },
@@ -308,7 +359,32 @@
                                     { "tomes": 10, "couleur": "#3E7CB1", "tranche": "blanche" }, { "tomes": 8, "couleur": "#8E2C48", "tranche": "couleur" }] }
           ],
           "couleurs_annexes": { "pages": "#E9E1CF", "blanc": "#EEEAE2" }, "graine": 402,
-          "note": "cases 3 et 4 de la bibliothèque en partant du bas (compartiments 2 et 3, hauteur des yeux) ; tranches blanches à bande de couleur, trois séries à tranche de couleur, sans texte" }
+          "note": "cases 3 et 4 de la bibliothèque en partant du bas (compartiments 2 et 3, hauteur des yeux) ; tranches blanches à bande de couleur, trois séries à tranche de couleur, sans texte" },
+        { "nom": "tringle", "type": "tringle", "support": { "type": "mur", "mur": "ouest" }, "fenetre": "fenetre_salon", "position": [0.0, 2.45],
+          "note": "A04 : tringle de la fenêtre ouest ; position = [t le long du mur, hauteur de l'axe] : centre de la fenêtre, 0,15 m au-dessus de son haut (2,30 m) ; contrôlé" },
+        { "nom": "rideaux", "type": "rideaux", "support": { "type": "tringle", "objet": "tringle" }, "fenetre": "fenetre_salon",
+          "note": "A04 : deux pans de lin, ouverts le jour (forme de base), fermés la nuit (morph target `ferme`) ; l'animation et le choix de l'ambiance sont pour P05 ; entre le meuble vinyle (sud) et la bibliothèque (nord), 0,10 m libres de chaque côté de la fenêtre" },
+        { "nom": "affiche_ouest", "type": "affiche", "support": { "type": "mur", "mur": "ouest" }, "position": [-1.95, 1.15], "noeuds": { "image": "affiche_ouest_image" },
+          "composition": { "style": "cercles", "graine": 411, "fond": "#E6D7B9", "couleurs": ["#5F7A55", "#3F5039", "#6F8464", "#A8754A", "#EEE9E0"], "accent": "#9B2335", "formes": 6 },
+          "note": "A04 : mur ouest au-dessus du meuble vinyle, entre la platine et la guitare (centre Y -1,95, bas du cadre à 1,15 m) ; composition abstraite provisoire (cercles), palette sauge et crème du salon, accent rouge de la guitare" },
+        { "nom": "affiche_nord", "type": "affiche", "support": { "type": "mur", "mur": "nord" }, "position": [-1.2, 1.2], "noeuds": { "image": "affiche_nord_image" },
+          "composition": { "style": "bandes", "graine": 412, "fond": "#EEE9E0", "couleurs": ["#3F5039", "#5F7A55", "#E6D7B9", "#5E3F2B", "#C9A24A"], "accent": "#9B2335", "formes": 5 },
+          "note": "A04 : mur nord, à l'ouest du meuble télé (centre X -1,2, bas du cadre à 1,20 m) ; composition abstraite provisoire (bandes), autre graine et autre style que l'affiche ouest" },
+        { "nom": "plante", "type": "plante", "support": { "type": "sol" }, "position": [2.45, -2.95], "rotation_deg": 20, "graine": 404,
+          "note": "A04 : plante basse dans le quart sud-est (seule chose qu'on y pose), près du coin coupé, loin des points de passage ; ne masque aucun objet cliquable ni gros meuble depuis la caméra (contrôlé)" },
+        { "nom": "pochettes", "type": "pochettes", "support": { "type": "meuble", "meuble": "meuble_vinyle" }, "contre": "ouest", "position": [-2.755, -1.86], "rotation_deg": 90,
+          "zone_clic": "musique",
+          "faces": [
+            { "style": "arcs", "graine": 421, "fond": "#3C3C40", "couleurs": ["#B8A27A", "#C9C2B6", "#8C6A5D", "#5E6E82"], "accent": "#9A4F3E", "formes": 5 },
+            { "style": "blocs", "graine": 422, "fond": "#C9C2B6", "couleurs": ["#5E6E82", "#7A5C7E", "#4F5B6B", "#B8A27A"], "accent": "#9A4F3E", "formes": 6 },
+            { "style": "cercles", "graine": 423, "fond": "#8C6A5D", "couleurs": ["#3C3C40", "#C9C2B6", "#A88F86", "#B8A27A"], "accent": "#E6D7B9", "formes": 4 }
+          ],
+          "couleurs_annexes": { "tranche": "#D8CFC0" },
+          "note": "A04 (réponse à A03 Q3) : trois pochettes de face sur le dessus du meuble vinyle, au sud de la platine, adossées au mur ouest, décalées l'une derrière l'autre ; rattachées à la zone musique" },
+        { "nom": "jeux", "type": "jeux", "support": { "type": "cases", "meuble": "meuble_tele" }, "zone_clic": "jeux_video",
+          "cases": [ { "case": "niche", "series": [ { "tomes": 5, "couleurs": ["#2F5D8C", "#B23A3A", "#E0A82E", "#3E7CB1", "#1F1F24"] } ] } ],
+          "couleurs_annexes": { "boitier": "#1F1F24", "bandeau": "#EEEAE2" }, "graine": 405,
+          "note": "A04 (réponse à A03 Q5) : cinq boîtiers de jeux génériques debout dans la niche gauche du meuble télé, tranches de couleur sans texte ; rattachés à la zone jeux_video" }
       ],
       "led_intensite": { "jour": 0.1, "crepuscule": 0.6, "nuit": 1.0 },
       "description": "Pièce principale (guitare, manga ?) : 6 × 7 m utiles."

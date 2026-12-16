@@ -569,4 +569,7 @@ def cases(m):
         h = (H - 2 * e - (r - 1) * e) / r
         return {(j, k): ((x0 + e + j * (w + e), y0, e + k * (h + e)), (x0 + e + j * (w + e) + w, y1 - f, e + k * (h + e) + h))
                 for j in range(c) for k in range(r)}
+    if m["type"] == "meuble_tele":     # A04 : niche ouverte à gauche (mêmes calculs que `_bas`)
+        e, f, hp = md["panneau"], md["fond"], md["pieds_h"]
+        return {"niche": ((x0 + e, y0, hp + e), (x0 + e + md["niche_l"], y1 - f, H - e))}
     return {}

@@ -2,6 +2,35 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-16 — A04 : fin du salon, ce qui ne se clique pas
+
+**Résumé** : tringle noire et **rideaux de lin #BFAE8E** à la fenêtre ouest, **deux états dans le GLB** (forme
+de base = ouverts, morph target `ferme` à poids 0 ; extras `rideau`, `etat_defaut`, `morph`, `jour`, `nuit`) ;
+deux affiches 50 × 70 dans un cadre noir (images à part, UV 0–1, sans AO, compositions abstraites générées) ;
+plante basse au sud-est (pot de terre cuite, 18 feuilles opaques) ; 3 pochettes de face sur le meuble vinyle
+(zone `musique`) ; 5 boîtiers de jeux dans la niche du meuble télé (zone `jeux_video`). Code : nouveaux types et
+supports `mur` / `tringle` dans `lib/petits_objets.py` (contrôles en Python pur, rideaux dans les deux états,
+masquage par la plante), `a04_salon.py` (remplace `a03_salon` dans la chaîne ; `a03_salon.main()` s'arrête en
+erreur). Rien d'autre ne bouge (gros meubles, objets d'A03, palette, structure, caméra, LED, wp, zones : seules
+`musique` et `jeux_video` grandissent). `apercus/a03/` devient une archive figée ; aperçus dans `apercus/a04/`.
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` puis sans option → codes 0, 119 SHA identiques entre les
+deux ; références d'avant A04 intactes sauf `salon.glb` (brut et optimisé). Empreinte A04 `bb004dbca0b31bd0`
+(34 objets, 6 204 triangles). AO de la structure et des meubles identiques au bit près à A03 ; AO commune et
+atlas changés (6 nœuds de plus dans l'AO, densité 115 → 76 px/m). `salon.glb` 755 388 → **807 444 o** (brut
+7 502 052 o) ; petits objets **2 016 / 3 000 triangles** (rideaux 288, plante 372) ; mémoire graphique 56,1 →
+**58,0 Mo** (+ 2 images d'affiches 360 × 504 ; atlas toujours 512²).
+
+**Teintes** (ΔE OKLab, aplats identiques après WebP) : lin / tapis moyen 0,038, / fond du tapis 0,127, / mur
+0,150, / sol 0,159 ; feuille #3E8A3A / tissu **0,078** (chroma 0,138 contre 0,07), / sol 0,158 ; pot / sol 0,076.
+Dans les aperçus : lin de jour L 0,703, rideaux fermés de nuit L 0,240.
+
+**Leçons** : l'échantillonnage des faces « m × m d'après le plus long côté » explose sur les bandes longues et
+fines (pli de rideau 2,45 m × 1 cm : 540 000 points, mesures de 30 min) : rangées parallèles au plus long côté
+(≈ aire / pas² points, 3 s) et pas de mesure plus fin (`pas_mesure`) pour avoir plusieurs points par pixel. Un
+morph target Blender (shape key) passe tel quel `gltf-transform optimize` et meshopt (POSITION i16, NORMAL i8).
+Rapport : `docs/rapports/A04.md`.
+
 ## 2026-12-16 — A03 : petits objets des hobbys du salon
 
 **Résumé** : guitare électrique (corps #9B2335) sur support en A au sol dans `place_guitare` ; téléviseur

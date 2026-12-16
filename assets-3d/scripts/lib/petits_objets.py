@@ -1,5 +1,11 @@
 """Petits objets des pièces en coupe (A03) : ceux qu'on clique (guitare et son support, écran et console, manette,
-platine, vinyles, mangas).
+platine, vinyles, mangas) ; A04 : la déco non cliquable (tringle et rideaux à deux états, affiches et leur image,
+plante basse) et les compléments des zones de clic (pochettes posées de face, boîtiers de jeux).
+
+A04 : support « mur » (posé contre un mur de fond à `decalage_mur`) et « tringle » (rideaux pendus à la tringle) ;
+pièces non convexes (nappe des rideaux, feuilles) décrites pour les contrôles par une liste de convexes
+(`convexes`) ; rideaux : forme de base = ouverts, état « ferme » = morph target (`etats` d'une pièce, `noeuds(nom,
+etat)` pour les contrôles, clé de forme Blender exportée en morph target glTF).
 
 Réutilisable par le salon, le bureau et la chambre. Trois couches, comme `meubles.py` :
   1. description PURE (sans Blender) : `noeuds(nom)` donne, pour chaque petit objet de `pieces[].petits_objets`,
@@ -155,6 +161,79 @@ def _rect(x0, y0, x1, y1):
     return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 
 
+def _sat_poly(sommets, faces):
+    """Descripteur de séparation d'axes d'un polyèdre supposé convexe : normales des faces (triangulées en
+    éventail) et directions des arêtes."""
+    normales, aretes = [], []
+    for f in faces:
+        v = [sommets[i] for i in f]
+        for k in range(1, len(v) - 1):
+            n = _cross(_sub(v[k], v[0]), _sub(v[k + 1], v[0]))
+            if _dot(n, n) > 1e-18:
+                normales.append(_unit(n))
+        for k in range(len(v)):
+            a = _sub(v[(k + 1) % len(v)], v[k])
+            if _dot(a, a) > 1e-18:
+                aretes.append(_unit(a))
+    return {"sommets": [tuple(s) for s in sommets], "normales": normales, "aretes": aretes}
+
+
+def _orienter(sommets, faces):
+    """Faces tournées vers l'extérieur (normale opposée au centre du polyèdre convexe)."""
+    c = _mul(tuple(sum(s[i] for s in sommets) for i in range(3)), 1.0 / len(sommets))
+    res = []
+    for f in faces:
+        v = [sommets[i] for i in f]
+        n = _cross(_sub(v[1], v[0]), _sub(v[2], v[0]))
+        res.append(tuple(reversed(f)) if _dot(n, _sub(v[0], c)) < 0 else tuple(f))
+    return res
+
+
+def _polyedre(cle, sommets, faces, mat, faces_cachees=()):
+    """Polyèdre convexe quelconque (tronc de cône) : `faces` dessinées (orientées vers l'extérieur), `faces_cachees`
+    seulement pour les contrôles (fond posé au sol)."""
+    faces = _orienter(sommets, faces)
+    tout = faces + _orienter(sommets, faces_cachees)
+    return {"cle": cle, "sommets": [tuple(s) for s in sommets], "faces": [(f"face_{i}", f) for i, f in enumerate(faces)],
+            "mat": mat, "uv": {}, "sat": _sat_poly(sommets, tout), "noeud": None}
+
+
+def _tronc(cle, r0, r1, z0, z1, segments, mat, sans_bas=False):
+    """Tronc de cône à `segments` côtés, d'axe Z (rayon r0 en z0, r1 en z1)."""
+    a = [2 * math.pi * i / segments for i in range(segments)]
+    s = [(r0 * math.cos(t), r0 * math.sin(t), z0) for t in a] + [(r1 * math.cos(t), r1 * math.sin(t), z1) for t in a]
+    n = segments
+    cotes = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    bas, haut = tuple(range(n)), tuple(range(n, 2 * n))
+    return _polyedre(cle, s, cotes + [haut] + ([] if sans_bas else [bas]), mat, faces_cachees=[bas] if sans_bas else ())
+
+
+def _sat_quad(coins):
+    n = _unit(_cross(_sub(coins[1], coins[0]), _sub(coins[3], coins[0])))
+    aretes = [_unit(_sub(coins[1], coins[0])), _unit(_sub(coins[3], coins[0])), n]
+    normales = [n] + [_unit(_cross(n, _sub(coins[(i + 1) % 4], coins[i]))) for i in range(4)]
+    return {"sommets": [tuple(c) for c in coins], "normales": normales, "aretes": aretes}
+
+
+def _nappe(cle, profil, z0, z1, mat):
+    """Nappe verticale (rideau) : profil [(x, y)] en x croissant extrudé de z0 à z1, une rangée de quadrilatères
+    plans à sommets partagés (lissage continu) ; faces tournées vers -y (la pièce). Pour les contrôles : un
+    convexe (quadrilatère plan) par segment du profil (`convexes`)."""
+    n = len(profil)
+    s = [(x, y, z0) for x, y in profil] + [(x, y, z1) for x, y in profil]
+    faces = [(f"pli_{i}", (i, i + 1, n + i + 1, n + i)) for i in range(n - 1)]
+    convexes = [_sat_quad([s[i], s[i + 1], s[n + i + 1], s[n + i]]) for i in range(n - 1)]
+    tous = _sat_poly(s, [f for _, f in faces])
+    return {"cle": cle, "sommets": s, "faces": faces, "mat": mat, "uv": {}, "sat": tous, "convexes": convexes,
+            "noeud": None}
+
+
+def _convexes(q):
+    """Convexes d'une pièce pour les contrôles (séparation d'axes, lancer de rayons) : la pièce elle-même, ou la
+    liste `convexes` d'une pièce non convexe (A04 : nappe des rideaux, feuilles)."""
+    return q.get("convexes") or [q["sat"]]
+
+
 def _boite(cle, mini, maxi, mat, **kw):
     """Pavé aligné sur les axes du nœud ; « cote_0 » = face -y (façade), cote_1 +x, cote_2 +y, cote_3 -x."""
     if not all(maxi[i] - mini[i] > EPS for i in range(3)):
@@ -191,11 +270,14 @@ def _barre(cle, p0, p1, section, mat, au_sol=False):
 
 def _transformer(parties, rot, t):
     """Applique rot puis t à des pièces (sommets, enveloppes, axes)."""
+    def sat(s):
+        return {"sommets": [_add(_mv(rot, v), t) for v in s["sommets"]], "normales": [_mv(rot, n) for n in s["normales"]],
+                "aretes": [_mv(rot, n) for n in s["aretes"]]}
     for p in parties:
         p["sommets"] = [_add(_mv(rot, s), t) for s in p["sommets"]]
-        p["sat"] = {"sommets": [_add(_mv(rot, s), t) for s in p["sat"]["sommets"]],
-                    "normales": [_mv(rot, n) for n in p["sat"]["normales"]],
-                    "aretes": [_mv(rot, n) for n in p["sat"]["aretes"]]}
+        p["sat"] = sat(p["sat"])
+        if p.get("convexes"):
+            p["convexes"] = [sat(s) for s in p["convexes"]]
     return parties
 
 
@@ -213,7 +295,8 @@ def _meuble(nom, nm):
 
 
 def _rangement(nom, o):
-    """Objets rangés dans des cases (vinyles, mangas) : [(case, case_boite, [(clé, x0, x1, recul, couleur, données)])]
+    """Objets rangés dans des cases (vinyles, mangas ; A04 : boîtiers de jeux, rangés comme les mangas) : [(case,
+    case_boite, [(clé, x0, x1, recul, couleur, données)])]
     en mètres, repère du meuble. Contrôle : tout tient dans la largeur de la case."""
     md = style()["modeles"][o["type"]]
     m = _meuble(nom, o["support"]["meuble"])
@@ -235,7 +318,7 @@ def _rangement(nom, o):
         else:
             for i, s in enumerate(c["series"]):
                 w = s["tomes"] * md["tome"][0]
-                elems.append((f"serie_{i}", x, x + w, 0.0, s["couleur"], s))
+                elems.append((f"serie_{i}", x, x + w, 0.0, s.get("couleur"), s))
                 x += w + md["ecart_series"]
             x -= md["ecart_series"]
         if x > b[0] - md["jeu_cote"] + EPS:
@@ -249,19 +332,24 @@ def atlas(nom):
     """Disposition du petit atlas commun des petits objets d'une pièce : {"taille": (w, h), "regions": {clé:
     (x, y, w, h) px, y depuis le haut}, "pastilles": {clé: (x, y, w, h)}, "densite": px/m}. Une région par case
     rangée (largeur occupée × hauteur de l'objet, à `densite_px_m`), une pastille par couleur annexe et par couleur
-    de série ; rangement en lignes, `marge_px` autour de chaque rectangle."""
+    de série ; rangement en lignes, `marge_px` autour de chaque rectangle. A04 : boîtiers de jeux (région par case,
+    comme les mangas) et une région carrée par face de pochette posée de face (`densite_faces_px_m`)."""
     sa = style()["atlas"]
     W, H = sa["taille_px"]
     d, mg, ps = sa["densite_px_m"], sa["marge_px"], sa["pastille_px"]
     rects, pastilles = [], []
     for o in maison.petits_objets(nom):
-        if o["type"] not in ("vinyles", "mangas"):
+        if o["type"] not in ("vinyles", "mangas", "jeux", "pochettes"):
             continue
         md = style()["modeles"][o["type"]]
-        haut = md["pochette"] if o["type"] == "vinyles" else md["tome"][2]
-        for case, (a, b), elems in _rangement(nom, o):
-            larg = elems[-1][2] - elems[0][1]
-            rects.append(((o["nom"], case), math.ceil(larg * d), math.ceil(haut * d)))
+        if o["type"] == "pochettes":
+            cote = math.ceil(md["taille"] * sa["densite_faces_px_m"])
+            rects += [((o["nom"], f"face_{k}"), cote, cote) for k in range(len(o["faces"]))]
+        else:
+            haut = md["pochette"] if o["type"] == "vinyles" else md["tome"][2]
+            for case, (a, b), elems in _rangement(nom, o):
+                larg = elems[-1][2] - elems[0][1]
+                rects.append(((o["nom"], case), math.ceil(larg * d), math.ceil(haut * d)))
         for k in sorted(o.get("couleurs_annexes", {})):
             pastilles.append(((o["nom"], k), o["couleurs_annexes"][k]))
         if o["type"] == "mangas":
@@ -496,6 +584,8 @@ def _ranges(nom, o, md, hauteur, profondeur, retrait):
             y0 = a[1] + retrait + recul
             if o["type"] == "vinyles":
                 dessus, cote = _uv_pastille(at, (o["nom"], "carton")), _uv_pastille(at, (o["nom"], "couverture"))
+            elif o["type"] == "jeux":                    # A04 : dessus et côtés du bloc = plastique du boîtier
+                dessus = cote = _uv_pastille(at, (o["nom"], "boitier"))
             else:
                 dessus, cote = _uv_pastille(at, (o["nom"], "pages")), _uv_pastille(at, (o["nom"], couleur))
             uv = {"cote_0": _uv_rect(at, u0, ry, u1, ry + rh), "haut": dessus, "bas": dessus, "cote_2": dessus,
@@ -516,6 +606,243 @@ def _mangas(nom, o, md):
     return {"parties": _ranges(nom, o, md, t[2], t[1], md["retrait"]), "appuis": [], "infos": {}}
 
 
+@_type("jeux")
+def _jeux(nom, o, md):
+    """A04 : boîtiers de jeux debout dans une case (rangés comme les mangas, un pavé par série)."""
+    t = md["tome"]
+    return {"parties": _ranges(nom, o, md, t[2], t[1], md["retrait"]), "appuis": [], "infos": {}}
+
+
+def _objet(nom, nm):
+    o = next((x for x in maison.petits_objets(nom) if x["nom"] == nm), None)
+    if o is None:
+        raise ValueError(f"{nom} : objet {nm} absent")
+    return o
+
+
+def _fenetre(nom, o):
+    f = next((x for x in maison.ouvertures(nom) if x["nom"] == o["fenetre"]), None)
+    if f is None:
+        raise ValueError(f"{nom} : {o['nom']} : fenêtre {o['fenetre']} absente")
+    return f
+
+
+def _rx(x0, x1, z0, z1, c0, c1, mat, sans_bas=False):
+    """Pavé dessiné dans le plan du mur (a = x, b = z) et extrudé vers la pièce (c de c0 à c1 -> y de -c0 à -c1) :
+    sans_bas = sans la face côté mur (c0)."""
+    return _prisme(None, _rect(x0, z0, x1, z1), c0, c1, mat, rot=rotation(90.0, 0.0, 0.0), sans_bas=sans_bas)
+
+
+@_type("tringle")
+def _tringle(nom, o, md):
+    """A04 : tringle (repère du nœud : origine sur le mur au centre de la fenêtre, à la hauteur de l'axe ; x le long
+    du mur, -y vers la pièce) : barre à `segments` côtés, deux supports (platine murale sans face arrière, bras)."""
+    f = _fenetre(nom, o)
+    dm = style()["decalage_mur"]
+    r = md["diametre"] / 2
+    yc = -(md["decollement"] - dm)                       # axe à `decollement` de la face du mur
+    t0 = f["centre"] - o["position"][0]
+    L = f["largeur"] + 2 * md["depassement"]
+    barre = _cylindre("barre", r, L, md["segments"], (t0 - L / 2, yc, 0.0), "noir_satine", rot=rotation(0.0, 90.0, 0.0))
+    p = [barre]
+    pw, pe, ph = md["supports"]["platine"]
+    b = md["supports"]["bras"]
+    for i, t in enumerate(md["supports"]["t"]):
+        x = t0 + t
+        pl = _rx(x - pw / 2, x + pw / 2, -ph / 2, ph / 2, 0.0, pe, "noir_satine", sans_bas=True)
+        pl["cle"] = f"platine_{i}"
+        p.append(pl)
+        p.append(_boite(f"bras_{i}", (x - b / 2, yc, -b / 2), (x + b / 2, -pe, b / 2), "noir_satine"))
+    return {"parties": p, "appuis": [], "infos": {"axe_y": yc, "rayon": r}}
+
+
+def _profil_pli(xa, xb, n, plis, a, yb):
+    """Profil d'un pan : n + 1 points de xa à xb (x croissant), creux (y = yb) aux bords et tous les 1 / plis,
+    crêtes à yb - 2a."""
+    return [(xa + (xb - xa) * i / n, yb - a * (1 - math.cos(2 * math.pi * plis * i / n))) for i in range(n + 1)]
+
+
+def _longueur(profil):
+    return sum(math.dist(profil[i], profil[i + 1]) for i in range(len(profil) - 1))
+
+
+@_type("rideaux")
+def _rideaux(nom, o, md):
+    """A04 : deux pans de lin pendus devant la tringle (repère du nœud = celui de la tringle). Forme de base =
+    ouverts ; `etats["ferme"]` de chaque pan = mêmes sommets, fermés (morph target). Même longueur de tissu dans
+    les deux états : l'amplitude des plis ouverts est recalculée (dichotomie)."""
+    tr = _objet(nom, o["support"]["objet"])
+    mt = style()["modeles"]["tringle"]
+    f = _fenetre(nom, o)
+    dm = style()["decalage_mur"]
+    p = maison.piece(nom)
+    t0 = f["centre"] - tr["position"][0]
+    avant = mt["diametre"] / 2 * max(-math.sin(2 * math.pi * k / mt["segments"]) for k in range(mt["segments"]))
+    yb = -(mt["decollement"] - dm) - avant - md["jeu_tringle"]          # dos des plis, devant la tringle
+    z0 = p["sol_z"] + md["bas_sol"] - tr["position"][1]
+    z1 = mt["diametre"] / 2                                                     # haut de la tringle
+    n = md["plis"] * md["points_par_pli"]
+    ext = f["largeur"] / 2 + md["debord_fenetre"]
+    rc = md["recouvrement"] / 2
+    ac = md["amplitude_ferme"]
+    # pan sud (x < 0) : bord extérieur en t0 - ext ; pan nord (x > 0) : bord extérieur en t0 + ext
+    fermes = {"sud": _profil_pli(t0 - ext, t0 + rc, n, md["plis"], ac, yb),
+              "nord": _profil_pli(t0 - rc, t0 + ext, n, md["plis"], ac, yb)}
+    longueur = _longueur(fermes["sud"])
+    lo = md["largeur_ouvert"]
+
+    def ouvert(cote, a):
+        if cote == "sud":
+            return _profil_pli(t0 - ext, t0 - ext + lo, n, md["plis"], a, yb)
+        return _profil_pli(t0 + ext - lo, t0 + ext, n, md["plis"], a, yb)
+    a0, a1 = ac, 1.0
+    for _ in range(80):
+        am = (a0 + a1) / 2
+        a0, a1 = (am, a1) if _longueur(ouvert("sud", am)) < longueur else (a0, am)
+    ao = (a0 + a1) / 2
+    # recouvrement fermé : le pan nord passe devant le pan sud (avancé, puis rampe vers sa ligne)
+    avance = 2 * ac + md["ecart_recouvrement"]
+    x_plein = t0 + rc + md["ecart_recouvrement"]                   # au-delà du bord du pan sud
+    x_fin = x_plein + md["rampe_recouvrement"]
+    fermes["nord"] = [(x, y - avance * min(1.0, max(0.0, (x_fin - x) / (x_fin - x_plein)))) for x, y in fermes["nord"]]
+    parties = []
+    for cote in ("sud", "nord"):
+        po = _nappe(f"pan_{cote}", ouvert(cote, ao), z0, z1, "lin")
+        pf = _nappe(f"pan_{cote}", fermes[cote], z0, z1, "lin")
+        po["etats"] = {md["morph"]: {"sommets": pf["sommets"], "sat": pf["sat"], "convexes": pf["convexes"]}}
+        parties.append(po)
+    return {"parties": parties, "appuis": [],
+            "infos": {"amplitude_ouvert": ao, "amplitude_ferme": ac, "longueur_tissu": longueur, "dos_y": yb,
+                      "haut_z": z1, "bas_z": z0}}
+
+
+@_type("affiche")
+def _affiche(nom, o, md):
+    """A04 : cadre noir (quatre baguettes sans face arrière, nœud principal) et image (nœud « image »,
+    quadrilatère UV 0-1 en retrait derrière la face du cadre). Repère : origine sur le mur au milieu du bas du
+    cadre, -y vers la pièce."""
+    w, h = md["image"]
+    rw, rh = md["ratio"]
+    if abs(w / h - rw / rh) > 1e-9:
+        raise ValueError(f"{o['nom']} : image {w} × {h} m hors du rapport {rw}:{rh}")
+    c, e = md["cadre_face"], md["cadre_ep"]
+    W, H = w + 2 * c, h + 2 * c
+    p = []
+    for cle, (x0, z0, x1, z1) in (("cadre_g", (-W / 2, 0.0, -w / 2, H)), ("cadre_d", (w / 2, 0.0, W / 2, H)),
+                                  ("cadre_b", (-w / 2, 0.0, w / 2, c)), ("cadre_h", (-w / 2, H - c, w / 2, H))):
+        q = _rx(x0, x1, z0, z1, 0.0, e, "noir_cadre", sans_bas=True)
+        q["cle"] = cle
+        p.append(q)
+    yi = -(e - md["retrait_image"])
+    img = _quad("image", [(-w / 2, yi, c), (w / 2, yi, c), (w / 2, yi, c + h), (-w / 2, yi, c + h)], f"image_{o['nom']}",
+                [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+    img["noeud"] = "image"
+    p.append(img)
+    return {"parties": p, "appuis": [],
+            "infos": {"image": {"largeur_m": w, "hauteur_m": h, "ratio": f"{rw}:{rh}", "image_px": list(md["image_px"])}}}
+
+
+@_type("plante")
+def _plante(nom, o, md):
+    """A04 : plante basse : pot (tronc de cône, bord, terreau) et feuilles arquées en volumes opaques (une pièce
+    par feuille, 10 sommets, 16 triangles ; trois convexes pour les contrôles). Tirage à graine fixe."""
+    rng = random.Random(o["graine"])
+    pt, bd, te, fe = md["pot"], md["bord"], md["terre"], md["feuilles"]
+    seg = pt["segments"]
+    zb = pt["hauteur"]
+    zt = zb + bd["hauteur"]
+    p = [_tronc("pot", pt["rayon_bas"], pt["rayon_haut"], 0.0, zb, seg, "terre_cuite", sans_bas=True),
+         _tronc("bord", bd["rayon"], bd["rayon"], zb, zt, seg, "terre_cuite", sans_bas=True)]
+    rt = bd["rayon"] - te["retrait"]
+    zs = zt + te["epaisseur"]
+    p.append(_tronc("terre", rt, rt, zt, zs, seg, "terre", sans_bas=True))
+    nb = fe["nombre"]
+    claires = set(rng.sample(range(nb), round(fe["claires"] * nb)))
+    for k in range(nb):
+        psi = 2 * math.pi * (k + rng.uniform(-fe["dispersion_azimut"], fe["dispersion_azimut"])) / nb
+        L = rng.uniform(*fe["longueur"])
+        w = rng.uniform(*fe["largeur"])
+        phi0 = math.radians(rng.uniform(*fe["elevation_deg"]))
+        c = math.radians(rng.uniform(*fe["courbure_deg"]))
+        rb = rng.uniform(0.0, fe["rayon_base"])
+        h = (math.cos(psi), math.sin(psi), 0.0)
+        lat = (-math.sin(psi), math.cos(psi), 0.0)
+        base = (rb * math.cos(psi), rb * math.sin(psi), zs)
+
+        def point(t):
+            dh = (math.sin(phi0) - math.sin(phi0 - c * t)) / c
+            dz = (math.cos(phi0 - c * t) - math.cos(phi0)) / c
+            return _add(base, _add(_mul(h, L * dh), (0.0, 0.0, L * dz)))
+
+        def section(t, lw):
+            ph = phi0 - c * t
+            tg = (math.cos(ph) * h[0], math.cos(ph) * h[1], math.sin(ph))
+            nm = _unit(_cross(lat, tg))                 # normale de la feuille (vers le haut)
+            q = point(t)
+            return [_add(q, _mul(lat, lw * w / 2)), _add(q, _mul(nm, fe["epaisseur"] / 2)),
+                    _add(q, _mul(lat, -lw * w / 2)), _add(q, _mul(nm, -fe["epaisseur"] / 2))]
+        s1 = section(fe["sections"][0], fe["largeurs_sections"][0])
+        s2 = section(fe["sections"][1], fe["largeurs_sections"][1])
+        bout = point(1.0)
+        som = [base] + s1 + s2 + [bout]
+        # trois morceaux convexes (base -> s1, s1 -> s2, s2 -> pointe) ; faces orientées vers l'extérieur du morceau
+        morceaux = [([0] + [1 + i for i in range(4)], [(0, 1 + i, 1 + (i + 1) % 4) for i in range(4)]),
+                    (list(range(1, 9)), [(1 + i, 1 + (i + 1) % 4, 5 + (i + 1) % 4, 5 + i) for i in range(4)]),
+                    ([5 + i for i in range(4)] + [9], [(5 + i, 5 + (i + 1) % 4, 9) for i in range(4)])]
+        orient = []
+        for idx, fs in morceaux:
+            ctr = _mul(tuple(sum(som[i][j] for i in idx) for j in range(3)), 1.0 / len(idx))
+            for fc in fs:
+                v = [som[i] for i in fc]
+                nf = _cross(_sub(v[1], v[0]), _sub(v[2], v[0]))
+                orient.append(tuple(reversed(fc)) if _dot(nf, _sub(v[0], ctr)) < 0 else fc)
+        mat = "feuille_claire" if k in claires else "feuille"
+        conv = [_sat_poly([base] + s1, [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (1, 2, 3, 4)]),
+                _sat_poly(s1 + s2, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (0, 1, 2, 3), (4, 5, 6, 7)]),
+                _sat_poly(s2 + [bout], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (0, 1, 2, 3)])]
+        p.append({"cle": f"feuille_{k}", "sommets": som, "faces": [(f"f{i}", fc) for i, fc in enumerate(orient)],
+                  "mat": mat, "uv": {}, "sat": _sat_poly(som, orient), "convexes": conv, "noeud": None})
+    haut = max(v[2] for q in p for v in q["sommets"])
+    if haut > md["hauteur_max"] + EPS:
+        raise ValueError(f"{o['nom']} : plante de {haut:.3f} m (au plus {md['hauteur_max']} m)")
+    return {"parties": p, "appuis": [], "infos": {"hauteur": haut}}
+
+
+def _distance_mur(nom, o, mur):
+    """Distance (m) de l'origine d'un objet à la face intérieure du mur `mur`, le long de +y local (le dos de
+    l'objet doit être tourné vers ce mur)."""
+    (x, y, _), rot = _pose(nom, o)
+    p = maison.piece(nom)
+    attendu = {"ouest": 90.0, "nord": 0.0}[mur]
+    if abs((rot - attendu + 180) % 360 - 180) > 1e-9:
+        raise ValueError(f"{o['nom']} : contre le mur {mur} avec rotation {rot}° (attendu {attendu}°)")
+    return x - p["x"][0] if mur == "ouest" else p["y"][1] - y
+
+
+@_type("pochettes")
+def _pochettes(nom, o, md):
+    """A04 : pochettes posées de face sur le dessus d'un meuble, adossées au mur `contre` : la première touche le
+    mur par son arête haute (à decalage_mur), chaque suivante s'appuie sur la face avant de la précédente ; toutes
+    inclinées en arrière de inclinaison_deg, l'arête basse arrière sur le meuble. Face avant (-y) dans l'atlas."""
+    at = atlas(nom)
+    S, e = md["taille"], md["epaisseur"]
+    th = math.radians(md["inclinaison_deg"])
+    d = _distance_mur(nom, o, o["contre"]) - style()["decalage_mur"]
+    rt = rotation(-md["inclinaison_deg"], 0.0, 0.0)
+    y0 = d - S * math.sin(th)
+    tranche = _uv_pastille(at, (o["nom"], "tranche"))
+    p, contacts = [], []
+    for k, dx in enumerate(md["decalages"][:len(o["faces"])]):
+        x, y, w_, h_ = at["regions"][(o["nom"], f"face_{k}")]
+        uv = {"cote_0": _uv_rect(at, x, y, x + w_, y + h_), "haut": tranche, "bas": tranche, "cote_1": tranche,
+              "cote_2": tranche, "cote_3": tranche}
+        q = _boite(f"pochette_{k}", (dx - S / 2, -e, 0.0), (dx + S / 2, 0.0, S), "atlas", uv=uv)
+        _transformer([q], rt, (0.0, y0 - k * e / math.cos(th), 0.0))
+        p.append(q)
+        contacts.append((q["cle"], ("mur", o["contre"]) if k == 0 else ("piece", f"pochette_{k - 1}")))
+    return {"parties": p, "appuis": [], "infos": {"contacts": contacts}}
+
+
 # ====================================================================== nœuds d'une pièce (pur)
 
 def _pose(nom, o):
@@ -523,6 +850,16 @@ def _pose(nom, o):
     sup = o["support"]
     if sup["type"] == "sol":
         return (o["position"][0], o["position"][1], maison.piece(nom)["sol_z"]), float(o.get("rotation_deg", 0.0))
+    if sup["type"] == "mur":                 # A04 : position = [t le long du mur, z] ; dos tourné vers le mur
+        p, dm = maison.piece(nom), style()["decalage_mur"]
+        t, z = o["position"]
+        if sup["mur"] == "ouest":
+            return (p["x"][0] + dm, t, z), 90.0
+        if sup["mur"] == "nord":
+            return (t, p["y"][1] - dm, z), 0.0
+        raise ValueError(f"{nom} : {o['nom']} : mur {sup['mur']} (nord ou ouest)")
+    if sup["type"] == "tringle":             # A04 : rideaux : repère de leur tringle
+        return _pose(nom, _objet(nom, sup["objet"]))
     m = _meuble(nom, sup["meuble"])
     if sup["type"] == "meuble":
         return (o["position"][0], o["position"][1], m["emprise"][1][2]), float(o.get("rotation_deg", 0.0))
@@ -531,15 +868,20 @@ def _pose(nom, o):
     raise ValueError(f"{nom} : {o['nom']} : support {sup['type']} inconnu")
 
 
-def noeuds(nom):
+def noeuds(nom, etat=None):
     """Nœuds des petits objets d'une pièce : {nom court du nœud: {objet (entrée de maison.json), cle (None = nœud
     principal), origine, rotation_deg, parties (repère du nœud), monde (pièces dans le repère de la pièce),
-    appuis, infos}}."""
+    appuis, infos}}. A04 : `etat` (par exemple « ferme ») : les pièces qui ont cet état (`etats`, rideaux) sont
+    prises dans cet état (contrôles) ; None = forme de base (ouverts), celle du maillage exporté."""
     res = {}
     for o in maison.petits_objets(nom):
         if o["type"] not in _TYPES:
             raise ValueError(f"{nom} : type de petit objet inconnu : {o['type']}")
         r = _TYPES[o["type"]](nom, o, style()["modeles"][o["type"]])
+        if etat is not None:
+            for q in r["parties"]:
+                if etat in q.get("etats", {}):
+                    q.update(q["etats"][etat])
         origine, rot = _pose(nom, o)
         rz = rotation(0.0, 0.0, rot)
         cles = {p["noeud"] for p in r["parties"]}
@@ -547,7 +889,7 @@ def noeuds(nom):
             nn = o["nom"] if cle is None else o["noeuds"][cle]
             ps = [p for p in r["parties"] if p["noeud"] == cle]
             monde = _transformer([{"sommets": list(p["sommets"]), "sat": p["sat"], "cle": p["cle"], "mat": p["mat"],
-                                   "faces": p["faces"]} for p in ps], rz, origine)
+                                   "faces": p["faces"], "convexes": p.get("convexes")} for p in ps], rz, origine)
             res[nn] = {"objet": o, "cle": cle, "origine": origine, "rotation_deg": rot, "parties": ps, "monde": monde,
                        "appuis": r["appuis"] if cle is None else [], "infos": r["infos"] if cle is None else {}}
     return res
@@ -563,9 +905,11 @@ def extras(nom, nn, n):
     """Extras glTF d'un nœud de petit objet (contrat v2, CONVENTIONS §5)."""
     o = n["objet"]
     a, b = boite(n["parties"])
+    sup = o["support"]
+    cible = sup.get("meuble") or sup.get("mur") or sup.get("objet")
     ex = {"petit_objet": True, "objet": o["nom"], "type": o["type"] if n["cle"] is None else f"{o['type']}_{n['cle']}",
           "dimensions": [round(b[i] - a[i], 4) for i in range(3)],
-          "support": o["support"]["type"] + (f":{o['support']['meuble']}" if "meuble" in o["support"] else "")}
+          "support": sup["type"] + (f":{cible}" if cible else "")}
     if o.get("zone_clic"):
         ex["zone_clic"] = o["zone_clic"]
     if n["cle"] == "dalle":
@@ -576,6 +920,18 @@ def extras(nom, nn, n):
                    "uv": "TEXCOORD_0 : u de 0 à 1 de gauche à droite vu de face ; glTF : v = 0 en HAUT, 1 en bas"})
     if n["cle"] == "couvercle":
         ex["vitre"] = True
+    if n["cle"] == "image":                  # A04 : image d'affiche, remplacée par l'application (P04)
+        e = _TYPES[o["type"]](nom, o, style()["modeles"][o["type"]])["infos"]["image"]
+        ex.update({"affiche": True, "largeur_m": e["largeur_m"], "hauteur_m": e["hauteur_m"], "ratio": e["ratio"],
+                   "image_px": e["image_px"], "image": f"{nom}_{o['nom']}",
+                   "normale_gltf": [round(v, 6) + 0.0 for v in maison.vers_gltf(*_normale_dalle(n))],
+                   "uv": "TEXCOORD_0 : u de 0 à 1 de gauche à droite vu de face ; glTF : v = 0 en HAUT, 1 en bas"})
+    if o["type"] == "affiche" and n["cle"] is None:
+        ex["image_noeud"] = f"{nom}__{o['noeuds']['image']}"
+    if o["type"] == "rideaux":               # A04 : deux états dans un maillage (forme de base + morph target)
+        md = style()["modeles"]["rideaux"]
+        ex.update({"rideau": True, "etat_defaut": md["etats"]["defaut"], "morph": md["morph"],
+                   "jour": md["etats"]["jour"], "nuit": md["etats"]["nuit"]})
     return ex
 
 
@@ -717,7 +1073,10 @@ def _rayon_convexe(p, d, c):
 
 
 def _echantillons(parties, d, pas, cos_min):
-    """Points tirés tous les `pas` m sur les faces tournées vers la direction d (cosinus > cos_min)."""
+    """Points tirés tous les `pas` m sur les faces tournées vers la direction d (cosinus > cos_min). A04 : rangées
+    parallèles au plus long côté de chaque triangle, espacées de `pas` sur sa hauteur, un point tous les `pas` le
+    long de chaque rangée : ≈ aire / pas² points (A03 : grille de m × m d'après le plus long côté, 2,45² / pas²
+    points pour une bande de pli de rideau de 2,45 m × 1 cm)."""
     pts = []
     for p in parties:
         for cle, f in p["faces"]:
@@ -728,14 +1087,20 @@ def _echantillons(parties, d, pas, cos_min):
             if _dot(_unit(n), d) <= cos_min:
                 continue
             for k in range(1, len(v) - 1):                 # éventail de triangles
-                a, b, c = v[0], v[k], v[k + 1]
-                lg = max(math.dist(a, b), math.dist(b, c), math.dist(c, a))
-                m = max(1, math.ceil(lg / pas))
-                for i in range(m):
-                    for j in range(m - i):
-                        u, w = (i + 1 / 3) / m, (j + 1 / 3) / m
-                        if u + w <= 1:
-                            pts.append(_add(a, _add(_mul(_sub(b, a), u), _mul(_sub(c, a), w))))
+                tri = (v[0], v[k], v[k + 1])
+                i0 = max(range(3), key=lambda i: math.dist(tri[i], tri[(i + 1) % 3]))
+                a, b, c = tri[i0], tri[(i0 + 1) % 3], tri[(i0 + 2) % 3]      # a-b = plus long côté, c opposé
+                lab = math.dist(a, b)
+                if lab < 1e-12:
+                    continue
+                h = math.sqrt(_dot(_cross(_sub(b, a), _sub(c, a)), _cross(_sub(b, a), _sub(c, a)))) / lab
+                mh = max(1, math.ceil(h / pas))
+                for j in range(mh):
+                    w = (j + 0.5) / mh
+                    pa, pb = _add(a, _mul(_sub(c, a), w)), _add(b, _mul(_sub(c, b), w))
+                    m = max(1, math.ceil((1 - w) * lab / pas))
+                    for i in range(m):
+                        pts.append(_add(pa, _mul(_sub(pb, pa), (i + 0.5) / m)))
     return pts
 
 
@@ -744,30 +1109,32 @@ def _obstacles_vue(nom, ns):
     for nn, n in ns.items():
         if n["cle"] in ("couvercle", "dalle"):
             continue
-        obstacles += [(nn, _prepare(p["sat"])) for p in n["monde"]]
+        obstacles += [(nn, _prepare(c)) for p in n["monde"] for c in _convexes(p)]
     return obstacles
 
 
-def points_visibles(nom, nn, cles=None, ns=None):
+def points_visibles(nom, nn, cles=None, ns=None, pas=None):
     """Points visibles depuis la caméra des faces tournées vers elle des pièces `cles` (toutes si None) d'un nœud
     (mesure des teintes dans les aperçus). Les autres pièces du même nœud masquent aussi (la plaque et les micros
-    posés sur le corps de la guitare)."""
+    posés sur le corps de la guitare). `pas` : pas d'échantillonnage (A04 : mesures dans les aperçus à
+    controle.pas_mesure, plusieurs points par pixel ; défaut controle.pas_visibilite)."""
     ns = ns or noeuds(nom)
     sc = style()["controle"]
     c = maison.camera_piece(nom)
     d, _ = maison.vers_camera(c["azimut_deg"], c["elevation_deg"])
     mesurees = [q for q in ns[nn]["monde"] if cles is None or q["cle"] in cles]
     obstacles = [(on, c_) for on, c_ in _obstacles_vue(nom, ns) if on != nn]
-    obstacles += [(nn, _prepare(q["sat"])) for q in ns[nn]["monde"] if not any(q is m for m in mesurees)]
-    pts = _echantillons(mesurees, d, sc["pas_visibilite"], sc["face_camera_min"])
+    obstacles += [(nn, _prepare(c)) for q in ns[nn]["monde"] if not any(q is m for m in mesurees) for c in _convexes(q)]
+    pts = _echantillons(mesurees, d, pas or sc["pas_visibilite"], sc["face_camera_min"])
     return [p for p in pts if not any(_rayon_convexe(_add(p, _mul(d, 1e-4)), d, c_) is not None
                                       for _, c_ in obstacles)]
 
 
-def visibilite(nom, ns=None):
+def visibilite(nom, ns=None, sans=()):
     """Part visible (information) de chaque nœud depuis la caméra de la pièce : points des faces tournées vers la
     caméra, rayon orthographique vers elle arrêté par un pavé de meuble ou une pièce opaque d'un autre nœud
-    (couvercle fumé et dalle exclus des obstacles). {nœud: (visibles, total, {obstacle: nombre})}."""
+    (couvercle fumé et dalle exclus des obstacles). {nœud: (visibles, total, {obstacle: nombre})}. `sans` : nœuds
+    non mesurés (A04 : rideaux, grande surface d'information seulement ; ils restent des obstacles)."""
     ns = ns or noeuds(nom)
     sc = style()["controle"]
     c = maison.camera_piece(nom)
@@ -775,7 +1142,7 @@ def visibilite(nom, ns=None):
     obstacles = _obstacles_vue(nom, ns)
     res = {}
     for nn, n in ns.items():
-        if n["cle"] == "couvercle":
+        if n["cle"] == "couvercle" or nn in sans:
             continue
         pts = _echantillons(n["monde"], d, sc["pas_visibilite"], sc["face_camera_min"])
         vus, caches = 0, {}
@@ -795,6 +1162,232 @@ def _dist_point_rect(p, r):
     dx = max(r[0][0] - p[0], 0.0, p[0] - r[1][0])
     dy = max(r[0][1] - p[1], 0.0, p[1] - r[1][1])
     return math.hypot(dx, dy)
+
+
+def _dist_mur(nom, mur, v):
+    """Distance d'un point à la face intérieure d'un mur de fond (positive dans la pièce)."""
+    p = maison.piece(nom)
+    if mur == "ouest":
+        return v[0] - p["x"][0]
+    if mur == "nord":
+        return p["y"][1] - v[1]
+    raise ValueError(f"mur {mur}")
+
+
+def _dist_boites(a, b):
+    return math.sqrt(sum(max(0.0, a[0][i] - b[1][i], b[0][i] - a[1][i]) ** 2 for i in range(3)))
+
+
+def _sep_min(qs_a, qs_b):
+    """Plus petite séparation (séparation d'axes) entre deux listes de pièces (leurs convexes), boîtes voisines."""
+    pire = math.inf
+    for qa in qs_a:
+        for ca in _convexes(qa):
+            ba = _boite_sat(ca)
+            for qb in qs_b:
+                for cb in _convexes(qb):
+                    if _se_touchent(ba, _boite_sat(cb), marge=0.01):
+                        pire = min(pire, _separation(ca, cb))
+    return pire
+
+
+def _pose_mur(nom, o, groupe, ns, tol):
+    """A04 : pose des objets accrochés : support « mur » (dos à decalage_mur de la face intérieure du mur, dans le
+    mur ; tringle : axe au-dessus de la fenêtre, décollement, centrage) et « tringle » (rideaux : dos des plis
+    devant la barre, haut = haut de la barre, bas à bas_sol du sol, dans chaque état)."""
+    p = maison.piece(nom)
+    lignes, ok = [], True
+    a, b = boite(groupe)
+    sup = o["support"]
+    hm = maison.style()["mur"]["hauteur"]
+    if sup["type"] == "mur":
+        mur = sup["mur"]
+        d = min(_dist_mur(nom, mur, v) for v in [v for q in groupe for v in q["sommets"]])
+        t0, t1 = (a[1], b[1]) if mur == "ouest" else (a[0], b[0])
+        lim = p["y"] if mur == "ouest" else p["x"]
+        dedans = lim[0] - EPS <= t0 and t1 <= lim[1] + EPS and p["sol_z"] - EPS <= a[2] and b[2] <= p["sol_z"] + hm
+        bon = -EPS <= d <= tol + EPS and dedans
+        lignes.append(f"boîte X {a[0]:+.3f} … {b[0]:+.3f}, Y {a[1]:+.3f} … {b[1]:+.3f}, Z {a[2]:.4f} … {b[2]:.3f} · dos à "
+                      f"{d * 1000:+.3f} mm de la face intérieure du mur {mur} (0 à {tol * 1000:g} mm) · dans le mur {mur} : "
+                      f"{'OK' if dedans else 'NON'} -> {'OK' if bon else 'ERREUR'}")
+        ok &= bon
+        if o["type"] == "tringle":
+            md = style()["modeles"]["tringle"]
+            f = _fenetre(nom, o)
+            barre = next(q for q in groupe if q["cle"] == "barre")
+            ba, bb = boite([barre])
+            axe = tuple((ba[i] + bb[i]) / 2 for i in range(3))
+            haut_f = p["sol_z"] + f["allege"] + f["hauteur"]
+            e1 = axe[2] - haut_f - md["au_dessus_fenetre"]
+            dec = _dist_mur(nom, mur, axe)
+            e2 = dec - md["decollement"]
+            e3 = (axe[1] if mur == "ouest" else axe[0]) - f["centre"]
+            bon = max(abs(e1), abs(e2), abs(e3)) <= tol
+            lignes.append(f"axe à z {axe[2]:.4f} m, {axe[2] - haut_f:.4f} m au-dessus du haut de la fenêtre ({haut_f:.2f} m ; "
+                          f"attendu {md['au_dessus_fenetre']:g}) · à {dec:.4f} m du mur (attendu {md['decollement']:g}) · "
+                          f"centre à {e3 * 1000:+.3f} mm du centre de la fenêtre · longueur {bb[1] - ba[1] if mur == 'ouest' else bb[0] - ba[0]:.3f} m "
+                          f"-> {'OK' if bon else 'ERREUR'}")
+            ok &= bon
+        return lignes, ok
+    # rideaux pendus à la tringle : dans chaque état
+    md = style()["modeles"][o["type"]]
+    tr = sup["objet"]
+    for etat in [None] + [md["morph"]]:
+        nsx = ns if etat is None else noeuds(nom, etat)
+        rid = [q for k, v in nsx.items() if v["objet"]["nom"] == o["nom"] for q in v["monde"]]
+        barre = [q for k, v in nsx.items() if v["objet"]["nom"] == tr for q in v["monde"] if q["cle"] == "barre"]
+        ra, rb = boite(rid)
+        _, bb = boite(barre)
+        sep = _sep_min(rid, barre)
+        e_haut = rb[2] - bb[2]
+        e_bas = ra[2] - (p["sol_z"] + md["bas_sol"])
+        bon = -PENETRATION_MAX <= sep <= tol + EPS and abs(e_haut) <= tol and abs(e_bas) <= tol
+        nom_etat = md["etats"]["defaut"] if etat is None else etat
+        lignes.append(f"{nom_etat} : boîte X {ra[0]:+.3f} … {rb[0]:+.3f}, Y {ra[1]:+.3f} … {rb[1]:+.3f}, Z {ra[2]:.4f} … "
+                      f"{rb[2]:.4f} · dos des plis à {sep * 1000:+.3f} mm de la barre (0 à {tol * 1000:g} mm) · haut à "
+                      f"{e_haut * 1000:+.3f} mm du haut de la barre · bas à {(ra[2] - p['sol_z']) * 1000:.1f} mm du sol "
+                      f"(attendu {md['bas_sol'] * 1000:g} ± {tol * 1000:g}) -> {'OK' if bon else 'ERREUR'}")
+        ok &= bon
+    return lignes, ok
+
+
+def _volumes(nom, ns, etat):
+    """Aucun volume commun (séparation d'axes sur les convexes) entre pièces de nœuds différents, avec les pavés
+    des meubles et les boîtes de la structure ; `etat` : état des pièces à deux états (None = forme de base)."""
+    st = structure(nom)
+    autres = [(f"meuble {nm}", _sat_boite(q["monde"])) for nm, (_, ps) in meubles.parties_monde(nom).items() for q in ps]
+    autres += [(f"structure {k}", _sat_boite(bx)) for k, bx in st.items()]
+    pieces_ = [(nn, n["objet"]["nom"], q, c) for nn, n in ns.items() for q in n["monde"] for c in _convexes(q)]
+    pire, paires, contacts = (math.inf, None), 0, set()
+    for i, (na, oa, qa, ca) in enumerate(pieces_):
+        ba = _boite_sat(ca)
+        cand = [(f"{nb} {qb['cle']}", cb) for nb, ob, qb, cb in pieces_[i + 1:] if nb != na and
+                not (oa == ob and qa["mat"] == "couvercle" or oa == ob and qb["mat"] == "couvercle")] + autres
+        for qui, s_ in cand:
+            if not _se_touchent(ba, _boite_sat(s_)):
+                continue
+            paires += 1
+            sep = _separation(ca, s_)
+            if sep < pire[0]:
+                pire = (sep, f"{na} {qa['cle']} / {qui}")
+            if sep <= 1e-6:
+                contacts.add(f"{na} / {qui if qui.startswith(('meuble', 'structure')) else qui.split(' ')[0]}")
+    bon = pire[0] >= -PENETRATION_MAX
+    quand = "" if etat is None else f" (état « {etat} » des pièces à deux états)"
+    if etat is None and any(q.get("etats") for n in ns.values() for q in n["parties"]):
+        quand = " (forme de base)"
+    return [f"aucun volume commun{quand} : {len(pieces_)} convexes d'objets, {len(autres)} pavés de meubles et boîtes de "
+            f"structure, {paires} paires voisines testées (séparation d'axes) ; plus petite séparation "
+            f"{pire[0] * 1000:+.3f} mm ({pire[1]}) -> {'OK' if bon else 'ERREUR'} (enfoncement toléré "
+            f"{PENETRATION_MAX * 1000:g} mm) ; contacts francs : {sorted(contacts)}"], bon
+
+
+def _rideaux_controles(nom, ns, etats):
+    """A04 : rideaux, dans chaque état : les deux pans sans volume commun (recouvrement fermé : le pan nord devant),
+    jeu avec les meubles ≥ jeu_meubles_min (ouverts et fermés), part de la vitre couverte (projection sur le mur)."""
+    lignes, ok = [], True
+    ms = meubles.parties_monde(nom)
+    for nn, n in ns.items():
+        o = n["objet"]
+        if o["type"] != "rideaux" or n["cle"] is not None:
+            continue
+        md = style()["modeles"]["rideaux"]
+        mur = _objet(nom, o["support"]["objet"])["support"]["mur"]
+        f = next(x for x in maison.menuiseries(nom) if x["nom"] == o["fenetre"])
+        for etat in [None] + etats:
+            nsx = ns if etat is None else noeuds(nom, etat)
+            pans = nsx[nn]["monde"]
+            nom_etat = md["etats"]["defaut"] if etat is None else etat
+            # pans entre eux
+            sep = _sep_min([pans[0]], [pans[1]])
+            if sep == math.inf:                  # aucune paire à moins de 10 mm : écart des boîtes
+                sep = _dist_boites(boite([pans[0]]), boite([pans[1]]))
+            bon = sep >= -PENETRATION_MAX
+            lignes.append(f"{nn} {nom_etat} : {pans[0]['cle']} / {pans[1]['cle']} : plus petite séparation "
+                          f"{sep * 1000:+.3f} mm -> {'OK' if bon else 'ERREUR'}")
+            ok &= bon
+            # jeu avec les meubles
+            jeux_ = {}
+            for nm, (_, ps) in ms.items():
+                jeux_[nm] = min(_dist_boites(_boite_sat(c), q["monde"]) for pa in pans for c in _convexes(pa) for q in ps)
+            proches = sorted(jeux_.items(), key=lambda t: t[1])[:3]
+            bon = proches[0][1] >= md["jeu_meubles_min"] - EPS
+            lignes.append(f"{nn} {nom_etat} : jeu avec les meubles " + ", ".join(f"{k} {v * 1000:.1f} mm" for k, v in proches)
+                          + f" (au moins {md['jeu_meubles_min'] * 1000:g} mm) -> {'OK' if bon else 'ERREUR'}")
+            ok &= bon
+            # couverture de la vitre (projection sur le plan du mur : t le long du mur, z)
+            it = 1 if mur == "ouest" else 0
+            spans = sorted((min(v[it] for v in q["sommets"]), max(v[it] for v in q["sommets"]),
+                            min(v[2] for v in q["sommets"]), max(v[2] for v in q["sommets"])) for q in pans)
+            couvert = total = 0.0
+            for vt in f["vitres"]:
+                t0, t1 = min(v[it] for v in vt), max(v[it] for v in vt)
+                z0, z1 = min(v[2] for v in vt), max(v[2] for v in vt)
+                total += (t1 - t0) * (z1 - z0)
+                inter = []
+                for a0, a1, c0, c1 in spans:
+                    lo, hi = max(t0, a0), min(t1, a1)
+                    if hi > lo and c0 <= z0 + EPS and c1 >= z1 - EPS:
+                        inter.append((lo, hi))
+                inter.sort()
+                long_ = 0.0
+                cur = None
+                for lo, hi in inter:
+                    if cur is None or lo > cur[1]:
+                        if cur:
+                            long_ += cur[1] - cur[0]
+                        cur = [lo, hi]
+                    else:
+                        cur[1] = max(cur[1], hi)
+                if cur:
+                    long_ += cur[1] - cur[0]
+                couvert += long_ * (z1 - z0)
+            part = couvert / total
+            ferme = etat is not None
+            bon = part >= 1 - 1e-9 if ferme else True
+            lignes.append(f"{nn} {nom_etat} : vitre de {f['nom']} couverte à {100 * part:.1f} % ({couvert:.3f} / "
+                          f"{total:.3f} m², projection sur le mur {mur})"
+                          + (" (100 % attendu)" if ferme else " (information : part de la vitre masquée rideaux ouverts)")
+                          + f" -> {'OK' if bon else 'ERREUR'}")
+            ok &= bon
+    return lignes, ok
+
+
+def masquage(nom, ns=None):
+    """A04 : part de chaque gros meuble et de chaque objet cliquable que la déco posée au sol (plante) masque depuis
+    la caméra : points de leurs faces tournées vers la caméra visibles sans la déco et cachés par elle, sur les
+    points visibles sans elle. Seuil : `controle.masquage_max`. Renvoie (lignes, ok)."""
+    ns = ns or noeuds(nom)
+    sc = style()["controle"]
+    deco = [nn for nn, n in ns.items() if n["objet"]["type"] == "plante"]
+    if not deco:
+        return [], True
+    c = maison.camera_piece(nom)
+    d, _ = maison.vers_camera(c["azimut_deg"], c["elevation_deg"])
+    obstacles = _obstacles_vue(nom, ns)
+    plante = [(on, c_) for on, c_ in obstacles if on in deco]
+    autres = [(on, c_) for on, c_ in obstacles if on not in deco]
+    cibles = {nm: [_boite(f"{nm}_{i}", q["monde"][0], q["monde"][1], "x") for i, q in enumerate(ps)]
+              for nm, (_, ps) in meubles.parties_monde(nom).items()}
+    cibles.update({nn: n["monde"] for nn, n in ns.items() if n["objet"].get("zone_clic") and n["cle"] != "couvercle"})
+    lignes, ok, pire = [], True, (0.0, None)
+    for nm, parties in cibles.items():
+        pts = _echantillons(parties, d, sc["pas_visibilite"], sc["face_camera_min"])
+        touches = [q for q in pts if any(_rayon_convexe(_add(q, _mul(d, 1e-4)), d, c_) is not None for _, c_ in plante)]
+        if not touches:
+            continue
+        libres = [q for q in pts if not any(_rayon_convexe(_add(q, _mul(d, 1e-4)), d, c_) is not None
+                                            for on, c_ in autres if on != nm)]
+        caches = [q for q in touches if q in libres]
+        part = len(caches) / max(1, len(libres))
+        pire = max(pire, (part, nm))
+        lignes.append(f"masquage par {', '.join(deco)} : {nm} {100 * part:.1f} % ({len(caches)} / {len(libres)} points "
+                      f"visibles sans elle)")
+    bon = pire[0] <= sc["masquage_max"]
+    lignes.append(f"masquage par {', '.join(deco)} depuis la caméra : au plus {100 * pire[0]:.1f} % "
+                  f"({pire[1] or 'aucun point masqué'}) sur {len(cibles)} gros meubles et objets cliquables (au plus "
+                  f"{100 * sc['masquage_max']:g} %) -> {'OK' if bon else 'ERREUR'}")
+    return lignes, bon
 
 
 def controler(nom):
@@ -826,8 +1419,21 @@ def controler(nom):
             m = ms[sup["meuble"]]
             bas = m["emprise"][1][2]
             e = m["emprise"]
-            dedans = e[0][0] - EPS <= a[0] and b[0] <= e[1][0] + EPS and e[0][1] - EPS <= a[1] and b[1] <= e[1][1] + EPS
-            ou = f"sur le dessus de {m['nom']} (X {e[0][0]:+.3f} … {e[1][0]:+.3f}, Y {e[0][1]:+.3f} … {e[1][1]:+.3f})"
+            if o.get("contre"):                # A04 : adossé au mur : seule la base (arêtes posées) est sur le meuble
+                pts = [v for q in groupe for v in q["sommets"] if v[2] <= a[2] + tol]
+                ba, bb = boite([{"sommets": pts}])
+            else:
+                ba, bb = a, b
+            dedans = e[0][0] - EPS <= ba[0] and bb[0] <= e[1][0] + EPS and e[0][1] - EPS <= ba[1] and bb[1] <= e[1][1] + EPS
+            ou = (f"{'base ' if o.get('contre') else ''}sur le dessus de {m['nom']} (X {e[0][0]:+.3f} … {e[1][0]:+.3f}, "
+                  f"Y {e[0][1]:+.3f} … {e[1][1]:+.3f})")
+        elif sup["type"] in ("mur", "tringle"):
+            ls, bon_ = _pose_mur(nom, o, groupe, ns, tol)
+            noms = [k for k, v in ns.items() if v["objet"] is o]
+            for ligne in ls:
+                lignes.append(f"{' + '.join(noms)} ({o['type']}) : {ligne}")
+            ok &= bon_
+            continue
         else:
             m = ms[sup["meuble"]]
             cs = meubles.cases(m)
@@ -877,32 +1483,32 @@ def controler(nom):
                           f"{bas[1]:+.3f} ; {bas[2]:.4f}) à {(bas[2] - pb[2]) * 1000:+.3f} mm du dessus du {ap['sur'][1]} "
                           f"(± {tol * 1000:g} mm), au-dessus de lui : {'oui' if sous else 'NON'} -> {'OK' if bon else 'ERREUR'}")
             ok &= bon
+    # 1c. A04 : contacts déclarés (pochettes : la première contre le mur, les suivantes contre la précédente)
+    for nn, n in ns.items():
+        for cle, cible in n["infos"].get("contacts", []):
+            q = next(x for x in n["monde"] if x["cle"] == cle)
+            if cible[0] == "mur":
+                d = min(_dist_mur(nom, cible[1], v) for v in q["sommets"])
+                quoi = f"la face intérieure du mur {cible[1]}"
+            else:
+                d = _separation(q["sat"], next(x for x in n["monde"] if x["cle"] == cible[1])["sat"])
+                quoi = cible[1]
+            bon = -PENETRATION_MAX <= d <= tol
+            lignes.append(f"{nn} : {cle} appuyée contre {quoi} : écart {d * 1000:+.3f} mm (0 à {tol * 1000:g} mm) -> "
+                          f"{'OK' if bon else 'ERREUR'}")
+            ok &= bon
     # 2. aucun volume commun : entre objets, avec les meubles, avec la structure (séparation d'axes, enveloppes
-    #    convexes) ; à l'intérieur d'un objet, seulement entre ses nœuds (guitare / support : contact au berceau)
-    st = structure(nom)
-    autres = [(f"meuble {nm}", _sat_boite(q["monde"])) for nm, (_, ps) in meubles.parties_monde(nom).items() for q in ps]
-    autres += [(f"structure {k}", _sat_boite(bx)) for k, bx in st.items()]
-    pieces_ = [(nn, n["objet"]["nom"], q) for nn, n in ns.items() for q in n["monde"]]
-    pire, paires, contacts = (math.inf, None), 0, set()
-    for i, (na, oa, qa) in enumerate(pieces_):
-        ba = _boite_sat(qa["sat"])
-        cand = [(f"{nb} {qb['cle']}", qb["sat"]) for nb, ob, qb in pieces_[i + 1:] if nb != na and
-                not (oa == ob and qa["mat"] == "couvercle" or oa == ob and qb["mat"] == "couvercle")] + autres
-        for qui, s in cand:
-            if not _se_touchent(ba, _boite_sat(s)):
-                continue
-            paires += 1
-            sep = _separation(qa["sat"], s)
-            if sep < pire[0]:
-                pire = (sep, f"{na} {qa['cle']} / {qui}")
-            if sep <= 1e-6:
-                contacts.add(f"{na} / {qui if qui.startswith(('meuble', 'structure')) else qui.split(' ')[0]}")
-    bon = pire[0] >= -PENETRATION_MAX
-    lignes.append(f"aucun volume commun : {len(pieces_)} pièces d'objets, {len(autres)} pavés de meubles et boîtes de "
-                  f"structure, {paires} paires voisines testées (séparation d'axes) ; plus petite séparation "
-                  f"{pire[0] * 1000:+.3f} mm ({pire[1]}) -> {'OK' if bon else 'ERREUR'} (enfoncement toléré "
-                  f"{PENETRATION_MAX * 1000:g} mm) ; contacts francs : {sorted(contacts)}")
-    ok &= bon
+    #    convexes) ; à l'intérieur d'un objet, seulement entre ses nœuds (guitare / support : contact au berceau).
+    #    A04 : pour chaque état des pièces à deux états (rideaux ouverts, puis fermés) ; contrôles des rideaux
+    etats = sorted({e for n in ns.values() for q in n["parties"] for e in q.get("etats", {})})
+    for etat in [None] + etats:
+        ls, bon = _volumes(nom, ns if etat is None else noeuds(nom, etat), etat)
+        lignes += ls
+        ok &= bon
+    if etats:
+        ls, bon = _rideaux_controles(nom, ns, etats)
+        lignes += ls
+        ok &= bon
     # 3. objets au sol : place de la guitare, distances aux meubles (information : le seuil de passage vaut entre
     #    gros meubles), points de passage et trajets à rayon_personnage au moins
     r = sm["rayon_personnage"]
@@ -915,6 +1521,14 @@ def controler(nom):
                       + ", ".join(f"{nm} {d:.3f} m" for d, nm in proches))
         obs[f"objet {k}"] = e
     wps = {w["nom"]: w for w in maison.points_de_passage(nom)}
+    for k, e in sol.items():                   # A04 : chaque objet au sol, du côté des points de passage et trajets
+        dw, qw = min((_dist_point_rect(w["position"], e), w["nom"]) for w in wps.values())
+        dt, qt = min((meubles._distance_segment_rect(w["position"], wps[v]["position"], e), f"{w['nom']} → {v}")
+                     for w in wps.values() for v in w["voisins"])
+        bon = min(dw, dt) >= r - EPS
+        lignes.append(f"au sol {k} : à {dw:.3f} m du point de passage le plus proche ({qw}), à {dt:.3f} m du trajet le "
+                      f"plus proche ({qt}) (au moins {r:g} m) -> {'OK' if bon else 'ERREUR'}")
+        ok &= bon
     for w in wps.values():
         d, qui = min((_dist_point_rect(w["position"], e), n_) for n_, e in obs.items())
         bon = d >= r - EPS
@@ -943,6 +1557,10 @@ def controler(nom):
                       f"à {d:.3f} m de l'emprise -> {'OK' if bon else 'ERREUR'} (au plus {r + grille[0]:.2f} m)"
                       + (f" · wp {k} à {dw:.3f} m de l'emprise" if wp else ""))
         ok &= bon
+    # 4b. A04 : déco au sol (plante) : masquage des gros meubles et des objets cliquables depuis la caméra
+    ls, bon = masquage(nom, ns)
+    lignes += ls
+    ok &= bon
     # 5. budget de triangles
     tri = {nn: sum(triangles_partie(q) for q in n["parties"]) for nn, n in ns.items()}
     total = sum(tri.values())
@@ -971,7 +1589,8 @@ def controler(nom):
 
 def lignes_visibilite(nom, ns=None):
     res = []
-    for nn, (vus, total, caches) in visibilite(nom, ns).items():
+    sans = [nn for nn, n in (ns or noeuds(nom)).items() if n["objet"]["type"] == "rideaux"]
+    for nn, (vus, total, caches) in visibilite(nom, ns, sans).items():
         if total == 0:
             continue
         top = sorted(caches.items(), key=lambda t: -t[1])[:3]
@@ -1012,7 +1631,19 @@ def construire(nom, col, mats):
         col.objects.link(o)
         for s in slots:
             me.materials.append(mats[s])
-        outils.lisser(o, style()["lissage_deg"])
+        md = style()["modeles"][n["objet"]["type"]]
+        outils.lisser(o, md.get("lissage_deg", style()["lissage_deg"]))
+        etats = sorted({e for q in n["parties"] for e in q.get("etats", {})})
+        if etats:                                # A04 : morph targets (shape keys), poids 0 = forme de base
+            o.shape_key_add(name="Basis", from_mix=False)
+            for e in etats:
+                k = o.shape_key_add(name=e, from_mix=False)
+                co = [v for q in n["parties"] for v in q.get("etats", {}).get(e, q)["sommets"]]
+                if len(co) != len(k.data):
+                    outils.erreur(f"{o.name} : état {e} : {len(co)} sommets pour {len(k.data)}")
+                for d, v in zip(k.data, co):
+                    d.co = v
+                k.value = 0.0
         o.location = n["origine"]
         o.rotation_euler = (0.0, 0.0, math.radians(n["rotation_deg"]))
         for k, v in extras(nom, nn, n).items():
@@ -1046,6 +1677,61 @@ def _hex_lin(h):
     return palette.hex_vers_lineaire(h)[:3]
 
 
+def composition(w, h, c):
+    """A04 : composition abstraite (images des affiches, faces des pochettes) de w × h px, sRGB dans [0, 1], ligne 0
+    = haut : fond uni, c["formes"] formes du style c["style"] (cercles, bandes, blocs, arcs) dans c["couleurs"], puis
+    une forme d'accent (c["accent"]) ; tirage à graine fixe (c["graine"]), tailles de style_petits_objets.composition,
+    anticrénelage par sur-échantillonnage. Sans texte ni motif figuratif."""
+    import numpy as np
+    sc = style()["composition"]
+    st = sc[c["style"]]
+    k = sc["sur_echantillonnage"]
+    rng = random.Random(c["graine"])
+    m = min(w, h)
+    yy, xx = np.mgrid[0:h * k, 0:w * k]
+    x = (xx + 0.5) / k / m                       # coordonnées en petits côtés, origine en haut à gauche
+    y = (yy + 0.5) / k / m
+    W, H = w / m, h / m
+
+    def srgb(hx):
+        return np.array([int(hx[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+    img = np.empty((h * k, w * k, 3))
+    img[:] = srgb(c["fond"])
+
+    def forme(accent):
+        if c["style"] == "cercles":
+            r = rng.uniform(*st["rayon_accent" if accent else "rayon"])
+            cx, cy = rng.uniform(0, W), rng.uniform(0, H)
+            return (x - cx) ** 2 + (y - cy) ** 2 <= r * r
+        if c["style"] == "bandes":
+            a = math.radians(rng.uniform(*st["angle_deg"]))
+            lw = rng.uniform(*st["largeur_accent" if accent else "largeur"])
+            cy = rng.uniform(0, H)
+            d = (y - cy - (x - W / 2) * math.tan(a)) * math.cos(a)
+            return np.abs(d) <= lw / 2
+        if c["style"] == "blocs":
+            cote = st["cote_accent" if accent else "cote"]
+            bw, bh = rng.uniform(*cote), rng.uniform(*cote)
+            db = st["debord"]
+            x0, y0 = rng.uniform(-db * bw, W - (1 - db) * bw), rng.uniform(-db * bh, H - (1 - db) * bh)
+            return (x >= x0) & (x <= x0 + bw) & (y >= y0) & (y <= y0 + bh)
+        if c["style"] == "arcs":
+            bord = rng.randrange(4)
+            cx, cy = [(rng.uniform(0, W), 0.0), (W, rng.uniform(0, H)), (rng.uniform(0, W), H), (0.0, rng.uniform(0, H))][bord]
+            r = rng.uniform(*st["rayon"])
+            ep = rng.uniform(*st["epaisseur_accent" if accent else "epaisseur"])
+            a0 = math.radians(rng.uniform(0, 360))
+            ouv = math.radians(rng.uniform(*st["ouverture_deg"]))
+            d = np.sqrt((x - cx) ** 2 + (y - cy) ** 2)
+            ang = (np.arctan2(y - cy, x - cx) - a0) % (2 * math.pi)
+            return (np.abs(d - r) <= ep / 2) & (ang <= ouv)
+        raise ValueError(f"style de composition inconnu : {c['style']}")
+    for i in range(c["formes"]):
+        img[forme(False)] = srgb(c["couleurs"][rng.randrange(len(c["couleurs"]))])
+    img[forme(True)] = srgb(c["accent"])
+    return img.reshape(h, k, w, k, 3).mean(axis=(1, 3))
+
+
 def pixels_atlas(nom):
     """Pixels (h, w, 3) sRGB dans [0, 1], ligne 0 = haut, de l'atlas commun : tranches des mangas (un tome par bande
     verticale, trait de séparation, bande et pastille de couleur, sans texte) et des pochettes (rayures de 1 à 3
@@ -1067,7 +1753,13 @@ def pixels_atlas(nom):
         px[y + h:y + h + mg, x - mg:x + w + mg] = px[y + h - 1:y + h, x - mg:x + w + mg]
 
     for o in maison.petits_objets(nom):
-        if o["type"] not in ("vinyles", "mangas"):
+        if o["type"] == "pochettes":             # A04 : faces des pochettes posées de face
+            for k, c in enumerate(o["faces"]):
+                x0, y0, w, h = at["regions"][(o["nom"], f"face_{k}")]
+                px[y0:y0 + h, x0:x0 + w] = np.clip(composition(w, h, c), 0, 1)
+                etendre(x0, y0, w, h)
+            continue
+        if o["type"] not in ("vinyles", "mangas", "jeux"):
             continue
         md = style()["modeles"][o["type"]]
         rng = random.Random(o["graine"])
@@ -1075,11 +1767,20 @@ def pixels_atlas(nom):
             x0, y0, w, h = at["regions"][(o["nom"], case)]
             x_case = elems[0][1]
             reg = np.zeros((h, w, 3))
-            reg[:] = srgb(o["couleurs_annexes"]["carton" if o["type"] == "vinyles" else "pages"])
+            reg[:] = srgb(o["couleurs_annexes"][{"vinyles": "carton", "mangas": "pages", "jeux": "boitier"}[o["type"]]])
             for cle, xa, xb, _, couleur, donnees in elems:
                 ca = int(round((xa - x_case) * at["densite"]))
                 cb = int(round((xb - x_case) * at["densite"]))
-                if o["type"] == "mangas":
+                if o["type"] == "jeux":             # A04 : un boîtier par bande, couleur unie, bandeau en haut
+                    n = donnees["tomes"]
+                    for t in range(n):
+                        ta = ca + int(round(t * (cb - ca) / n))
+                        tb = ca + int(round((t + 1) * (cb - ca) / n))
+                        reg[:, ta:tb] = srgb(donnees["couleurs"][t % len(donnees["couleurs"])])
+                        b0, b1 = (int(round(f * h)) for f in md["bandeau"])
+                        reg[b0:b1, ta:tb] = srgb(o["couleurs_annexes"]["bandeau"])
+                        reg[:, ta:ta + 1] *= sa["trait_tome"]
+                elif o["type"] == "mangas":
                     n = donnees["tomes"]
                     blanc, coul = srgb(o["couleurs_annexes"]["blanc"]), srgb(couleur)
                     fond, bande = (blanc, coul) if donnees["tranche"] == "blanche" else (coul, blanc)
