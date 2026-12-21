@@ -41,6 +41,8 @@ Contrôles (ERREUR au premier écart, code de retour 1 à la fin s'il y en a eu)
      `morph` (targetNames), poids par défaut [0] ; au réimport du brut et de l'optimisé, shape key de ce nom
      présente et boîte de la forme fermée identique (tolérance) ; écarts OKLab du lin, des feuilles et du pot au
      sol, au mur, au tissu, au tapis (moyenne et fond de maison.json) et au bois ;
+     A04b : boîtes réimportées de `__fenetre` et de `__vitre` = celles de maison.menuiseries (menuiserie, carreaux)
+     à 1 mm près, vitre de 2 triangles par carreau (traverses : un quadrilatère par carreau) ;
   2. extensions : meshopt, quantification et WebP requis ; ni KHR_materials_unlit, ni KHR_materials_transmission,
      ni caméra, ni lumière glTF ;
   3. matériaux PBR métal/rugosité (métal = 0) ; textures WebP ; occlusion sur TEXCOORD_1 et attribut présent ;
@@ -921,6 +923,41 @@ def controler_materiaux(g, binaire, a):
     return memoire, tailles, couleurs
 
 
+def controler_pose_fenetres(g, piece, r_opt):
+    """A04b : boîtes réimportées (optimisé) de `<pièce>__fenetre` et `<pièce>__vitre` = boîtes de maison.menuiseries
+    (union des pièces de menuiserie, union des carreaux) à TOLERANCE_M près ; vitre : 2 triangles par carreau.
+    Rien à contrôler sans menuiserie (maquettes)."""
+    noms = {n["name"] for n in g["nodes"]}
+    if f"{piece}__fenetre" not in noms or maison.etat(piece) != "construite":
+        return
+    ms = maison.menuiseries(piece)
+
+    def union(bs):
+        return (tuple(min(b[0][i] for b in bs) for i in range(3)), tuple(max(b[1][i] for b in bs) for i in range(3)))
+    vit = [q for f in ms for q in f["vitres"]]
+    attendus = {"fenetre": union([b for f in ms for _, b in f["boites"]]),
+                "vitre": union([(tuple(min(v[i] for v in q) for i in range(3)), tuple(max(v[i] for v in q) for i in range(3)))
+                                for q in vit])}
+    for role_, (lo, hi) in attendus.items():
+        info = r_opt.get(f"{piece}__{role_}", {})
+        bo = info.get("boite")
+        if bo is None:
+            erreur(f"{piece}__{role_} : absent du réimport")
+            continue
+        e = max(max(abs(bo[0][i] - lo[i]), abs(bo[1][i] - hi[i])) for i in range(3))
+        extra = ""
+        bon = e <= TOLERANCE_M
+        if role_ == "vitre":
+            bon &= info["triangles"] == 2 * len(vit)
+            extra = f" · {info['triangles']} triangles ({len(vit)} carreaux × 2)"
+        msg = (f"pose {piece}__{role_} : boîte réimportée {tuple(round(x, 3) for x in bo[0])} -> "
+               f"{tuple(round(x, 3) for x in bo[1])} · écart à maison.menuiseries {e * 1000:.3f} mm{extra}")
+        if bon:
+            ok(msg)
+        else:
+            erreur(msg)
+
+
 def main():
     a = arguments()
     print(f"VERIFICATION {a['piece']} : {a['glb']} (brut {a['brut']})")
@@ -979,6 +1016,7 @@ def main():
             if e > TOLERANCE_M:
                 erreur(f"{nom} : origine déplacée au réimport ({e * 1000:.2f} mm)")
     controler_zones_et_ecran(g, a["piece"], r_opt)      # scène courante : l'optimisé réimporté
+    controler_pose_fenetres(g, a["piece"], r_opt)
     print(f"REIMPORT {len(r_opt)} objets · triangles identiques · boîtes englobantes : écart max "
           f"{ecart_max * 1000:.3f} mm (tolérance {TOLERANCE_M * 1000:g} mm)")
     print(f"VERIFICATION {a['piece']} : " + ("OK" if not erreurs else f"{len(erreurs)} ERREUR(S)"))

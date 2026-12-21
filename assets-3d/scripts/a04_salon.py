@@ -13,15 +13,20 @@ qui en ont une (CONVENTIONS §7) : pas la dalle de l'écran, le couvercle, les i
 
 a03_salon.py sort de la chaîne (son main() s'arrête en erreur) ; apercus/a03 devient une archive figée.
 
+A04b (correctif, même script) : fenêtre ouest agrandie (2,6 × 1,9 m, allège 0,6, deux traverses par battant :
+6 carreaux), bibliothèque décalée de +0,60 m vers le nord ; tringle, rideaux, mangas, zone `manga` et wp `fenetre`
+suivent (tout vient de maison.json). Aperçus dans apercus/a04b/ ; apercus/a04 devient une archive figée (coin_tele.png
+et objets.png d'A04 n'ont pas d'équivalent en A04b : ni le coin télé ni les objets seuls ne changent).
+
 Produit (chemins relatifs à assets-3d/) :
   blend/a04_salon.blend                   scène de travail (non versionnée)
   blend/ao_a04/*.png                      AO cuites, atlas, images des affiches (non versionnés, embarqués dans le GLB)
   export/brut/salon.glb                   export brut ; optimisé par reconstruire.sh -> export/salon.glb
-  apercus/a04/salon.png, salon_nuit.png, plan_salon.png, fenetre.png, coin_salon.png, coin_tele.png, objets.png,
-              comparaison.png
+  apercus/a04b/salon.png, salon_nuit.png, plan_salon.png, fenetre.png, coin_salon.png, coin_bibliotheque.png,
+               comparaison.png
 
 Lancement (voir reconstruire.sh et CONVENTIONS §1), depuis la racine du dépôt, APRÈS a01_salon (comparaison.png
-reprend apercus/a03/salon.png, archive figée d'A03 depuis A04) :
+reprend apercus/a04/salon.png, archive figée d'A04 depuis A04b) :
   "/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup \
       --python-exit-code 1 --python assets-3d/scripts/a04_salon.py
 
@@ -62,8 +67,9 @@ ASSETS = os.path.dirname(ICI)
 BLEND = os.path.join(ASSETS, "blend", "a04_salon.blend")
 AO_DOSSIER = os.path.join(ASSETS, "blend", "ao_a04")
 BRUT = os.path.join(ASSETS, "export", "brut", f"{NOM}.glb")
-APERCUS = os.path.join(ASSETS, "apercus", "a04")
-APERCU_A03 = os.path.join(ASSETS, "apercus", "a03", "salon.png")     # salon d'A03 (archive), même caméra, jour
+APERCUS = os.path.join(ASSETS, "apercus", "a04b")
+APERCU_A04 = os.path.join(ASSETS, "apercus", "a04", "salon.png")     # salon d'A04 (archive), même caméra, jour
+HAUT_COIN_M = 0.5                                    # coin_bibliotheque.png : bord nord de la fenêtre (0,5 m de vitre)
 
 BUDGET_STRUCTURE = a01_salon.BUDGET_STRUCTURE
 TAILLE_APERCU = a01_salon.TAILLE_APERCU
@@ -77,15 +83,8 @@ COULEURS_ZONES = a03_salon.COULEURS_ZONES
 COULEUR_WP_A03 = a03_salon.COULEUR_WP_A03
 COULEUR_FERME = "#B8860B"                            # plan : contour au sol des rideaux fermés
 COULEUR_SOL_A04 = "#1E6B3C"                          # plan : emprise des objets posés au sol
-ECART_PLANCHE_M = a03_salon.ECART_PLANCHE_M
-FOND_PLANCHE = "#E4E4E4"                             # objets.png : fond neutre clair (A03 : #C9C9C9, rendu terne)
-ELEVATION_PLANCHE = a03_salon.ELEVATION_PLANCHE
-FORCE_PLANCHE = 0.45                                 # objets.png : ambiance des vues de pièce (A03 : 1,2, contraste trop faible)
-RANGEE_FENETRE = ("tringle", "rideaux")              # objets.png : 2e rangée, derrière (2,45 m de haut : à part)
-RECUL_RANGEE_M = 2.6                                 # objets.png : recul de la 2e rangée (au-dessus de la 1re à l'image)
 COL = a01_salon.COL
 COL_APERCU = "APERCU_A04"
-COL_PLANCHE = "APERCU_A04_PLANCHE"
 MORPH = maison.style_petits_objets()["modeles"]["rideaux"]["morph"]
 erreur = outils.erreur
 
@@ -309,49 +308,6 @@ def elements_plan(col):
     return res
 
 
-def planche(col_planche, petits, soleil):
-    """objets.png : objets seuls (A03 et A04), fond neutre, même échelle, chacun tourné face à la caméra (même
-    azimut et même élévation que la caméra du jeu), rangés le long de l'horizontale de l'image ; tringle et rideaux
-    (ouverts) sur une 2e rangée, derrière la 1re (au-dessus à l'image)."""
-    ns = petits_objets.noeuds(NOM)
-    groupes = {}
-    for nn, n in ns.items():
-        groupes.setdefault(n["objet"]["nom"], []).append(nn)
-    cam = maison.donnees()["camera_interieure"]
-    a = math.radians(cam["azimut_deg"])
-    droite = (math.cos(a), math.sin(a))
-    (vx, vy, _), _ = maison.vers_camera(cam["azimut_deg"], cam["elevation_deg"])
-    lv = math.hypot(vx, vy)
-    recul = (-vx / lv * RECUL_RANGEE_M, -vy / lv * RECUL_RANGEE_M)
-    copies, textes, xs = [], [], [0.0, 0.0]
-    for objet, noms in groupes.items():
-        r = 1 if ns[noms[0]]["objet"]["type"] in RANGEE_FENETRE else 0
-        lo, hi = petits_objets.boite([q for nn in noms for q in ns[nn]["parties"]])
-        larg = math.hypot(hi[0] - lo[0], hi[1] - lo[1])
-        cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
-        xs[r] += larg / 2
-        x = xs[r]
-        centre = (x * droite[0] + r * recul[0], x * droite[1] + r * recul[1])
-        for nn in noms:
-            o = petits[nn].copy()
-            col_planche.objects.link(o)
-            o.parent = None
-            o.rotation_euler = (0.0, 0.0, a)
-            ca, sa = math.cos(a), math.sin(a)
-            o.location = (centre[0] - (cx * ca - cy * sa), centre[1] - (cx * sa + cy * ca), -lo[2])
-            copies.append(o)
-        textes.append(coupe.texte(f"APERCU_txt_planche_{objet}", objet, col_planche,
-                                  (centre[0] + 0.25 * droite[1], centre[1] - 0.25 * droite[0], 0.0), taille=0.07,
-                                  rotation_z=cam["azimut_deg"], couleur="#2B2B2B"))
-        xs[r] += larg / 2 + ECART_PLANCHE_M
-    cam_p = apercu.camera("APERCU_camera_planche", col_planche, (90.0 - ELEVATION_PLANCHE, 0.0, cam["azimut_deg"]))
-    apercu.cadrer(cam_p, copies + textes, taille=TAILLE_APERCU)
-    scene = bpy.context.scene
-    apercu.monde(scene, ciel=FOND_PLANCHE, ambiance="#E8EEF5", force=FORCE_PLANCHE)
-    apercu.rendre(scene, cam_p, os.path.join(APERCUS, "objets.png"), copies + textes + [soleil])
-    apercu.monde(scene)
-
-
 def mesurer(fichier, ambiance, cam_c, nn, cles=None, etat=None):
     """Clarté et chroma OKLab d'un nœud (pièces `cles`) dans un aperçu de la caméra de la pièce : moyenne linéaire
     des pixels intérieurs aux points visibles (projection orthographique) ; `etat` : forme des rideaux."""
@@ -385,7 +341,6 @@ def mesurer(fichier, ambiance, cam_c, nn, cles=None, etat=None):
 def apercus(parties, fin, mats):
     scene = bpy.context.scene
     outils.vider_collection(COL_APERCU)
-    outils.vider_collection(COL_PLANCHE)
     col = outils.collection(COL_APERCU)
     apercu.regler_rendu(scene, taille=TAILLE_APERCU)
     apercu.monde(scene)
@@ -406,9 +361,9 @@ def apercus(parties, fin, mats):
     ns = petits_objets.noeuds(NOM)
     ns_ferme = petits_objets.noeuds(NOM, MORPH)
 
-    def cadrage(fichier, noms, petits=()):
+    def cadrage(fichier, noms, petits=(), autres=()):
         m = MARGE_COIN_M
-        boites = [ms[n]["emprise"] for n in noms] + [petits_objets.boite(ns[k]["monde"]) for k in petits]
+        boites = [ms[n]["emprise"] for n in noms] + [petits_objets.boite(ns[k]["monde"]) for k in petits] + list(autres)
         boites += [petits_objets.boite(ns_ferme[k]["monde"]) for k in petits if k in ns_ferme]
         boites = [((a[0] - m, a[1] - m, a[2]), (b[0] + m, b[1] + m, b[2] + m)) for (a, b) in boites]
         xs = [c[0] for bx in boites for c in bx]
@@ -420,8 +375,8 @@ def apercus(parties, fin, mats):
               f"· ortho_hauteur {cg['ortho_hauteur']} m")
         coupe.camera_de(cam_iso, cg, TAILLE_GROS_PLAN)
 
-    def gros_plan(fichier, noms, petits=(), chemin=None):
-        cadrage(fichier, noms, petits)
+    def gros_plan(fichier, noms, petits=(), chemin=None, autres=()):
+        cadrage(fichier, noms, petits, autres)
         apercu.rendre(scene, cam_iso, chemin or os.path.join(APERCUS, fichier), objets + [soleil_iso] + lampes)
 
     # Vue de la pièce par sa caméra (cadre 16:9 de l'application), jour, rideaux ouverts.
@@ -430,7 +385,11 @@ def apercus(parties, fin, mats):
         apercu.rendre(scene, cam_iso, os.path.join(APERCUS, "salon.png"), objets + [humain, soleil_iso] + lampes)
         apercu.regler_rendu(scene, taille=TAILLE_GROS_PLAN)
         gros_plan("coin_salon.png", ["meuble_vinyle"], ["affiche_ouest", "pochettes", "platine", "guitare"])
-        gros_plan("coin_tele.png", ["meuble_tele"], ["affiche_nord", "jeux", "tele", "console"])
+        # Coin nord-ouest : bibliothèque, mangas, angle des murs (jusqu'au chapeau) et bord nord de la fenêtre.
+        fen = next(o for o in maison.ouvertures(NOM) if o["nom"] == "fenetre_salon")
+        nord_f = fen["centre"] + fen["largeur"] / 2
+        gros_plan("coin_bibliotheque.png", ["bibliotheque"], ["mangas"],
+                  autres=[((x0, nord_f - HAUT_COIN_M, p["sol_z"]), (x0, y1, p["haut_mur_z"]))])
         # Fenêtre : rideaux ouverts et fermés, même cadrage, côte à côte (jour : la couleur du lin se lit).
         ouvert = os.path.join(AO_DOSSIER, "fenetre_ouvert.png")
         ferme = os.path.join(AO_DOSSIER, "fenetre_ferme.png")
@@ -469,13 +428,10 @@ def apercus(parties, fin, mats):
         apercu.rendre(scene, cam_iso, os.path.join(APERCUS, "salon_nuit.png"), objets + [humain] + lampes)
     apercu.monde(scene)
 
-    col_planche = outils.collection(COL_PLANCHE)
-    planche(col_planche, fin["petits"], soleil_iso)
-
-    # Comparaison : salon d'A03 (archive figée, même caméra, même jour) et salon d'A04.
-    if not os.path.exists(APERCU_A03):
-        erreur(f"{APERCU_A03} absent : archive des aperçus d'A03 (versionnée)")
-    coupe.cote_a_cote(os.path.join(APERCUS, "comparaison.png"), APERCU_A03, os.path.join(APERCUS, "salon.png"))
+    # Comparaison : salon d'A04 (archive figée, même caméra, même jour) et salon d'A04b.
+    if not os.path.exists(APERCU_A04):
+        erreur(f"{APERCU_A04} absent : archive des aperçus d'A04 (versionnée)")
+    coupe.cote_a_cote(os.path.join(APERCUS, "comparaison.png"), APERCU_A04, os.path.join(APERCUS, "salon.png"))
 
     mesurer("salon.png", "jour", fin["camera"], "guitare", ["corps"])
     mesurer("salon_nuit.png", "nuit", fin["camera"], "guitare", ["corps"], MORPH)
@@ -492,7 +448,7 @@ def main():
     if maison.version() != 2:
         erreur(f"maison.json version {maison.version()} (2 attendue)")
     outils.nouvelle_scene()
-    for c in (COL, COL_APERCU, COL_PLANCHE, a01_salon.COL_OUTILS):
+    for c in (COL, COL_APERCU, a01_salon.COL_OUTILS):
         outils.vider_collection(c)
     lignes, ok = maison.controler(NOM)
     lignes2, ok2 = maison.controler_finitions(NOM)

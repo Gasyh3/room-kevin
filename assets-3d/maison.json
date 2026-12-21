@@ -84,8 +84,9 @@
       "couleur": "#3B2A22",
       "rugosite": 0.6,
       "appui": { "debord": 0.04, "epaisseur": 0.03 },
+      "profil_traverse": 0.06,
       "vitre": { "couleur": "#D6ECE8", "alpha": 0.25, "rugosite": 0.05 },
-      "description": "Menuiserie des fenêtres (A01) : dormant et battants en bois peint brun foncé, profils de 6 cm, posés dans l'épaisseur du mur côté intérieur (dormant affleurant la face intérieure, battants en retrait de 1 cm), appui intérieur en bois sous le dormant, débordant de 4 cm dans la pièce. Nœud <pièce>__fenetre (opaque, fusionné, AO propre) ; vitre à part, <pièce>__vitre (alpha blend, sans AO, jamais cuite) : un quadrilatère par battant, au milieu de l'épaisseur du battant, tourné vers la pièce."
+      "description": "Menuiserie des fenêtres (A01) : dormant et battants en bois peint brun foncé, profils de 6 cm, posés dans l'épaisseur du mur côté intérieur (dormant affleurant la face intérieure, battants en retrait de 1 cm), appui intérieur en bois sous le dormant, débordant de 4 cm dans la pièce. Nœud <pièce>__fenetre (opaque, fusionné, AO propre) ; vitre à part, <pièce>__vitre (alpha blend, sans AO, jamais cuite) : un quadrilatère par battant, au milieu de l'épaisseur du battant, tourné vers la pièce. A04b : une ouverture peut avoir `traverses` (0 par défaut) : chaque battant est alors coupé par autant de traverses horizontales de profil_traverse (même profondeur que le battant), en traverses + 1 carreaux égaux ; la vitre devient un quadrilatère par carreau."
     },
     "ao_px": {
       "statique": 1024,
@@ -251,15 +252,15 @@
       },
       "tringle": {
         "diametre": 0.02, "segments": 6, "au_dessus_fenetre": 0.15, "decollement": 0.12, "depassement": 0.07,
-        "supports": { "t": [-0.95, 0.95], "platine": [0.04, 0.008, 0.06], "bras": 0.012 },
-        "description": "A04 : tringle à rideaux noire satinée (diamètre, prisme à `segments` côtés), axe à au_dessus_fenetre du haut de la fenêtre et à decollement de la face intérieure du mur (devant les plinthes et l'appui), de la largeur de la fenêtre plus depassement de chaque côté ; deux supports (platine murale [largeur le long du mur, épaisseur, hauteur] et bras de section carrée `bras` jusqu'à l'axe) à t (m, le long du mur, depuis le centre de la fenêtre). Origine du nœud : sur le mur, au centre de la fenêtre, à la hauteur de l'axe"
+        "supports": { "t": [-1.25, 1.25], "platine": [0.04, 0.008, 0.06], "bras": 0.012 },
+        "description": "A04 : tringle à rideaux noire satinée (diamètre, prisme à `segments` côtés), axe à au_dessus_fenetre du haut de la fenêtre et à decollement de la face intérieure du mur (devant les plinthes et l'appui), de la largeur de la fenêtre plus depassement de chaque côté ; deux supports (platine murale [largeur le long du mur, épaisseur, hauteur] et bras de section carrée `bras` jusqu'à l'axe) à t (m, le long du mur, depuis le centre de la fenêtre). Origine du nœud : sur le mur, au centre de la fenêtre, à la hauteur de l'axe. A04b : supports à ±1,25 (A04 : ±0,95), toujours à 0,12 m des bouts de la barre allongée (2,74 m)"
       },
       "rideaux": {
-        "plis": 9, "points_par_pli": 8, "amplitude_ferme": 0.025, "debord_fenetre": 0.08, "largeur_ouvert": 0.30,
+        "plis": 11, "points_par_pli": 8, "amplitude_ferme": 0.025, "debord_fenetre": 0.08, "largeur_ouvert": 0.36,
         "recouvrement": 0.05, "ecart_recouvrement": 0.004, "rampe_recouvrement": 0.1, "jeu_tringle": 0.0005, "bas_sol": 0.01,
         "jeu_meubles_min": 0.01, "lissage_deg": 180, "ao": false, "morph": "ferme",
         "etats": { "defaut": "ouvert", "jour": "ouvert", "nuit": "ferme" },
-        "description": "A04 : deux pans de lin pendus devant la tringle (face arrière à jeu_tringle de l'avant de la tringle), du haut de la tringle à bas_sol du sol ; plis verticaux en volume : profil ondulé (plis ondulations par pan, points_par_pli segments par ondulation, creux contre la tringle) extrudé verticalement, lissé (lissage_deg). Fermés (morph target `morph`) : chaque pan va du bord de la fenêtre + debord_fenetre au centre + recouvrement / 2, amplitude amplitude_ferme ; le pan nord passe devant le pan sud sur le recouvrement (avancé de 2 × amplitude + ecart_recouvrement, rampe de rampe_recouvrement m). Ouverts (forme de base du maillage) : chaque pan s'empile sur largeur_ouvert depuis son bord extérieur, même longueur de tissu (amplitude recalculée). Pas d'AO (ao = false : la forme change, AO commune trop diluée), jeu ≥ jeu_meubles_min avec les meubles, ouverts et fermés"
+        "description": "A04 : deux pans de lin pendus devant la tringle (face arrière à jeu_tringle de l'avant de la tringle), du haut de la tringle à bas_sol du sol ; plis verticaux en volume : profil ondulé (plis ondulations par pan, points_par_pli segments par ondulation, creux contre la tringle) extrudé verticalement, lissé (lissage_deg). Fermés (morph target `morph`) : chaque pan va du bord de la fenêtre + debord_fenetre au centre + recouvrement / 2, amplitude amplitude_ferme ; le pan nord passe devant le pan sud sur le recouvrement (avancé de 2 × amplitude + ecart_recouvrement, rampe de rampe_recouvrement m). Ouverts (forme de base du maillage) : chaque pan s'empile sur largeur_ouvert depuis son bord extérieur, même longueur de tissu (amplitude recalculée). Pas d'AO (ao = false : la forme change, AO commune trop diluée), jeu ≥ jeu_meubles_min avec les meubles, ouverts et fermés. A04b (pans de 1,405 m au lieu de 1,105) : 11 plis au lieu de 9 et largeur_ouvert 0,36 au lieu de 0,30 pour garder la densité d'A04 (pli fermé 12,8 cm contre 12,3 ; pli ouvert 3,3 cm comme en A04 ; profondeur ouverte 81 mm contre 79), 352 triangles"
       },
       "affiche": {
         "image": [0.5, 0.7], "ratio": [5, 7], "cadre_face": 0.02, "cadre_ep": 0.02, "retrait_image": 0.005, "image_px": [360, 504],
@@ -291,13 +292,22 @@
       "nom": "salon", "glb": "salon.glb", "etape": "A01", "etat": "construite",
       "emprise": { "x": [-3.0, 3.0], "y": [-3.5, 3.5] },
       "ouvertures": [
-        { "nom": "fenetre_salon", "type": "fenetre", "mur": "ouest", "centre": 0.0, "largeur": 2.0, "hauteur": 1.4, "allege": 0.9,
-          "note": "Validée par Kévin (2026-12-14). Menuiserie et vitre modélisées en A01 (style_coupe.fenetre)." }
+        { "nom": "fenetre_salon", "type": "fenetre", "mur": "ouest", "centre": 0.3, "largeur": 2.6, "hauteur": 1.9, "allege": 0.6, "traverses": 2,
+          "note": "A04b (décision de Kévin, 2026-12-21) : fenêtre agrandie d'après une photo de diorama, haute et large, haut à 2,50 m, appui bas, petits carreaux (2 battants × 3 carreaux). Bord sud gardé à Y -1,0 (meuble vinyle, 0,70 m, plus haut que la nouvelle allège : il ne doit pas passer devant la vitre) ; elle ne grandit que vers le nord (bord nord Y +1,6). A01 à A04 : centre 0, 2,0 × 1,4 m, allège 0,9 (gardée dans figees_avant_a04b pour a00b_test et a01_salon)." }
       ],
+      "figees_avant_a04b": {
+        "description": "A04b : valeurs du salon d'avant A04b, gardées pour les étapes archivées qui les lisent encore (a00b_test : maquette salon_test ; a01_salon : salon vide d'A01, aperçus apercus/a01 et blend/a01_salon.glb), pour que leurs sorties restent identiques au bit près. Ces scripts appellent maison.figer('salon', 'figees_avant_a04b') : ouvertures() rend `ouvertures` d'ici, points_de_passage() prend les positions de `points_de_passage` d'ici. a04_salon (chaîne) lit les valeurs courantes. Ne pas modifier.",
+        "ouvertures": [
+          { "nom": "fenetre_salon", "type": "fenetre", "mur": "ouest", "centre": 0.0, "largeur": 2.0, "hauteur": 1.4, "allege": 0.9,
+            "note": "Validée par Kévin (2026-12-14). Menuiserie et vitre modélisées en A01 (style_coupe.fenetre)." }
+        ],
+        "points_de_passage": { "fenetre": [-2.2, 0.0] }
+      },
       "points_de_passage": [
         { "nom": "apparition", "position": [0.0, 0.0], "voisins": ["fond", "fenetre", "fauteuil", "sud_fauteuil"] },
         { "nom": "fond", "position": [-0.5, 2.4], "voisins": ["apparition", "canape", "tele"] },
-        { "nom": "fenetre", "position": [-2.2, 0.0], "voisins": ["apparition"] },
+        { "nom": "fenetre", "position": [-2.2, 0.3], "voisins": ["apparition"],
+          "note": "A04b : face au centre de la fenêtre agrandie (Y +0,3 ; Y 0 d'A01 à A04)" },
         { "nom": "fauteuil", "position": [-0.93, -1.7], "voisins": ["apparition"], "assise": "fauteuil",
           "note": "devant l'assise du fauteuil, sur l'axe de sa façade, à 0,4 m de lui (A02b : suit le fauteuil, −0,25 m en X)" },
         { "nom": "canape", "position": [1.3, 1.85], "voisins": ["fond", "tele"], "assise": "canape",
@@ -316,8 +326,8 @@
           "note": "coin salon : à 0,35 m devant le meuble vinyle (A02b, décision de Kévin ; 0,6 m en A02), tourné vers la pièce (est) ; pas de passage entre les deux (exceptions_passage)" },
         { "nom": "tapis", "type": "tapis", "dimensions": [2.4, 1.7, 0.01], "position": [1.3, 1.8], "rotation_deg": 0, "ao_px": 256,
           "note": "sous l'avant du canapé (0,3 m), entre le canapé et le meuble télé" },
-        { "nom": "bibliotheque", "type": "bibliotheque", "dimensions": [0.9, 0.35, 1.9], "position": [-2.805, 1.55], "rotation_deg": 90, "ao_px": 512, "contre": "ouest",
-          "zone_clic": "manga", "note": "mur ouest, au nord de la fenêtre (0,1 m du dormant)" },
+        { "nom": "bibliotheque", "type": "bibliotheque", "dimensions": [0.9, 0.35, 1.9], "position": [-2.805, 3.0], "rotation_deg": 90, "ao_px": 512, "contre": "ouest",
+          "zone_clic": "manga", "note": "mur ouest, dans l'angle nord-ouest : A04b (décision de Kévin, 2026-12-21) : poussée vers le mur nord en gardant un léger espace, 5 cm entre son dos nord et la face du mur nord (Y 2,55 … 3,45) ; 0,87 m de mur libre entre le bord nord de la fenêtre et elle. Y 1,55 d'A02 à A04, puis 2,15 au 1er passage d'A04b (fenêtre + 0,10 m)" },
         { "nom": "meuble_vinyle", "type": "meuble_vinyle", "dimensions": [1.2, 0.45, 0.7], "position": [-2.755, -1.7], "rotation_deg": 90, "ao_px": 256, "contre": "ouest",
           "zone_clic": "musique", "note": "mur ouest, au sud de la fenêtre (0,1 m du dormant) ; place libre de 0,5 m au sud pour la guitare d'A03" },
         { "nom": "meuble_tele", "type": "meuble_tele", "dimensions": [1.6, 0.45, 0.5], "position": [1.3, 3.255], "rotation_deg": 0, "ao_px": 256, "contre": "nord",
@@ -360,10 +370,10 @@
           ],
           "couleurs_annexes": { "pages": "#E9E1CF", "blanc": "#EEEAE2" }, "graine": 402,
           "note": "cases 3 et 4 de la bibliothèque en partant du bas (compartiments 2 et 3, hauteur des yeux) ; tranches blanches à bande de couleur, trois séries à tranche de couleur, sans texte" },
-        { "nom": "tringle", "type": "tringle", "support": { "type": "mur", "mur": "ouest" }, "fenetre": "fenetre_salon", "position": [0.0, 2.45],
-          "note": "A04 : tringle de la fenêtre ouest ; position = [t le long du mur, hauteur de l'axe] : centre de la fenêtre, 0,15 m au-dessus de son haut (2,30 m) ; contrôlé" },
+        { "nom": "tringle", "type": "tringle", "support": { "type": "mur", "mur": "ouest" }, "fenetre": "fenetre_salon", "position": [0.3, 2.65],
+          "note": "A04 : tringle de la fenêtre ouest ; position = [t le long du mur, hauteur de l'axe] : centre de la fenêtre, 0,15 m au-dessus de son haut ; contrôlé. A04b : (0,3 ; 2,65), haut de la fenêtre agrandie à 2,50 m (A04 : (0 ; 2,45))" },
         { "nom": "rideaux", "type": "rideaux", "support": { "type": "tringle", "objet": "tringle" }, "fenetre": "fenetre_salon",
-          "note": "A04 : deux pans de lin, ouverts le jour (forme de base), fermés la nuit (morph target `ferme`) ; l'animation et le choix de l'ambiance sont pour P05 ; entre le meuble vinyle (sud) et la bibliothèque (nord), 0,10 m libres de chaque côté de la fenêtre" },
+          "note": "A04 : deux pans de lin, ouverts le jour (forme de base), fermés la nuit (morph target `ferme`) ; l'animation et le choix de l'ambiance sont pour P05 ; entre le meuble vinyle (sud) et la bibliothèque (nord), 0,10 m libres de chaque côté de la fenêtre (A04b : fenêtre agrandie ; la bibliothèque est maintenant dans l'angle nord-ouest, à 0,87 m de la fenêtre)" },
         { "nom": "affiche_ouest", "type": "affiche", "support": { "type": "mur", "mur": "ouest" }, "position": [-1.95, 1.15], "noeuds": { "image": "affiche_ouest_image" },
           "composition": { "style": "cercles", "graine": 411, "fond": "#E6D7B9", "couleurs": ["#5F7A55", "#3F5039", "#6F8464", "#A8754A", "#EEE9E0"], "accent": "#9B2335", "formes": 6 },
           "note": "A04 : mur ouest au-dessus du meuble vinyle, entre la platine et la guitare (centre Y -1,95, bas du cadre à 1,15 m) ; composition abstraite provisoire (cercles), palette sauge et crème du salon, accent rouge de la guitare" },

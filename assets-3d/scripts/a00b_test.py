@@ -305,6 +305,7 @@ def main():
     print(f"[a00b] Blender {bpy.app.version_string} · maison.json version {maison.version()}")
     if maison.version() != 2:
         erreur(f"maison.json version {maison.version()} (2 attendue)")
+    maison.figer("salon", "figees_avant_a04b")      # A04b : maquette salon_test avec la fenêtre d'A00b (archive)
     outils.nouvelle_scene()
     for c in [col_scene(n) for n in maison.pieces() + ["exterieur"]] + [COL_APERCU, "OUTILS_A00B"]:
         outils.vider_collection(c)

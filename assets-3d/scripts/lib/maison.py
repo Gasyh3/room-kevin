@@ -29,6 +29,7 @@ CHEMIN = os.path.normpath(os.path.join(ICI, "..", "..", "maison.json"))
 EPS = 1e-6
 
 _cache = {}
+_figees = {}      # A04b : {pièce: clé du bloc de valeurs figées} (voir figer)
 
 
 def donnees():
@@ -104,13 +105,27 @@ def elements(nom):
     }
 
 
+def figer(nom, cle):
+    """A04b : pour la suite du processus, ouvertures(nom) et points_de_passage(nom) lisent le bloc figé `cle` de la
+    pièce (ex. `figees_avant_a04b`) au lieu des valeurs courantes. Réservé aux étapes archivées (a00b_test,
+    a01_salon) dont les sorties doivent rester identiques ; à appeler dans leur main(), jamais à l'import (a04_salon
+    importe a01_salon et lit les valeurs courantes)."""
+    if cle not in _brute(nom):
+        raise KeyError(f"{nom} : bloc figé {cle!r} absent de maison.json")
+    _figees[nom] = cle
+
+
+def _bloc_fige(nom):
+    return _brute(nom)[_figees[nom]] if nom in _figees else {}
+
+
 def ouvertures(nom):
     """Ouvertures d'une pièce (murs de fond seulement), avec la boîte à soustraire du mur (dépasse de 5 cm de
-    chaque côté de l'épaisseur)."""
+    chaque côté de l'épaisseur). A04b : valeurs du bloc figé si la pièce est figée (figer)."""
     p = piece(nom)
     el = elements(nom)
     res = []
-    for o in p.get("ouvertures", []):
+    for o in _bloc_fige(nom).get("ouvertures", p.get("ouvertures", [])):
         o = dict(o)
         (ma, mb) = el[f"mur_{o['mur']}"]
         a, b = o["centre"] - o["largeur"] / 2, o["centre"] + o["largeur"] / 2
@@ -320,8 +335,10 @@ def points_de_passage(nom):
     positions dans le repère de la pièce ; contrôle : `apparition` présent, voisins existants et réciproques, points dans l'emprise utile."""
     p = piece(nom)
     res = []
+    figes = _bloc_fige(nom).get("points_de_passage", {})          # A04b : positions figées (figer)
     for w in _brute(nom).get("points_de_passage", []):
-        res.append({"nom": w["nom"], "position": (w["position"][0], w["position"][1], p["sol_z"]),
+        x, y = figes.get(w["nom"], w["position"])
+        res.append({"nom": w["nom"], "position": (x, y, p["sol_z"]),
                     "voisins": list(w["voisins"]), "assise": w.get("assise")})
     noms = {w["nom"] for w in res}
     if res and "apparition" not in noms:
@@ -384,7 +401,10 @@ def menuiseries(nom):
       dormant  : cadre de profils `profil` × `profondeur_dormant`, affleurant la face intérieure du mur ;
       battants : `battants` cadres égaux dans le jour du dormant, profondeur `profondeur_battant`, en retrait de
                  `retrait_battant` ;
-      vitres   : un quadrilatère par battant (jour du battant), au milieu de son épaisseur, tourné vers la pièce.
+      traverses: A04b, `traverses` de l'ouverture (0 par défaut) : traverses horizontales de `profil_traverse` dans
+                 chaque battant (même profondeur), qui le coupent en traverses + 1 carreaux égaux ;
+      vitres   : un quadrilatère par carreau (jour du battant sans traverse : un par battant), au milieu de
+                 l'épaisseur du battant, tourné vers la pièce.
     Renvoie [{nom, mur, boites: [(clé, boîte)], vitres: [4 sommets], cadre: boîte englobante, trou: boîte}]."""
     p = piece(nom)
     f = style()["fenetre"]
@@ -410,17 +430,30 @@ def menuiseries(nom):
         n = f["battants"]
         vitres = []
         dv = rb + db / 2
+        nt = o.get("traverses", 0)
+        pt = f.get("profil_traverse", pr)
+        hc = ((k1 - pr) - (k0 + pr) - nt * pt) / (nt + 1)            # hauteur d'un carreau
         for i in range(n):
             s0, s1 = j0 + (j1 - j0) * i / n, j0 + (j1 - j0) * (i + 1) / n
             boites += cadre(f"battant{i + 1}", s0, s1, k0, k1, rb, rb + db)
-            vitres.append([vers(s0 + pr, dv, k0 + pr), vers(s1 - pr, dv, k0 + pr), vers(s1 - pr, dv, k1 - pr),
-                           vers(s0 + pr, dv, k1 - pr)])
+            for k in range(nt):
+                zt = k0 + pr + (k + 1) * hc + k * pt
+                boites.append((f"battant{i + 1}_traverse{k + 1}",
+                               _boite_mur(vers, (s0 + pr, s1 - pr), (rb, rb + db), (zt, zt + pt))))
+            if nt == 0:                     # comme d'A01 à A04, au bit près (sorties archivées identiques)
+                vitres.append([vers(s0 + pr, dv, k0 + pr), vers(s1 - pr, dv, k0 + pr), vers(s1 - pr, dv, k1 - pr),
+                               vers(s0 + pr, dv, k1 - pr)])
+            for k in range(nt + 1 if nt else 0):
+                za_c = k0 + pr + k * (hc + pt)
+                vitres.append([vers(s0 + pr, dv, za_c), vers(s1 - pr, dv, za_c), vers(s1 - pr, dv, za_c + hc),
+                               vers(s0 + pr, dv, za_c + hc)])
         tout = [b for _, b in boites]
         cadre_total = (tuple(min(b[0][i] for b in tout) for i in range(3)),
                        tuple(max(b[1][i] for b in tout) for i in range(3)))
         res.append({"nom": o["nom"], "mur": o["mur"], "boites": boites, "vitres": vitres, "cadre": cadre_total,
                     "trou": _boite_mur(vers, (ta, tb), (0.0, ep), (za, zh)),
-                    "jour_battant": (j1 - j0) / n - 2 * pr, "profondeur_vitre": dv})
+                    "jour_battant": (j1 - j0) / n - 2 * pr, "profondeur_vitre": dv,
+                    "traverses": nt, "carreau": ((j1 - j0) / n - 2 * pr, hc)})
     return res
 
 
@@ -464,7 +497,9 @@ def controler_finitions(nom):
         jour = f["jour_battant"] > 0
         lignes.append(f"menuiserie {f['nom']} dans son trou, sans chevauchement : "
                       f"{'OK' if dans and chev_m < 1e-12 and jour else 'ERREUR'} ({len(f['boites'])} pièces, "
-                      f"jour d'un battant {f['jour_battant']:.3f} m, volume commun {chev_m:.9f} m³)")
+                      f"jour d'un battant {f['jour_battant']:.3f} m, volume commun {chev_m:.9f} m³"
+                      + (f", {f['traverses']} traverses par battant, carreaux de {f['carreau'][0]:.3f} × "
+                         f"{f['carreau'][1]:.3f} m" if f["traverses"] else "") + ")")
         ok &= dans and chev_m < 1e-12 and jour
     return lignes, ok
 

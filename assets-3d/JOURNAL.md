@@ -2,6 +2,41 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-21 — A04b : fenêtre ouest agrandie, bibliothèque décalée
+
+**Résumé** : fenêtre ouest du salon **2,6 × 1,9 m** (au lieu de 2,0 × 1,4), allège **0,6** (0,9), haut à 2,50 m,
+bord sud gardé à Y −1,0, centre Y +0,3 ; menuiserie aux mêmes profils avec **deux traverses par battant**
+(6 carreaux de 1,12 × 0,503 m, `traverses` de l'ouverture, `style_coupe.fenetre.profil_traverse` 6 cm), vitre en
+un quadrilatère par carreau. **Bibliothèque** et mangas poussés dans l'**angle nord-ouest**, à 5 cm du mur nord (Y 2,55 … 3,45 ; décision
+de Kévin après un 1er passage à +0,60 m) ;
+tringle (0,3 ; 2,65), 2,74 m, supports à ±1,25 ; rideaux à **11 plis** par pan et **0,36 m** empilés (densité
+d'A04 gardée) ; wp `fenetre` en (−2,2 ; 0,3) ; zone `manga` recalculée. Rien d'autre ne bouge. Code :
+`maison.figer()` et bloc `figees_avant_a04b` (a00b_test et a01_salon gardent l'ancienne fenêtre et l'ancien wp),
+traverses dans `maison.menuiseries`, `a04_salon.py` (aperçus dans `apercus/a04b/`, `coin_bibliotheque.png`, plus de
+`coin_tele` ni d'`objets`), `verification.py` (pose de `__fenetre` et `__vitre`), `reconstruire.sh`
+(`apercus/a04` dans `FIGES`).
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` puis sans option → codes 0 ; 119 SHA, tous identiques
+entre les deux passages **sauf `apercus/a04b/salon_nuit.png`** (22 pixels sur 921 600 à 1 niveau près, d'un
+rendu à l'autre : voir le rapport). Hors du salon, tout est identique aux références (a00b, a01 et
+`blend/a01_salon.glb`, maquettes, extérieur, C04, C09, archives a00b à a04). Empreinte A04b `da2c9e327153e511`
+(34 objets, 6 452 triangles). `salon.glb` 807 444 → **813 176 o** (brut 7 520 108 o) ; structure 824 → 1 008
+triangles ; petits objets 2 016 → **2 080 / 3 000** ; mémoire graphique **58,0 Mo** (inchangée).
+
+**AO** (A04 rejoué hors du dépôt, comparaison pixel à pixel) : changent statique, fenêtre, bibliothèque, AO commune
+(attendu) et, sans avoir bougé, chapeau (1,5 % des pixels), meuble vinyle (6,9 %, ≤ 9 niveaux), fauteuil (0,8 %,
+≤ 2 niveaux) : à moins d'1 m (distance de l'AO) du mur qui s'ouvre plus bas. Canapé, tapis, meuble télé :
+identiques au bit près.
+
+**Lumière** : sol devant la fenêtre L 0,643 → 0,648, mur ouest 0,780 → 0,778 (OKLab, mêmes points visibles dans
+les deux) ; lin de jour L 0,701 (0,703), fermé de nuit 0,277 (0,240 : plus de tissu près de la LED).
+
+**Leçons** : une valeur partagée entre une étape archivée et la chaîne se fige sous une clé nommée, lue par un
+interrupteur appelé dans `main()` (jamais à l'import : `a04_salon` importe `a01_salon`). Pour garder les sorties
+au bit près, le cas sans traverse garde exactement l'ancien calcul (par prudence : un calcul équivalent mais
+réordonné peut différer d'un arrondi).
+Rapport : `docs/rapports/A04b.md`.
+
 ## 2026-12-16 — A04 : fin du salon, ce qui ne se clique pas
 
 **Résumé** : tringle noire et **rideaux de lin #BFAE8E** à la fenêtre ouest, **deux états dans le GLB** (forme

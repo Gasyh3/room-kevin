@@ -25,6 +25,10 @@
 # Depuis A04 : a04_salon remplace a03_salon dans la chaîne (salon d'A03 + rideaux, tringle, affiches, plante,
 # pochettes de face, boîtiers de jeux ; a03_salon n'est plus qu'un module importé) et produit export/brut/salon.glb ;
 # ses aperçus vont dans apercus/a04/ ; apercus/a03/ devient une archive figée (comparaison.png d'A04 en reprend salon.png).
+# Depuis A04b (fenêtre du salon agrandie, bibliothèque décalée) : a04_salon reste le script de la chaîne, ses aperçus
+# vont dans apercus/a04b/ ; apercus/a04/ devient une archive figée (comparaison.png d'A04b en reprend salon.png).
+# a00b_test et a01_salon lisent la fenêtre et le wp `fenetre` d'avant A04b (maison.json, salon.figees_avant_a04b) :
+# leurs sorties ne changent pas.
 # Blender : variable BLENDER si l'emplacement par défaut ne convient pas.
 # Journaux : assets-3d/controle/journaux/ (non versionnés).
 
@@ -82,7 +86,7 @@ declare -A ATTENTES=(
 APERCUS=(
   assets-3d/apercus/a00b
   assets-3d/apercus/a01
-  assets-3d/apercus/a04
+  assets-3d/apercus/a04b
   assets-3d/apercus/a00c
 )
 # Aperçus d'étapes dont le code a changé depuis (archives versionnées) : contrôlés, jamais effacés ni refaits.
@@ -90,6 +94,7 @@ FIGES=(
   assets-3d/apercus/a02
   assets-3d/apercus/a02b
   assets-3d/apercus/a03
+  assets-3d/apercus/a04
 )
 # GLB bruts hérités d'étapes retirées de la chaîne (gardés, ni optimisés ni vérifiés) : piece_test (a00_test, v1).
 HERITES=(
