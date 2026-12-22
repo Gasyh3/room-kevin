@@ -2,6 +2,30 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-22 — A06 : personnage fini (V2), carte de normales, premier personnage.glb
+
+**Résumé** : V2 finie par script (`a06_personnage.py`, `lib/personnage.py`, bloc `personnage.details`) : bonnet plus
+ample à 24 côtes larges (choix de Kévin ; 36 au premier essai), mains à quatre doigts groupés et pouce, baskets
+montantes (languette, lacets, œillets, coutures), plis, coutures et bords côtelés du sweat, poches et rabats bombés, short #2E2E33, verres 0,13 × 0,108 T. Une carte de
+normales 512² (OpenGL) calculée depuis des reliefs en mètres. Export en quatre maillages : tête et mains rigides, corps
+à déformer en A07. Pas de squelette, pas d'AO (3 Mo dépassés). A05 garde ses valeurs (`figees_avant_a06`).
+CONVENTIONS §13.
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` puis sans option ; preuves dans `docs/rapports/A06.md`.
+Empreinte de géométrie de V2 : `bf0d881442c6aca0` (6 216 sommets, 72 pièces).
+
+**Mesures** : **11 940 triangles** / 12 000, 12 appels de dessin, GLB 111 720 o (brut 499 072 o), **1,58 Mo** de
+mémoire graphique / 3, scène salon + personnage 59,94 Mo / 64. Relecture après optimisation : 0,058 mm. Pénétration
+maximale 1,05 mm. Clarté OKLab de jour : sweat 0,312, short 0,368, bonnet 0,831 (ΔE au sol 0,208, au mur 0,030).
+
+**Écarts** : côtes du bonnet encore discrètes à la caméra du salon de jour (3,5 px chacune) ; visage et verres noirs
+de nuit ; V du bassin visible entre les jambes du short.
+
+**Leçons** : (1) le WebP avec pertes efface les reliefs de quelques texels : élargir le motif, pas la carte ;
+(2) une étape archivée se protège par des valeurs figées avant de toucher au bloc qu'elle lit ; (3) le test « à
+l'intérieur » par la seule normale la plus proche se trompe près d'un bord : le confirmer par parité de rayons ;
+(4) relire le GLB optimisé contre la géométrie construite, pas seulement contre le brut.
+
 ## 2026-12-21 — A05 : silhouette et style du personnage, trois variantes, V2 retenue, bonnet
 
 **Résumé** : personnage original au style figurine de collection, modélisé par script (`lib/personnage.py`,

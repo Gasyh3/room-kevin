@@ -443,7 +443,7 @@
     "enseigne": { "au_dessus_de": "porte_entree", "hauteur": 2.75, "description": "ancre de l'enseigne KEVIN HOUSE, centrée au-dessus de la porte ; aucun texte 3D" }
   },
   "personnage": {
-    "description": "A05 (décisions de Kévin, 2026-12-21) : silhouette et style du personnage, TROIS variantes de proportions (V1 à V3) à la même tenue, mêmes couleurs, même bonnet et mêmes lunettes, pour que Kévin en choisisse une. Style figurine de collection (formes pleines, lisses, très arrondies, matériaux mats). Tenue : sweat noir ample à col rond, short cargo noir (poches latérales à rabat), chaussettes blanches mi-mollet, baskets montantes bleues à semelle claire. Sur la tête : un bonnet en maille qui couvre tout le crâne, sans cheveux qui dépassent (décision de Kévin après les premiers aperçus : la coupe wolf cut bouclée est abandonnée). Variante retenue : V2. Visage : les lunettes seules (monture épaisse noire, verres orange opaques), ni yeux, ni bouche, ni nez. Aucun squelette (A07), aucun export (aucun livrable en A05). Repère : origine entre les pieds au sol, regard vers −Y Blender (+Z glTF), côté gauche du personnage = +X (valeurs données côté gauche, le droit en miroir), pose A légère. Unités de proportion : T = tête (menton -> sommet du bonnet) = hauteur / tetes ; W = epaules / 2 ; L = jambes (sol -> entrejambe) ; C = cou et torse (entrejambe -> menton) = hauteur - T - L ; B = bras (épaule -> poignet) ; P = pied (longueur de la basket).",
+    "description": "A06 (décisions de Kévin, 2026-12-22) : V2 seule est finie et exportée (export/personnage.glb, voir `details` ; valeurs d'A05 remplacées gardées dans `figees_avant_a06`). A05 (décisions de Kévin, 2026-12-21) : silhouette et style du personnage, TROIS variantes de proportions (V1 à V3) à la même tenue, mêmes couleurs, même bonnet et mêmes lunettes, pour que Kévin en choisisse une. Style figurine de collection (formes pleines, lisses, très arrondies, matériaux mats). Tenue : sweat noir ample à col rond, short cargo noir (poches latérales à rabat), chaussettes blanches mi-mollet, baskets montantes bleues à semelle claire. Sur la tête : un bonnet en maille qui couvre tout le crâne, sans cheveux qui dépassent (décision de Kévin après les premiers aperçus : la coupe wolf cut bouclée est abandonnée). Variante retenue : V2. Visage : les lunettes seules (monture épaisse noire, verres orange opaques), ni yeux, ni bouche, ni nez. Aucun squelette (A07), aucun export (aucun livrable en A05). Repère : origine entre les pieds au sol, regard vers −Y Blender (+Z glTF), côté gauche du personnage = +X (valeurs données côté gauche, le droit en miroir), pose A légère. Unités de proportion : T = tête (menton -> sommet du bonnet) = hauteur / tetes ; W = epaules / 2 ; L = jambes (sol -> entrejambe) ; C = cou et torse (entrejambe -> menton) = hauteur - T - L ; B = bras (épaule -> poignet) ; P = pied (longueur de la basket).",
     "etape": "A05", "variante_retenue": "V2",
     "variantes": {
       "V1": { "hauteur": 1.10, "tetes": 3.0, "jambes": 0.40, "epaules": 0.30, "bras": 0.30, "pied": 0.170,
@@ -456,7 +456,7 @@
     },
     "materiaux": {
       "sweat": { "couleur": "#1C1C1F", "rugosite": 0.9 },
-      "short": { "couleur": "#232326", "rugosite": 0.88 },
+      "short": { "couleur": "#2E2E33", "rugosite": 0.88 },
       "chaussettes": { "couleur": "#F2F0EA", "rugosite": 0.9 },
       "baskets": { "couleur": "#2F5BB7", "rugosite": 0.7 },
       "semelle": { "couleur": "#EDE9E0", "rugosite": 0.75 },
@@ -464,33 +464,33 @@
       "monture": { "couleur": "#111111", "rugosite": 0.5 },
       "verres": { "couleur": "#F28C28", "rugosite": 0.25 },
       "peau": { "couleur": "#B9825E", "rugosite": 0.6 },
-      "description": "aplats PBR (couleur unie sRGB, rugosité, métal 0), aucune texture en A05 ; les verres sont opaques et le seul élément un peu brillant"
+      "description": "aplats PBR (couleur unie sRGB, rugosité, métal 0), aucune texture de couleur (A06 : une carte de normales, details.textures) ; les verres sont opaques et le seul élément un peu brillant"
     },
     "tete": {
       "crane_hauteur": 0.84, "centre_y": 0.0,
       "profil": [[0.0, 0.0, 0.0], [0.03, 0.17, 0.15], [0.10, 0.28, 0.26], [0.22, 0.355, 0.325], [0.38, 0.395, 0.36], [0.55, 0.405, 0.37], [0.72, 0.38, 0.35], [0.86, 0.31, 0.29], [0.95, 0.20, 0.19], [1.0, 0.0, 0.0]],
       "exposant": 2.2, "segments": 32, "anneaux": 22,
-      "cou": { "rayon": 0.13, "dessous": 0.30, "dessus": 0.14, "segments": 12 },
+      "cou": { "rayon": 0.13, "dessous": 0.30, "dessus": 0.14, "segments": 16 },
       "description": "unités en T. Crâne (peau) du menton (z = hauteur - T) à crane_hauteur × T ; profil [t le long de la hauteur du crâne, demi-largeur X, demi-profondeur Y] en T, section superellipse d'exposant `exposant`, profil interpolé en courbe lisse (cubique monotone) et échantillonné en `anneaux` anneaux resserrés vers les pôles. Cou : cylindre de rayon `rayon` T, de `dessous` T sous le menton (dans le sweat) à `dessus` T au-dessus (dans la tête)."
     },
     "bonnet": {
-      "echelle": 1.08, "echelle_dedans": 0.96, "sommet": 0.035, "sommet_avance": 0.02,
+      "echelle": 1.12, "echelle_dedans": 0.96, "sommet": 0.06, "sommet_avance": 0.02,
       "bord": [[0, 0.645], [35, 0.615], [70, 0.47], [100, 0.39], [140, 0.34], [180, 0.33]],
-      "revers": { "hauteur": 0.15, "epaisseur": 0.06, "monte": 0.42, "sortie": 0.3, "exposant": 3.0, "segments": 8 },
+      "revers": { "hauteur": 0.16, "epaisseur": 0.08, "monte": 0.42, "sortie": 0.3, "exposant": 3.0, "segments": 8 },
       "segments": 40, "anneaux": 16,
       "description": "unités en T. Bonnet en maille (réf. image 2) qui couvre tout le crâne, AUCUN cheveu ne dépasse (décision de Kévin, 2026-12-21). Coque fermée : dessus = crâne × echelle, du bord jusqu'au sommet (anneaux resserrés vers le sommet), sommet bombé de `sommet` T (légèrement avancé de sommet_avance T), dessous = crâne × echelle_dedans, caché dans la tête. Bord : [phi depuis la face en degrés, t du crâne] (0 = front, juste au-dessus des lunettes ; 180 = nuque), symétrique. Revers (bord retourné) : bourrelet de `hauteur` T et d'`epaisseur` T posé sur le bas du bonnet, section superellipse ; centre à `monte` × hauteur au-dessus du bord, sorti de `sortie` × épaisseur."
     },
     "lunettes": {
-      "hauteur_verres": 0.40, "ecart": 0.150, "demi_largeur": 0.118, "demi_hauteur": 0.098, "carre": 3.2,
+      "hauteur_verres": 0.40, "ecart": 0.150, "demi_largeur": 0.130, "demi_hauteur": 0.108, "carre": 3.2,
       "epaisseur_monture": 0.030, "profondeur_monture": 0.030, "devant_visage": 0.030, "bombe_verre": 0.012,
-      "segments": 32, "exposant_section": 3.0, "verre_arriere": 0.25, "verre_avant": 0.10, "pont": { "hauteur": 0.035, "largeur": 0.030, "sur_verre": 0.5, "avance": 0.01, "accroche": 0.3 },
-      "branches": { "largeur": 0.026, "hauteur": 0.030, "recul": 0.42, "sur_verre": 0.45, "coude_y": 0.28, "descente": 0.04, "jeu_tete": 0.6 },
+      "segments": 24, "segments_section": 6, "exposant_section": 3.0, "verre_arriere": 0.25, "verre_avant": 0.10, "pont": { "hauteur": 0.035, "largeur": 0.030, "sur_verre": 0.5, "avance": 0.01, "accroche": 0.3 },
+      "branches": { "largeur": 0.026, "hauteur": 0.030, "recul": 0.42, "sur_verre": 0.45, "coude_y": 0.28, "descente": 0.04, "jeu_tete": 0.6, "pas": 2 },
       "description": "unités en T. Centre des verres à hauteur_verres T au-dessus du menton, à ±ecart T de l'axe ; verres en superellipse (demi_largeur, demi_hauteur, exposant carre), monture : tube de section epaisseur × profondeur autour de chaque verre, à devant_visage T en avant du visage ; pont en haut entre les verres ; branches jusqu'à recul T derrière le plan des verres (sous le bonnet, assez court pour ne pas ressortir derrière). Pont et branches partent à sur_verre × demi_hauteur au-dessus du centre des verres ; la branche se coude au côté de la tête (crâne × echelle du bonnet + jeu_tete × épaisseur de monture) à coude_y T devant le centre du crâne, et descend de descente T vers l'arrière ; le pont avance de avance T et entre de accroche × épaisseur dans les montures ; section superellipse d'exposant exposant_section."
     },
     "torse": {
-      "bas": 0.10, "profil": [[0.0, 0.86, 0.58], [0.08, 0.88, 0.60], [0.12, 0.97, 0.68], [0.45, 1.0, 0.70], [0.72, 1.0, 0.70], [0.84, 0.96, 0.67], [0.92, 0.80, 0.60], [0.97, 0.54, 0.46], [1.0, 0.34, 0.32]],
+      "bas": 0.10, "profil": [[0.0, 0.94, 0.60], [0.08, 0.95, 0.62], [0.12, 0.99, 0.69], [0.45, 1.0, 0.70], [0.72, 1.0, 0.70], [0.86, 0.96, 0.67], [0.92, 0.87, 0.62], [0.97, 0.64, 0.50], [1.0, 0.34, 0.32]],
       "col_sous_menton": 0.05, "exposant": 2.3, "segments": 24,
-      "col": { "jeu": 0.006, "tube": 0.035, "segments": 24, "anneaux": 8 },
+      "col": { "jeu": 0.012, "tube": 0.035, "segments": 24, "anneaux": 8 },
       "description": "sweat ample. Du bas (z = L + bas × C) au col (z = menton - col_sous_menton × T) ; profil [t, demi-largeur en W, demi-profondeur en W], le bas côtelé = les deux premiers anneaux, plus serrés ; section superellipse. Col rond : tore de tube `tube` T autour du cou, de rayon (cou.rayon + tube + jeu) T ; le dernier anneau du sweat prend ce rayon."
     },
     "manches": {
@@ -506,8 +506,8 @@
       "description": "en B : longueur de la main ; largeur et épaisseur en part de la longueur. Moufle : paume et doigts groupés (un seul volume arrondi), paume tournée vers le corps ; profil [t le long de la main depuis le poignet, largeur, épaisseur] (étroite dans la manchette) ; pouce vers l'avant, décalé de decale[0] × demi-largeur vers l'avant et decale[1] × demi-épaisseur vers le corps, à `position` de la longueur depuis le poignet, `longueur` et `rayon` en part de la longueur de la main."
     },
     "short": {
-      "taille": 0.30, "bassin_largeur": 0.74, "bassin_profondeur": 0.55, "jambe_x": 0.45, "jambe_rayon_haut": 0.42, "jambe_rayon_bas": 0.44,
-      "ourlet_au_dessus_genou": 0.06, "segments": 16, "bassin_haut": 0.94, "bassin_exposant": 2.6, "jambe_haut": 0.06, "jambe_profondeur": 0.95, "jambe_exposant": 2.2,
+      "taille": 0.30, "bassin_largeur": 0.80, "bassin_profondeur": 0.395, "jambe_x": 0.47, "jambe_rayon_haut": 0.44, "jambe_rayon_bas": 0.445,
+      "ourlet_au_dessus_genou": 0.06, "segments": 16, "bassin_haut": 0.94, "bassin_exposant": 3.0, "jambe_haut": 0.16, "jambe_profondeur": 0.95, "jambe_exposant": 2.6,
       "poche": { "hauteur": 0.36, "largeur": 0.55, "epaisseur": 0.030, "centre": 0.50, "rabat_hauteur": 0.08, "rabat_debord": 0.08, "exposant": 4.0, "sortie": 0.2, "rabat_recul": 0.35, "rabat_monte": 0.1, "rabat_epaisseur": 0.9 },
       "description": "short cargo large. Bassin de la taille (z = L + taille × C, sous le sweat) à l'entrejambe ; jambes du short centrées à ±jambe_x W, rayons en W, ourlet à ourlet_au_dessus_genou × L au-dessus du genou. Bassin : anneau du haut × bassin_haut. Jambes du short du haut (L + jambe_haut × C) à l'ourlet, profondeur × jambe_profondeur. Poche latérale : hauteur en longueur de jambe du short, largeur en diamètre, épaisseur en L, centre en part de la hauteur ; rabat au-dessus."
     },
@@ -523,18 +523,80 @@
       "description": "en P : largeur, hauteur de la tige (au-dessus de la semelle), épaisseur de la semelle ; la cheville (axe de la jambe) à axe_cheville du talon ; profil [s du talon au bout, demi-largeur en largeur / 2, hauteur en tige] ; semelle plus large de debord_semelle ; bout rapporté (couleur de la semelle) de s = bout à 1, agrandi de bout_echelle (largeur, hauteur), descendu de bout_descente P. Section de la tige : centre à centre_section × hauteur au-dessus de la semelle, demi-hauteur demi_hauteur_section × hauteur (le bas pris dans la semelle)."
     },
     "arrondis": {
-      "cou": [0.3, 1, 0.3, 1], "sweat": [0.25, 2, 0.05, 1], "manche": [0.6, 2, 0.25, 1], "main": [0.3, 1, 0.22, 3], "pouce": [0.5, 1, 0.8, 2],
+      "cou": [0.3, 1, 0.3, 1], "sweat": [0.25, 2, 0.05, 1], "manche": [0.9, 2, 0.25, 1], "main": [0.3, 1, 0.22, 3], "pouce": [0.5, 1, 0.8, 2],
       "bassin": [0.06, 1, 0.10, 2], "jambe_short": [0.3, 2, 0.12, 1], "poche": [0.4, 1, 0.4, 1], "rabat": [0.3, 1, 0.3, 1],
       "jambe": [0.3, 1, 0.5, 1], "chaussette": [0.2, 1, 0.6, 2], "tige": [0.10, 2, 0.10, 3], "semelle": [0.10, 2, 0.12, 3], "bout": [0.02, 1, 0.105, 3],
-      "verre": [0.15, 1, 1.0, 3], "branche": [0.3, 1, 0.5, 1], "pont": [0.2, 1, 0.2, 1],
+      "verre": [0.15, 0, 1.0, 2], "branche": [0.3, 1, 0.5, 1], "pont": [0.2, 1, 0.2, 1],
       "description": "extrémités arrondies de chaque loft : [profondeur du début, anneaux du début, profondeur de la fin, anneaux de la fin] ; profondeur en part de la mesure de référence de la pièce : cou r ; sweat W × demi-profondeur du bas (début) et T (fin) ; manche rayon d'épaule (début) et de manchette (fin) en W ; main demi-épaisseur (début) et longueur (fin) ; pouce, mèche rayon (fin : rayon du bout) ; bassin W (début) et L (fin) ; jambe_short rayon du haut (début) et du bas (fin) ; poche, rabat, monture épaisseur ; jambe rayon ; chaussette épaisseur ; tige, semelle, bout P ; verre profondeur de la monture (début) et bombe_verre (fin, en part de bombe_verre)"
     },
     "emboitements": [["cou", "tete"], ["cou", "sweat"], ["col", "sweat"], ["col", "cou"], ["manche", "sweat"], ["main", "manche"], ["pouce", "main"], ["pouce", "manche"],
                      ["bassin", "sweat"], ["jambe_short", "bassin"], ["jambe_short", "sweat"], ["poche", "jambe_short"], ["rabat", "jambe_short"], ["rabat", "poche"],
                      ["jambe", "jambe_short"], ["jambe", "chaussette"], ["jambe", "tige"], ["chaussette", "tige"], ["tige", "semelle"], ["bout", "tige"], ["bout", "semelle"],
                      ["bonnet", "tete"], ["revers", "bonnet"], ["revers", "tete"], ["verre", "monture"], ["verre", "pont"], ["verre", "branche"], ["pont", "monture"], ["branche", "monture"], ["branche", "bonnet"], ["branche", "revers"]],
+    "details": {
+      "etape": "A06",
+      "budget": { "triangles": 12000, "triangles_arret": 14000, "memoire_mo": 3.0, "memoire_scene_mo": 64.0, "ecart_reimport_m": 0.0005, "correlation_normale": 0.75,
+                  "description": "triangles du personnage (cible, puis clause d'arrêt) ; mémoire graphique (Mo = 10^6 octets) du personnage seul (textures RGBA8 avec mipmaps + sommets + index) et de la scène salon + personnage ; écart de position maximal accepté entre la géométrie construite et le GLB relu ; corrélation minimale des canaux R et G de la carte de normales construite et relue après WebP" },
+      "noeuds": { "tete": ["tete", "bonnet", "revers", "monture", "verre", "pont", "branche"], "main_L": ["main.L", "pouce.L"], "main_R": ["main.R", "pouce.R"], "corps": ["*"],
+                  "description": "nœuds de personnage.glb (personnage__<clé>) : familles ou pièces de chaque groupe rigide ; « * » = tout le reste" },
+      "textures": { "normale_px": 512, "marge_px": 3, "plat_px": 12, "pente_max": 1.6, "densite": 400, "pas_min": 0.25,
+                    "densites": { "bonnet": 1.0, "revers": 1.1, "sweat": 0.66, "col": 0.8, "manche": 0.66, "jambe_short": 0.575, "poche": 1.0, "rabat": 1.0, "main": 1.25, "tige": 1.26, "semelle": 0.95, "chaussette": 0.8 },
+                    "description": "carte de normales unique (OpenGL), normale_px² ; densite en texels par mètre, multipliée par le facteur de chaque famille ; marge_px autour de chaque îlot ; plat_px : carré neutre partagé par les faces sans relief ; pente_max : pente maximale encodée ; pas_min : distance minimale entre deux texels, en part de 1 / densite. Pas de texture de couleur, pas d'AO (budget mémoire)" },
+      "visage": { "anneaux": 18, "cache_dessus": 0.74, "joues": [42, 26, 0.26, 0.13, 0.014], "menton": [0, 30, 0.09, 0.07, 0.010],
+                  "description": "anneaux du crâne (ceux au-dessus de cache_dessus, sous le bonnet, sont supprimés) ; bosses douces [angle depuis la face en degrés, demi-largeur en degrés, t du crâne, demi-hauteur en t, relief en T], joues symétriques" },
+      "bonnet": { "segments_dedans": 20, "anneaux": 14, "anneaux_dedans": 5, "renfle": 0.045, "renfle_u": 0.32, "mou": 0.007, "mou_ondes": 3, "cotes": 24, "cote_relief": 0.0102, "cote_exposant": 2.8, "maille_pas": 0.0105, "maille_relief": 0.00028, "dome": [0.55, 2.3], "diminution": [0.70, 0.12], "largeur_pleine": 0.022,
+                  "revers_segments": 8, "revers_mou": 0.05, "revers_relief": 0.0108,
+                  "description": "côtes de la maille en carte de normales : `cotes` côtes autour du bonnet, alignées sur celles du revers, relief en m, arrondi d'exposant cote_exposant, rangs de maille au pas maille_pas ; dome : [t du crâne où commence la coupole ronde, exposant] ; les côtes fusionnent deux par deux au-dessus de diminution[0] (part de la hauteur, fondu diminution[1]) et s'aplatissent sous largeur_pleine. Géométrie : dedans à segments_dedans côtés ; renfle : l'échelle gagne `renfle` au-dessus du revers (maximum à renfle_u) ; mou : ondulation douce en T ; revers_mou : variation d'épaisseur du revers" },
+      "sweat": { "segments": 28, "ts": [0.0, 0.10, 0.135, 0.19, 0.30, 0.46, 0.62, 0.75, 0.82, 0.88, 0.93, 0.97, 1.0],
+                 "creux": [0.90, 0.06], "ondes": [[5, 0.4, 0.014], [3, 1.7, 0.010]], "ondes_t": [0.12, 0.45],
+                 "cotes": 46, "cote_relief": 0.0044, "cote_exposant": 2.0, "bord_cotes": 0.115, "fondu": 0.01, "couture": [0.0060, 0.0024], "couture_epaule": 0.010,
+                 "plis": [[52, 0.63, 0.075, 0.013, 40, 0.0042], [66, 0.47, 0.055, 0.011, 28, 0.0030], [131, 0.60, 0.070, 0.013, 142, 0.0040], [118, 0.42, 0.050, 0.012, 158, 0.0030], [100, 0.23, 0.075, 0.011, 5, 0.0034], [58, 0.20, 0.050, 0.010, -14, 0.0034], [142, 0.27, 0.050, 0.010, 12, 0.0030], [86, 0.31, 0.045, 0.010, -6, 0.0024], [305, 0.62, 0.075, 0.013, 140, 0.0040], [232, 0.60, 0.075, 0.013, 42, 0.0040], [282, 0.24, 0.075, 0.012, 6, 0.0034], [248, 0.33, 0.055, 0.011, -10, 0.0028]],
+                 "description": "anneaux aux hauteurs ts ; bas ouvert (creux : rayon intérieur, profondeur en part de W) ; ondes de drapé [nombre, phase, amplitude en W] maximales entre ondes_t ; bas côtelé jusqu'à bord_cotes ; coutures [largeur, relief en m] ; couture d'épaule autour de la manche à couture_epaule m ; cote_exposant : arrondi des côtes ; fondu : largeur en t du passage côtes / tissu lisse ; plis [angle autour du corps (0 côté gauche, 90 devant, 270 dos), t, demi-longueur m, demi-largeur m, inclinaison deg, relief m]" },
+      "col": { "cotes": 40, "cote_relief": 0.0030, "cote_exposant": 2.0, "segments": 28, "anneaux": 7, "description": "col côtelé (tore), côtes en carte de normales" },
+      "manche": { "segments": 14, "ts": [0.0, 0.15, 0.30, 0.40, 0.53, 0.66, 0.78, 0.87, 0.895, 0.91, 1.0],
+                  "rayons": [[0.0, 0.305], [0.15, 0.345], [0.25, 0.342], [0.5, 0.325], [0.74, 0.315], [0.84, 0.31], [0.875, 0.295], [0.905, 0.262], [0.955, 0.258], [1.0, 0.25]],
+                  "creux": [0.86, 0.10], "cotes": 20, "cote_relief": 0.0036, "cote_exposant": 2.0, "bord_cotes": 0.90, "fondu": 0.01, "couture": [0.0060, 0.0024],
+                  "plis": [[90, 0.47, 0.034, 0.010, 78, 0.0036], [60, 0.55, 0.036, 0.010, 70, 0.0032], [120, 0.40, 0.034, 0.010, 100, 0.0030], [90, 0.78, 0.045, 0.010, 84, 0.0038], [20, 0.82, 0.045, 0.010, 95, 0.0034], [200, 0.80, 0.045, 0.010, 88, 0.0036], [270, 0.50, 0.040, 0.011, 96, 0.0032], [300, 0.72, 0.040, 0.010, 80, 0.0032], [50, 0.20, 0.055, 0.013, 40, 0.0030]],
+                  "description": "comme le sweat ; t le long de la manche ; poignet côtelé à partir de bord_cotes ; anneaux de l'épaule, du coude et du poignet ajoutés aux ts ; plis : angle 90 = devant, inclinaison 90 = autour du bras" },
+      "short": { "segments": 18, "ts": [0.0, 0.30, 0.60, 0.82, 0.885, 0.90, 1.0], "ourlet": [0.89, 0.022], "creux": [0.88, 0.16], "rayon_ondes": [4, 0.8, 0.012],
+                 "couture": [0.0060, 0.0024], "couture_ourlet": 0.86, "fondu": 0.02,
+                 "plis": [[60, 0.30, 0.055, 0.012, 62, 0.0036], [110, 0.18, 0.050, 0.012, 20, 0.0036], [95, 0.55, 0.050, 0.013, 80, 0.0028], [270, 0.25, 0.055, 0.013, 12, 0.0036], [240, 0.50, 0.050, 0.013, 70, 0.0028]],
+                 "poche": { "angle": 34, "z": [0.37, 0.745], "epaisseur": 0.0065, "bombe": 0.0035, "grille": [4, 4], "coins": 0.07, "bord": 0.07, "dessous": 0.003, "couture": [0.82, 0.13, 0.0022] },
+                 "rabat": { "angle": 38, "z": [0.335, 0.47], "epaisseur": 0.0125, "bombe": 0.0015, "grille": [4, 2], "coins": 0.05, "bord": 0.07, "dessous": 0.008, "couture": [0.80, 0.15, 0.0022] },
+                 "description": "jambes du short : anneaux ts du haut à l'ourlet ; ourlet [t de départ, surépaisseur en W] ; bas ouvert (creux) ; poche et rabat : plaques bombées posées sur la surface de la jambe, ±angle autour du côté extérieur, z en t, épaisseur et bombé en m, coins arrondis, bord rentré de `dessous` m sous la surface ; couture [place, largeur, relief]" },
+      "main": { "x": [-1.0, -0.9, -0.75, -0.6, -0.5, -0.4, -0.25, -0.1, 0.0, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 1.0], "exposant": 2.6,
+                "profil": [[-0.18, 0.58, 0.60], [0.10, 0.72, 0.78], [0.32, 0.94, 1.0], [0.52, 1.0, 1.0], [0.68, 1.0, 0.93], [0.84, 0.95, 0.80], [0.945, 0.89, 0.52], [1.0, 0.84, 0.0]],
+                "sillons": [-0.5, 0.0, 0.5], "sillon_debut": [0.46, 0.66], "sillon_creux": 0.30, "sillon_largeur": 0.09, "bout_creux": 0.055, "bout_rond": 0.12, "courbure": 0.16, "relief": 0.0030, "relief_largeur": 0.06,
+                "pouce_segments": 8, "description": "paume et quatre doigts groupés en un volume : colonnes x en travers de la main (-1 auriculaire, 1 index), profil [t, largeur, épaisseur] ; trois sillons (géométrie : creux en part de l'épaisseur ; relief en m dans la carte de normales) qui naissent entre sillon_debut ; bouts des doigts en retrait (bout_rond aux bords, bout_creux aux sillons) ; courbure des doigts vers la paume en part de la longueur" },
+      "basket": { "segments": 18, "exposant": 2.35,
+                  "anneaux": [[0.975, -0.06, 0.02, -0.06, 0.96], [0.995, 0.14, 0.0, 0.12, 1.0], [0.985, 0.32, 0.0, 0.25, 1.0], [0.94, 0.47, 0.004, 0.36, 0.985], [0.86, 0.565, 0.01, 0.46, 0.955], [0.765, 0.63, 0.015, 0.56, 0.93], [0.68, 0.72, 0.02, 0.67, 0.91], [0.61, 0.835, 0.025, 0.79, 0.895], [0.565, 0.93, 0.03, 0.90, 0.885], [0.55, 1.0, 0.035, 0.985, 0.87]],
+                  "creux": [0.88, 0.16], "pointure": [[0.0, 0.94], [0.30, 0.96], [0.50, 0.97], [0.74, 1.05], [1.0, 1.0]],
+                  "semelle": { "segments": 24, "exposant": 2.5, "debord": 0.022, "rangs": [[0.0, 0.95], [0.12, 1.0], [0.80, 1.0], [1.0, 0.985]], "filet": [0.62, 0.10, 0.0012] },
+                  "bout": { "angle": 66, "k": [0.05, 4.1], "epaisseur": 0.0022, "bombe": 0.0006, "grille": [8, 4], "coins": 0.10, "bord": 0.025, "dessous": 0.0015 },
+                  "languette": { "k": [6.4, 8.6], "monte": 0.21, "penche": 0.035, "largeur": 0.42, "epaisseur": 0.017, "recul": 0.030, "segments": 8, "exposant": 2.6, "arrondi": 0.004 },
+                  "lacets": { "k": [4.75, 5.55, 6.35, 7.15, 7.95], "angle": 27, "rayon": 0.0026, "dessus": 0.0020, "segments": 4, "points": 5, "boucles": { "largeur": 0.115, "hauteur": 0.055, "sortie": 0.030, "points": 7, "segments": 4 } },
+                  "oeillets": { "rayon": 0.0034, "sortie": 0.0014, "segments": 6, "angle": 29 },
+                  "coutures": { "bande": [38, 5.0, 0.0024], "talon": [26, 0.0024], "tour": [8.35, 0.0022], "largeur": 0.0044, "fondu": [1.0, 0.5], "devant": 0.75 },
+                  "description": "tige montante : anneaux du semelage à la cheville [s avant, h avant, s arrière, h arrière, demi-largeur] (s en P depuis le talon, h en tige, largeur en demi-largeur), k = numéro d'anneau (interpolé) ; pointure : largeur du chausson selon s ; semelle : contour débordant de `debord` P, rangs [hauteur, échelle], filet en relief ; bout rapporté : plaque ±angle autour de la pointe entre deux k ; languette, lacets (barres d'un œillet à l'autre et deux boucles) et œillets en géométrie ; coutures [place, relief] en carte de normales" },
+      "chaussette": { "segments": 14, "pas": 3, "cotes": 22, "cote_relief": 0.0026, "cote_exposant": 2.0, "description": "côtes verticales en carte de normales" },
+      "jambe": { "segments": 12, "pas": 4, "description": "anneaux réguliers de la jambe (genou et cheville en plus)" },
+      "emboitements": [["languette", "tige"], ["languette", "chaussette"], ["languette", "jambe"], ["lacet", "tige"], ["lacet", "languette"], ["lacet", "oeillet"], ["lacet", "lacet"], ["oeillet", "tige"], ["oeillet", "bout"]],
+      "description": "A06 (décisions de Kévin, 2026-12-22) : modèle fini de la variante retenue. Lu par lib/personnage.py quand le bloc n'est pas figé (figees_avant_a06.details = null : A05 garde sa géométrie)."
+    },
+    "figees_avant_a06": {
+      "materiaux": {"short": {"couleur": "#232326"}},
+      "tete": {"cou": {"segments": 12}},
+      "bonnet": {"echelle": 1.08, "sommet": 0.035, "revers": {"hauteur": 0.15, "epaisseur": 0.06}},
+      "lunettes": {"demi_largeur": 0.118, "demi_hauteur": 0.098, "segments": 32, "segments_section": null, "branches": {"pas": null}},
+      "torse": {"profil": [[0.0, 0.86, 0.58], [0.08, 0.88, 0.6], [0.12, 0.97, 0.68], [0.45, 1.0, 0.7], [0.72, 1.0, 0.7], [0.84, 0.96, 0.67], [0.92, 0.8, 0.6], [0.97, 0.54, 0.46], [1.0, 0.34, 0.32]], "col": {"jeu": 0.006}},
+      "short": {"bassin_largeur": 0.74, "bassin_profondeur": 0.55, "jambe_x": 0.45, "jambe_rayon_haut": 0.42, "jambe_rayon_bas": 0.44, "bassin_exposant": 2.6, "jambe_haut": 0.06, "jambe_exposant": 2.2},
+      "arrondis": {"manche": [0.6, 2, 0.25, 1], "verre": [0.15, 1, 1.0, 3]},
+      "details": null,
+      "controles": {"triangles_max": 20000},
+      "description": "valeurs d'A05 remplacées en A06, relues par personnage.figer() pour que a05_personnage garde ses sorties au bit près ; null = clé absente avant A06"
+    },
     "controles": {
-      "tolerance_hauteur": 0.01, "penetration_max": 0.002, "visibilite_verres": 0.9, "triangles_max": 20000,
+      "tolerance_hauteur": 0.01, "penetration_max": 0.002, "visibilite_verres": 0.9, "triangles_max": 12000,
       "description": "hauteur ± tolerance_hauteur ; volumes qui se traversent ≤ penetration_max (m) hors des emboîtements voulus (paires de familles de pièces ci-dessus) ; largeur d'épaules = largeur de la coupe du maillage par le plan horizontal de la couture d'épaule ; part des rayons vers les verres qui les touchent d'abord, de face et de 3/4 ≥ visibilite_verres ; triangles ≤ triangles_max (clause d'arrêt)"
     }
   }

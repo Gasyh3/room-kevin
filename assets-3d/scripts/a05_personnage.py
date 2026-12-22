@@ -580,6 +580,7 @@ def references(res):
 # ====================================================================== principal
 
 def main():
+    personnage.figer("figees_avant_a06")          # A06 : valeurs d'A05 (maison.json), sorties inchangées
     outils.nouvelle_scene()
     print(f"[a05] Blender {bpy.app.version_string} · maison.json version {maison.version()} · variantes "
           f"{', '.join(personnage.variantes())}")

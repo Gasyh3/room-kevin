@@ -50,6 +50,7 @@ Contrôles (ERREUR au premier écart, code de retour 1 à la fin s'il y en a eu)
      couleurs de base, convention des normales (OpenGL : corrélation avec la carte de hauteur du cache, C09) ;
   5. budgets : triangles de la structure (statique + chapeau + led + fenetre + vitre), taille du fichier,
      mémoire graphique ;
+  A06 : --piece personnage : contrat propre (verifier_personnage), pas celui des pièces ;
   6. réimport du brut et de l'optimisé dans des scènes vides : mêmes objets, mêmes triangles, mêmes boîtes
      englobantes monde à 1 mm près, origines des `__anim_*` identiques à 1 mm près.
 """
@@ -958,11 +959,114 @@ def controler_pose_fenetres(g, piece, r_opt):
             erreur(msg)
 
 
+def memoire_geometrie(g):
+    """Octets des sommets et des index une fois sur la carte graphique (attributs entrelacés ou non, alignés sur
+    4 octets ; meshopt décompressé)."""
+    taille = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
+    nombre = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+    index = {p["indices"] for m in g["meshes"] for p in m["primitives"] if "indices" in p}
+    total = 0
+    for i, ac in enumerate(g["accessors"]):
+        o = taille[ac["componentType"]] * nombre[ac["type"]]
+        total += ac["count"] * (o if i in index else (o + 3) // 4 * 4)
+    return total
+
+
+def memoire_textures(g, binaire):
+    """Octets des images décodées en RGBA8 avec mipmaps (même estimation que controler_materiaux)."""
+    dossier = os.path.join(ASSETS, "controle", "textures_scene")
+    os.makedirs(dossier, exist_ok=True)
+    total = 0
+    for i, im in enumerate(g.get("images", [])):
+        bv = g["bufferViews"][im["bufferView"]]
+        chemin = os.path.join(dossier, f"{i:02d}.{im['mimeType'].split('/')[1]}")
+        with open(chemin, "wb") as f:
+            f.write(binaire[bv.get("byteOffset", 0):bv.get("byteOffset", 0) + bv["byteLength"]])
+        w, h = bpy.data.images.load(chemin, check_existing=False).size
+        total += w * h * 4 * 4 / 3
+        os.remove(chemin)
+    os.rmdir(dossier)
+    return total
+
+
+def verifier_personnage(a, g, gb, binaire):
+    """A06 : contrat de personnage.glb (CONVENTIONS §13), à la place du contrat des pièces : nœuds, extras, ni
+    squelette ni morph target ni animation, une seule texture (normales 512² au plus, OpenGL), triangles, mémoire du
+    personnage seul et de la scène salon + personnage, réimport du brut et de l'optimisé."""
+    import personnage
+    cf, d = personnage.config(), personnage.details()
+    b = d["budget"]
+    noms = [n.get("name") for n in g["nodes"]]
+    attendus = ["personnage__racine"] + [f"personnage__{k}" for k in d["noeuds"] if k != "description"]
+    racines = g["scenes"][g.get("scene", 0)]["nodes"]
+    if sorted(noms) != sorted(attendus) or [noms[i] for i in racines] != ["personnage__racine"]:
+        erreur(f"nœuds {noms} (attendu {attendus})")
+    else:
+        ok(f"nœuds {', '.join(noms)}")
+    ex = g["nodes"][racines[0]].get("extras", {})
+    voulu = {"personnage": True, "variante": cf["variante_retenue"], "etape": d["etape"], "maison_version": maison.version(),
+             "hauteur_m": cf["variantes"][cf["variante_retenue"]]["hauteur"]}
+    if any(ex.get(k) != v for k, v in voulu.items()):
+        erreur(f"extras de la racine {ex} (attendu {voulu})")
+    else:
+        ok(f"extras de la racine {voulu}")
+    if any(k in g["nodes"][racines[0]] for k in ("translation", "rotation", "scale", "matrix")):
+        erreur("racine : transformation (identité attendue : origine entre les pieds, au sol)")
+    if g.get("skins") or g.get("animations") or any("targets" in p for m in g["meshes"] for p in m["primitives"]):
+        erreur("squelette, animation ou morph target (aucun attendu en A06)")
+    else:
+        ok("ni squelette, ni animation, ni morph target")
+    mem_t, tailles, _ = controler_materiaux(g, binaire, a)
+    if any(max(t) > d["textures"]["normale_px"] for t in tailles.values()) or len(tailles) != 1:
+        erreur(f"textures {tailles} (une seule, {d['textures']['normale_px']}² au plus)")
+    if any(k in m.get("pbrMetallicRoughness", {}) for m in g["materials"] for k in ("baseColorTexture", "metallicRoughnessTexture")):
+        erreur("texture de couleur ou de rugosité (aplats attendus)")
+    tri = {g["nodes"][i]["name"]: triangles_maillage(g, n["mesh"]) for i, n in enumerate(g["nodes"]) if "mesh" in n}
+    total = sum(tri.values())
+    print("TRIANGLES " + " · ".join(f"{k.split('__', 1)[1]} {v}" for k, v in tri.items()) + f" · total {total} / budget "
+          f"{b['triangles']} · primitives (appels de dessin) {sum(len(m['primitives']) for m in g['meshes'])}")
+    if total > b["triangles"]:
+        erreur(f"{total} triangles > {b['triangles']}")
+    taille = os.path.getsize(a["glb"])
+    print(f"TAILLE {os.path.basename(a['glb'])} : {taille} octets (brut {os.path.getsize(a['brut'])}) / budget {a['taille_max']}")
+    if taille > a["taille_max"]:
+        erreur(f"taille {taille} > {a['taille_max']}")
+    sommets = sum(g["accessors"][p["attributes"]["POSITION"]]["count"] for m in g["meshes"] for p in m["primitives"])
+    geo = memoire_geometrie(g) / 1e6
+    print(f"MEMOIRE personnage : textures {mem_t:.2f} Mo + géométrie {geo:.2f} Mo ({sommets} sommets) = {mem_t + geo:.2f} Mo "
+          f"/ {b['memoire_mo']:g} Mo")
+    if mem_t + geo > b["memoire_mo"]:
+        erreur(f"mémoire du personnage {mem_t + geo:.2f} Mo > {b['memoire_mo']:g}")
+    gs, bs = lire_glb(os.path.join(os.path.dirname(a["glb"]), "salon.glb"))
+    st, sg = memoire_textures(gs, bs) / 1e6, memoire_geometrie(gs) / 1e6
+    scene = st + sg + mem_t + geo
+    print(f"MEMOIRE scène : salon {st:.2f} Mo de textures + {sg:.2f} Mo de géométrie + personnage {mem_t + geo:.2f} Mo = "
+          f"{scene:.2f} Mo / {b['memoire_scene_mo']:g} Mo")
+    if scene > b["memoire_scene_mo"]:
+        erreur(f"mémoire de la scène {scene:.2f} Mo > {b['memoire_scene_mo']:g}")
+    rb, ro = reimporter(os.path.abspath(a["brut"])), reimporter(os.path.abspath(a["glb"]))
+    if set(rb) != set(ro) or any(rb[n]["triangles"] != ro[n]["triangles"] for n in rb if n in ro):
+        erreur("réimport : objets ou triangles différents entre le brut et l'optimisé")
+    ec = max(abs(rb[n]["boite"][k][i] - ro[n]["boite"][k][i]) for n in rb if rb[n]["boite"] for k in (0, 1) for i in range(3))
+    bas = min(ro[n]["boite"][0].z for n in ro if ro[n]["boite"])
+    haut = max(ro[n]["boite"][1].z for n in ro if ro[n]["boite"])
+    print(f"REIMPORT {len(ro)} objets · triangles identiques · boîtes englobantes : écart max {ec * 1000:.3f} mm · pieds à "
+          f"{bas:+.4f} m, sommet à {haut:.4f} m")
+    if ec > TOLERANCE_M or abs(haut - bas - voulu["hauteur_m"]) > cf["controles"]["tolerance_hauteur"]:
+        erreur(f"réimport : écart {ec * 1000:.2f} mm, hauteur {haut - bas:.4f} m")
+
+
 def main():
     a = arguments()
     print(f"VERIFICATION {a['piece']} : {a['glb']} (brut {a['brut']})")
     g, binaire = lire_glb(a["glb"])
     gb, _ = lire_glb(a["brut"])
+    if a["piece"] == "personnage":                       # A06
+        verifier_personnage(a, g, gb, binaire)
+        print(f"VERIFICATION {a['piece']} : " + ("OK" if not erreurs else f"{len(erreurs)} ERREUR(S)"))
+        if erreurs:
+            raise SystemExit(1)
+        return
     par_role = controler_contrat(g, a)
     controler_origines(g, gb, par_role)
     _, tailles, couleurs = controler_materiaux(g, binaire, a)

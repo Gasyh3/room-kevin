@@ -1,4 +1,5 @@
-"""Personnage de Kevin's Room (A05 : silhouette et style, trois variantes de proportions ; réutilisable par A06 à A08).
+"""Personnage de Kevin's Room (A05 : silhouette et style, trois variantes de proportions ; A06 : modèle fini de la
+variante retenue, UV et carte de normales ; réutilisable par A07 et A08).
 
 Tout vient du bloc `personnage` de maison.json (CONVENTIONS, personnage). Aucune valeur de forme ici : le module
 ne fait que de la géométrie à partir des proportions lues.
@@ -13,6 +14,12 @@ Repère (Blender, m) : origine entre les pieds au sol, regard vers −Y, côté 
 
 Partie Python pure (géométrie, contrôles) utilisable sans scène ; partie Blender (matériaux, objets) en fin de
 fichier.
+
+A06 : quand maison.json porte le bloc `personnage.details` (et qu'il n'est pas figé), construire_pieces() rend le
+modèle fini. Chaque pièce garde alors sa grille (anneaux × colonnes) : les UV sont un rectangle par pièce détaillée,
+rangés sans chevauchement dans une seule image, et la carte de normales est calculée texel par texel à partir du
+relief (côtes, plis, coutures, sillons) décrit en mètres dans maison.json. Les étapes archivées (a05_personnage)
+appellent figer("figees_avant_a06") dans leur main() : elles relisent les valeurs d'A05.
 """
 
 import hashlib
@@ -28,9 +35,40 @@ EPS = 1e-9
 
 # ====================================================================== configuration
 
+_fige = {"cle": None, "bloc": None}      # A06 : valeurs figées en vigueur (voir figer)
+
+
+def _superposer(base, dessus):
+    """Copie de `base` où les valeurs de `dessus` remplacent les siennes (récursif dans les dictionnaires ; null :
+    clé absente, sauf au premier niveau où elle vaut None)."""
+    res = dict(base)
+    for k, v in dessus.items():
+        if isinstance(v, dict) and isinstance(res.get(k), dict):
+            res[k] = _superposer(res[k], v)
+        elif v is None:
+            res.pop(k, None)
+        else:
+            res[k] = v
+    return res
+
+
+def figer(cle):
+    """A06 : pour la suite du processus, config() lit les valeurs figées `cle` (ex. `figees_avant_a06`) par-dessus
+    le bloc courant ; None : valeurs courantes. Même principe que maison.figer() : à appeler dans un main(), jamais
+    à l'import."""
+    bloc = maison.donnees()["personnage"]
+    _fige["cle"] = cle
+    _fige["bloc"] = None if cle is None else _superposer(bloc, _sans_description(bloc[cle]))
+
+
 def config():
-    """Bloc `personnage` de maison.json."""
-    return maison.donnees()["personnage"]
+    """Bloc `personnage` de maison.json (valeurs figées si figer() a été appelé)."""
+    return _fige["bloc"] or maison.donnees()["personnage"]
+
+
+def details():
+    """A06 : bloc `details` du modèle fini, None si les valeurs sont figées à A05."""
+    return config().get("details")
 
 
 def _sans_description(d):
@@ -103,6 +141,10 @@ class Piece:
     def __init__(self, nom, famille, mat, sommets, faces, ferme=True):
         self.nom, self.famille, self.mat = nom, famille, mat
         self.v, self.f, self.ferme = sommets, faces, ferme
+        self.uvp = None        # A06 : par face, coordonnées (colonne, rang) de chaque coin dans la grille
+        self.grille = None     # A06 : (rangs d'indices de sommets, colonnes, fermée sur elle-même)
+        self.carte = None      # A06 : relief de la pièce (voir cartes)
+        self.uv = None         # A06 : par face, UV de chaque coin
 
     def triangles(self):
         return sum(len(f) - 2 for f in self.f)
@@ -115,10 +157,15 @@ class Piece:
         self.v = [m @ p for p in self.v]
         if m.determinant() < 0:
             self.f = [tuple(reversed(f)) for f in self.f]
+            if self.uvp is not None:
+                self.uvp = [tuple(reversed(c)) if c else None for c in self.uvp]
         return self
 
     def copie(self, nom):
-        return Piece(nom, self.famille, self.mat, [p.copy() for p in self.v], list(self.f), self.ferme)
+        res = Piece(nom, self.famille, self.mat, [p.copy() for p in self.v], list(self.f), self.ferme)
+        res.uvp = None if self.uvp is None else list(self.uvp)
+        res.grille, res.carte = self.grille, self.carte
+        return res
 
 
 def _volume(v, f):
@@ -406,7 +453,7 @@ def lunettes(pr, cr):
             th = 2 * math.pi * j / n
             contour.append(Vector((cx + a * _se(math.cos(th), p), y_f, zl + b * _se(math.sin(th), p))))
         sommets, faces = [], []
-        m_sec = 8
+        m_sec = c.get("segments_section", 8)
         for j, q in enumerate(contour):
             tg = (contour[(j + 1) % n] - contour[j - 1]).normalized()
             dedans = Vector((0.0, -1.0, 0.0)).cross(tg)
@@ -438,10 +485,11 @@ def lunettes(pr, cr):
                Vector((x_cote, y_f + bc["recul"] * T, z_b - bc["descente"] * T))]
         fins = [pts[0]]
         for s0, s1 in zip(pts, pts[1:]):
-            for k in range(1, 4):
-                fins.append(s0.lerp(s1, k / 3))
+            pas = bc.get("pas", 3)
+            for k in range(1, pas + 1):
+                fins.append(s0.lerp(s1, k / pas))
         res.append(_piece(f"branche.{cote}", "branche", "monture",
-                          tube(fins, [bc["hauteur"] * T / 2] * len(fins), 8, c["exposant_section"],
+                          tube(fins, [bc["hauteur"] * T / 2] * len(fins), m_sec, c["exposant_section"],
                                *_arrondis("branche", ep, ep),
                                ref=(0.0, 0.0, 1.0), aplat=bc["largeur"] / bc["hauteur"])))
     pc = c["pont"]
@@ -449,7 +497,7 @@ def lunettes(pr, cr):
     zp = zl + pc["sur_verre"] * b
     pts = [Vector((-xi - ep * pc["accroche"], y_f, zp)), Vector((0.0, y_f - pc["avance"] * T, zp)),
            Vector((xi + ep * pc["accroche"], y_f, zp))]
-    res.append(_piece("pont", "pont", "monture", tube(pts, [pc["hauteur"] * T / 2] * 3, 8, c["exposant_section"],
+    res.append(_piece("pont", "pont", "monture", tube(pts, [pc["hauteur"] * T / 2] * 3, m_sec, c["exposant_section"],
                                                       *_arrondis("pont", ep, ep), ref=(0.0, 0.0, 1.0),
                                                       aplat=pc["largeur"] / pc["hauteur"])))
     info["y_monture"] = y_f
@@ -608,17 +656,721 @@ def jambes(pr):
     return g + _miroir(g)
 
 
+# ====================================================================== A06 : modèle fini (géométrie)
+
+X, Y, Z = Vector((1.0, 0.0, 0.0)), Vector((0.0, 1.0, 0.0)), Vector((0.0, 0.0, 1.0))
+
+
+def _mailler(nom, famille, mat, sommets, rangs, cyclique, vers=None):
+    """Pièce à partir d'une grille : `rangs` = listes d'indices de sommets, un pôle étant un rang d'un seul indice.
+    Garde pour chaque coin de face sa place (colonne, rang) : c'est le dépliage UV. Pièce fermée orientée par son
+    volume ; pièce ouverte (plaque) orientée du côté de `vers`, fonction (centre de face) -> direction du dehors."""
+    n = max(len(r) for r in rangs)
+    cols = n if cyclique else n - 1
+    faces, uvp = [], []
+    for i, (r0, r1) in enumerate(zip(rangs, rangs[1:])):
+        for j in range(cols):
+            coins = []
+            for r, b, k in ((r0, i, j), (r0, i, j + 1), (r1, i + 1, j + 1), (r1, i + 1, j)):
+                pole = len(r) == 1
+                s = r[0] if pole else r[k % n]
+                if s not in [c[0] for c in coins]:
+                    coins.append((s, (j + 0.5 if pole else k, b)))
+            if len(coins) >= 3:
+                faces.append(tuple(c[0] for c in coins))
+                uvp.append(tuple(c[1] for c in coins))
+    if vers is None:
+        inverse = _volume(sommets, faces) < 0
+    else:
+        s = 0.0
+        for f in faces:
+            a, b, c = (sommets[f[k]] for k in (0, 1, 2))
+            s += (b - a).cross(c - a).dot(vers((a + b + c) / 3))
+        inverse = s < 0
+    if inverse:
+        faces = [tuple(reversed(f)) for f in faces]
+        uvp = [tuple(reversed(c)) for c in uvp]
+    pc = Piece(nom, famille, mat, sommets, faces, vers is None)
+    pc.uvp, pc.grille = uvp, (rangs, n, cyclique)
+    return pc
+
+
+def _loft_fini(nom, famille, mat, anneaux, n, p=2.0, debut=None, fin=None, phase=0.0):
+    """Comme loft(), en gardant la grille. debut / fin : extrémité arrondie (profondeur, anneaux), ou bas ouvert
+    ("creux", échelle du rayon intérieur, profondeur en m) : le bord se retourne vers l'intérieur. Renvoie la pièce
+    et le numéro du premier anneau donné (les anneaux de `debut` passent devant)."""
+    an = list(anneaux)
+
+    def bout(a0, a1, cap):
+        c0, u, v, ru, rv = a0
+        w = (c0 - a1[0]).normalized()
+        if cap[0] == "creux":
+            _, k, prof = cap
+            return [(c0, u, v, ru * k, rv * k), (c0 - w * prof, u, v, ru * k, rv * k), (c0 - w * prof, u, v, 0.0, 0.0)]
+        prof, k = cap
+        res = []
+        for i in range(1, k + 1):
+            ang = i / (k + 1) * math.pi / 2
+            res.append((c0 + w * prof * math.sin(ang), u, v, ru * math.cos(ang), rv * math.cos(ang)))
+        return res + [(c0 + w * prof, u, v, 0.0, 0.0)]
+    premier = 0
+    if debut is not None:
+        tete_ = list(reversed(bout(an[0], an[1], debut)))
+        premier = len(tete_)
+        an = tete_ + an
+    if fin is not None:
+        an = an + bout(an[-1], an[-2], fin)
+    sommets, rangs = [], []
+    for (c, u, v, ru, rv) in an:
+        if ru < EPS and rv < EPS:
+            rangs.append([len(sommets)])
+            sommets.append(c.copy())
+            continue
+        r = []
+        for j in range(n):
+            th = 2 * math.pi * j / n + phase
+            r.append(len(sommets))
+            sommets.append(c + u * (ru * _se(math.cos(th), p)) + v * (rv * _se(math.sin(th), p)))
+        rangs.append(r)
+    return _mailler(nom, famille, mat, sommets, rangs, True), premier
+
+
+def _plaque(nom, famille, mat, surface, cfg, vers):
+    """Plaque bombée posée sur une surface(x, y) (x, y dans [-1, 1]) : coins arrondis, bord rentré sous la surface
+    de cfg["dessous"] m. Pièce ouverte au dos (caché)."""
+    nu, nv = cfg["grille"]
+    e, bo, coins, bord, sous = cfg["epaisseur"], cfg["bombe"], cfg["coins"], cfg["bord"], cfg["dessous"]
+
+    def lieu(x, y, hors):
+        k = 1.0 - coins * (x * y) ** 4
+        x, y = x * k, y * k
+        d = 1e-3
+        q = surface(x, y)
+        nrm = (surface(x + d, y) - surface(x - d, y)).cross(surface(x, y + d) - surface(x, y - d)).normalized()
+        if nrm.dot(vers(q)) < 0:
+            nrm = -nrm
+        return q + nrm * hors
+    sommets, rangs = [], []
+    for i in range(-1, nv + 2):
+        r = []
+        for j in range(-1, nu + 2):
+            dedans = 0 <= i <= nv and 0 <= j <= nu
+            x = 2.0 * min(max(j, 0), nu) / nu - 1.0
+            y = 2.0 * min(max(i, 0), nv) / nv - 1.0
+            if dedans:
+                h = e + bo * (1 - x * x) * (1 - y * y)
+            else:
+                x *= 1 + bord
+                y *= 1 + bord
+                h = -sous
+            r.append(len(sommets))
+            sommets.append(lieu(x, y, h))
+        rangs.append(r)
+    return _mailler(nom, famille, mat, sommets, rangs, False, vers)
+
+
+class CraneFini(Crane):
+    """Crâne d'A05 avec des joues et un menton doux (bosses de details.visage)."""
+
+    def bosses(self, phi, t):
+        d = details()["visage"]
+        s = 0.0
+        for (a, la, tb, lt, h), cotes in ((d["joues"], (1, -1)), (d["menton"], (1,))):
+            for c in cotes:
+                e = (phi - c * a + 180.0) % 360.0 - 180.0
+                s += h * math.exp(-(e / la) ** 2 - ((t - tb) / lt) ** 2)
+        return s * self.T
+
+
+def tete_finie(pr, T):
+    """Crâne à joues et menton doux, sans les anneaux cachés sous le bonnet ; cou d'A05."""
+    c, d = config()["tete"], details()["visage"]
+    cr = CraneFini(pr.menton, T)
+    na, n = d["anneaux"], c["segments"]
+    ts = [0.5 * (1.0 - math.cos(math.pi * k / na)) for k in range(na + 1)]
+    ts = [t for t in ts if t <= d["cache_dessus"]] + [1.0]
+    sommets, rangs = [], []
+    for t in ts:
+        if t in (0.0, 1.0):
+            rangs.append([len(sommets)])
+            sommets.append(cr.point(0.0, t))
+            continue
+        r = []
+        for j in range(n):
+            phi = -180.0 + 360.0 * j / n
+            q = cr.point(phi, t)
+            r.append(len(sommets))
+            sommets.append(q + cr.dehors(q) * cr.bosses(phi, t))
+        rangs.append(r)
+    crane = _mailler("tete", "tete", "peau", sommets, rangs, True)
+    cou = tete(pr, T)[0][1]
+    return [crane, cou], cr
+
+
+def bonnet_fini(cr):
+    """Bonnet ample : dessus renflé au-dessus du revers et légèrement ondulé, dedans simplifié (moins de côtés et
+    d'anneaux, caché dans la tête), revers épais d'épaisseur un peu irrégulière. Côtes en carte de normales."""
+    c, d = config()["bonnet"], details()["bonnet"]
+    T, n, m = cr.T, c["segments"], d["anneaux"]
+    n2, m2 = d["segments_dedans"], d["anneaux_dedans"]
+    bombe = Vector((0.0, -c["sommet_avance"] * T, c["sommet"] * T))
+    t_d, e_d = d["dome"]
+    rx_d, ry_d = cr.rayons(t_d)
+
+    def dome(phi, t, e):
+        """Au-dessus de t_d, coupole ronde (superellipse) au lieu du profil du crâne, qui finit en pointe."""
+        if t <= t_d:
+            return cr.point(phi, t, e)
+        k = max(0.0, 1.0 - ((t - t_d) / (1.0 - t_d)) ** e_d) ** (1.0 / e_d)
+        a, q = math.radians(phi), cr.point(phi, t, e)
+        return Vector((rx_d * k * _se(math.sin(a), cr.p) * e, cr.yc - ry_d * k * _se(math.cos(a), cr.p) * e, q.z))
+
+    def ondule(phi, u):
+        return math.sin(math.radians(d["mou_ondes"] * phi) + 1.0) * math.sin(math.pi * u)
+
+    def point(phi, u, dehors):
+        tb = _bord_bonnet(phi)
+        e = c["echelle_dedans"]
+        if dehors:
+            x = u / d["renfle_u"]
+            e = c["echelle"] + d["renfle"] * (x * math.exp(1.0 - x)) ** 2
+        q = dome(phi, tb + (1.0 - tb) * u, e) + bombe * (u ** 3)
+        return q + cr.dehors(q) * (d["mou"] * T * ondule(phi, u)) if dehors else q
+    sommets, rangs = [], []
+    us = [math.sin(0.5 * math.pi * k / m) for k in range(m)]
+    for u in us:
+        rangs.append([len(sommets) + j for j in range(n)])
+        sommets += [point(-180.0 + 360.0 * j / n, u, True) for j in range(n)]
+    rangs.append([len(sommets)])
+    sommets.append(point(0.0, 1.0, True))
+    pc = _mailler("bonnet", "bonnet", "bonnet", sommets, rangs, True, vers=lambda q: cr.dehors(q))
+    # dedans : mêmes bords, moitié moins de côtés, relié au bord du dessus
+    v, f = pc.v, pc.f
+    base = []
+    for k in range(m2):
+        base.append([len(v) + j for j in range(n2)])
+        u = math.sin(0.5 * math.pi * k / m2)
+        v += [point(-180.0 + 360.0 * j / n2, u, False) for j in range(n2)]
+    pole = len(v)
+    v.append(point(0.0, 1.0, False))
+    r = n // n2
+    dedans = []
+    for j in range(n2):
+        j2 = (j + 1) % n2
+        for k in range(m2 - 1):
+            dedans.append((base[k][j], base[k + 1][j], base[k + 1][j2], base[k][j2]))
+        dedans.append((base[m2 - 1][j2], base[m2 - 1][j], pole))
+        ext = [rangs[0][(j * r + i) % n] for i in range(r + 1)]
+        for i in range(r):                                   # bord : éventail du côté intérieur vers le dessus
+            dedans.append((ext[i + 1], ext[i], base[0][j] if i < (r + 1) // 2 else base[0][j2]))
+        dedans.append((ext[(r + 1) // 2], base[0][j], base[0][j2]))
+    pc.f = f + dedans
+    pc.uvp = pc.uvp + [None] * len(dedans)
+    pc.ferme = True
+    if _volume(pc.v, pc.f) < 0:
+        raise ValueError("bonnet : faces retournées")
+    larg = 2 * math.pi * c["echelle"] * T * max(r[1] for r in cr.profil)
+    pc.carte = {"relief": _relief_bonnet, "b": (0, m), "t": us + [1.0], "infos": {"tour": larg}}
+    res = [pc]
+    # revers : bourrelet mou
+    rc = c["revers"]
+    h, ep, ms = rc["hauteur"] * T, rc["epaisseur"] * T, d["revers_segments"]
+    sv = []
+    for k in range(ms):
+        a = math.pi + 2 * math.pi * k / ms                    # couture UV au dos du revers (contre le bonnet)
+        for j in range(n):
+            phi = -180.0 + 360.0 * j / n
+            tc = _bord_bonnet(phi) + rc["monte"] * h / cr.h
+            q = cr.point(phi, tc, c["echelle"])
+            dt = 0.5 * h / cr.h
+            haut = (cr.point(phi, tc + dt, c["echelle"]) - cr.point(phi, tc - dt, c["echelle"])).normalized()
+            dehors = cr.dehors(q)
+            dehors = (dehors - haut * dehors.dot(haut)).normalized()
+            centre = q + dehors * (rc["sortie"] * ep)
+            e = 1.0 + d["revers_mou"] * math.sin(math.radians((d["mou_ondes"] + 2) * phi))
+            sv.append(centre + dehors * (ep / 2 * e * _se(math.cos(a), rc["exposant"]))
+                      + haut * (h / 2 * _se(math.sin(a), rc["exposant"])))
+    rangs = [[k * n + j for j in range(n)] for k in range(ms)]
+    rv = _mailler("revers", "revers", "bonnet", sv, rangs + [rangs[0]], True)
+    rv.carte = {"relief": _relief_revers, "b": (1, ms - 1), "t": [k / ms for k in range(ms + 1)], "infos": {}}
+    return res + [rv]
+
+
+def _anneau_z(x, z, rx, ry, dx=0.0):
+    return (Vector((x + dx, 0.0, z)), X, -Y, rx, ry)
+
+
+def torse_fini(pr):
+    """Sweat : drapé doux, bas côtelé resserré et ouvert dessous, col côtelé."""
+    c, d, dc = config()["torse"], details()["sweat"], details()["col"]
+    W = pr.W
+    rc = (config()["tete"]["cou"]["rayon"] + c["col"]["tube"] + c["col"]["jeu"]) * pr.T
+    haut = pr.z_col - pr.z_bas_sweat
+    an, ts = [], d["ts"]
+    for t in ts:
+        rx, ry = _interp_lisse(c["profil"], t, 1) * W, _interp_lisse(c["profil"], t, 2) * W
+        if t == ts[-1]:
+            rx = ry = rc
+        an.append(_anneau_z(0.0, pr.z_bas_sweat + t * haut, rx, ry))
+    k, prof = d["creux"]
+    n = d["segments"]
+    pc, i0 = _loft_fini("sweat", "sweat", "sweat", an, n, c["exposant"], ("creux", k, prof * W),
+                        _arrondis("sweat", W, pr.T)[1])
+    t0, t1 = d["ondes_t"]
+    for i, t in enumerate(ts):
+        if not t0 < t < d["ts"][-3]:
+            continue
+        env = min(1.0, (t - t0) / (t1 - t0)) * min(1.0, (1.0 - t) / (1.0 - t1))
+        for j, s in enumerate(pc.grille[0][i0 + i]):
+            th = 2 * math.pi * j / n
+            e = sum(a * math.sin(nb * th + ph) for nb, ph, a in d["ondes"]) * env * W
+            pc.v[s] += Vector((math.cos(th), -math.sin(th), 0.0)) * (e * (1.0 - abs(math.cos(th)) ** 2))
+    fins = len(pc.grille[0]) - i0 - len(ts)
+    pc.carte = {"relief": _relief_sweat, "b": (i0, i0 + len(ts) - 1), "t": [ts[0]] * i0 + ts + [ts[-1]] * fins,
+                "infos": {"epaule": pr.epaule, "bras": pr.dir_bras, "rayon": _interp(details()["manche"]["rayons"], 0.0, 1) * W}}
+    tr = c["col"]["tube"] * pr.T
+    nc, m = dc["segments"], dc["anneaux"]
+    centre = Vector((0.0, 0.0, pr.z_col))
+    v = []
+    for k in range(m):
+        ph = math.pi + 2 * math.pi * k / m                     # couture UV côté cou
+        for j in range(nc):
+            th = 2 * math.pi * j / nc
+            rad = Vector((math.cos(th), -math.sin(th), 0.0))
+            v.append(centre + rad * (rc + tr * math.cos(ph)) + Z * (tr * math.sin(ph)))
+    rangs = [[k * nc + j for j in range(nc)] for k in range(m)]
+    col = _mailler("col", "col", "sweat", v, rangs + [rangs[0]], True)
+    col.carte = {"relief": _relief_col, "b": (0, m), "t": [k / m for k in range(m + 1)], "infos": {}}
+    return [pc, col]
+
+
+def bras_fini(pr):
+    """Manche (coude et poignet sur leurs anneaux, manchette resserrée et ouverte), main à quatre doigts groupés et
+    pouce à part ; côté droit en miroir."""
+    mc, d, dm = config()["manches"], details()["manche"], details()["main"]
+    hc = config()["mains"]
+    W, di = pr.W, pr.dir_bras
+    u = Vector((-di.z, 0.0, di.x))                             # vers le haut et l'extérieur
+    lg = pr.B + mc["couvre_main"] * pr.main
+    ts = sorted(set(d["ts"] + [0.5 * pr.B / lg, pr.B / lg]))
+    an = []
+    for t in ts:
+        r = _interp_lisse(d["rayons"], t, 1) * W
+        an.append((pr.epaule + di * (t * lg), u, -Y, r, r))
+    k, prof = d["creux"]
+    pc, i0 = _loft_fini("manche.L", "manche", "sweat", an, d["segments"], 2.0,
+                        _arrondis("manche", mc["rayons"][0][1] * W, W)[0], ("creux", k, prof * lg), math.pi)
+    fins = len(pc.grille[0]) - i0 - len(ts)
+    pc.carte = {"relief": _relief_manche, "b": (i0, i0 + len(ts) - 1), "t": [ts[0]] * i0 + ts + [ts[-1]] * fins,
+                "infos": {"phase": 180.0}}
+    res = [pc]
+    # main : grille de colonnes en travers de la main (dos puis paume), le dernier rang se ferme en ligne
+    hl = pr.main
+    larg, ep = hc["largeur"] * hl / 2, hc["epaisseur"] * hl / 2
+    xs, p = dm["x"], dm["exposant"]
+    colonnes = [(x, 1.0) for x in xs[:-1]] + [(x, -1.0) for x in reversed(xs[1:])]      # +1 : dos de la main (+u)
+    s0, s1 = dm["sillon_debut"]
+
+    def sillon(x):
+        return sum(math.exp(-((x - g) / dm["sillon_largeur"]) ** 2) for g in dm["sillons"])
+
+    def lieu(x, cote, t, l, e):
+        s = min(1.0, max(0.0, (t - s0) / (s1 - s0)))
+        s = s * s * (3 - 2 * s)
+        recul = max(0.0, t - s0) / (1.0 - s0) * (dm["bout_rond"] * x * x + dm["bout_creux"] * sillon(x))
+        tt = t - recul
+        plie = dm["courbure"] * max(0.0, tt - s0) ** 2
+        h = cote * ep * e * max(0.0, 1.0 - abs(x) ** p) ** (1.0 / p) * (1.0 - dm["sillon_creux"] * s * sillon(x))
+        return pr.poignet + di * (tt * hl) - Y * (x * larg * l) + u * (h - plie * hl)
+    sommets, rangs = [], []
+    sommets.append(pr.poignet + di * (dm["profil"][0][0] * hl))
+    rangs.append([0])
+    for t, l, e in dm["profil"]:
+        if e > 0.0:
+            rangs.append([len(sommets) + j for j in range(len(colonnes))])
+            sommets += [lieu(x, c, t, l, e) for x, c in colonnes]
+        else:
+            deb = len(sommets)
+            sommets += [lieu(x, 0.0, t, l, 0.0) for x in xs]
+            rangs.append([deb + xs.index(x) for x, _ in colonnes])
+    mn = _mailler("main.L", "main", "peau", sommets, rangs, True)
+    mn.carte = {"relief": _relief_main, "b": (1, len(rangs) - 1), "t": [dm["profil"][0][0]] + [r[0] for r in dm["profil"]],
+                "infos": {"colonnes": [x for x, _ in colonnes] + [colonnes[0][0]]}}
+    res.append(mn)
+    pp = hc["pouce"]
+    base = pr.poignet + di * (pp["position"] * hl) - Y * (pp["decale"][0] * larg) - u * (pp["decale"][1] * ep)
+    a = math.radians(pp["angle_deg"])
+    dp = (di * math.cos(a) - Y * math.sin(a)).normalized()
+    rp = pp["rayon"] * hl
+    pts = [base + dp * (pp["longueur"] * hl * k / 3) for k in range(4)]
+    res.append(_piece("pouce.L", "pouce", "peau", tube(pts, [rp * e for e in pp["effile"]], dm["pouce_segments"], 2.0,
+                                                       *_arrondis("pouce", rp, rp), ref=(0.0, -1.0, 0.0))))
+    return res + _miroir(res)
+
+
+def short_fini(pr):
+    """Short : bassin, jambes à ourlet marqué et ouvertes en bas, poches et rabats posés sur la jambe."""
+    c, d = config()["short"], details()["short"]
+    W, L = pr.W, pr.L
+    z_t = L + c["taille"] * pr.C
+    an = [_anneau_z(0.0, z, c["bassin_largeur"] * W * k, c["bassin_profondeur"] * W * k)
+          for z, k in ((z_t, c["bassin_haut"]), (L + 0.5 * (z_t - L), 1.0), (L, 1.0))]
+    res = [_piece("bassin", "bassin", "short", loft(an, c["segments"], c["bassin_exposant"], *_arrondis("bassin", W, L)))]
+    x, z_h = pr.x_jambe, pr.ourlet
+    z_top = L + c["jambe_haut"] * pr.C
+    lg = z_top - z_h
+    r0, r1 = c["jambe_rayon_haut"] * W, c["jambe_rayon_bas"] * W
+    t_o, sur = d["ourlet"]
+    nb, ph, amp = d["rayon_ondes"]
+
+    def rayon(t):
+        return r0 + (r1 - r0) * t + (sur * W if t > t_o else 0.0)
+
+    def surface(th, t):
+        r = rayon(min(t, t_o)) + amp * W * t * math.sin(nb * th + ph)
+        pt = Vector((r * _se(math.cos(th), c["jambe_exposant"]),
+                     -r * c["jambe_profondeur"] * _se(math.sin(th), c["jambe_exposant"]), 0.0))
+        return Vector((x, 0.0, z_top - t * lg)) + pt
+    ts, n = d["ts"], d["segments"]
+    k, prof = d["creux"]
+    an = [_anneau_z(x, z_top - t * lg, rayon(t), rayon(t) * c["jambe_profondeur"]) for t in ts]
+    pc, i0 = _loft_fini("jambe_short.L", "jambe_short", "short", an, n, c["jambe_exposant"],
+                        _arrondis("jambe_short", r0, r1)[0], ("creux", k, prof * lg), math.pi)
+    for i, t in enumerate(ts):
+        for j, s in enumerate(pc.grille[0][i0 + i]):
+            th = 2 * math.pi * j / n + math.pi
+            pc.v[s] += Vector((math.cos(th), -math.sin(th), 0.0)) * (amp * W * t * math.sin(nb * th + ph))
+    fins = len(pc.grille[0]) - i0 - len(ts)
+    pc.carte = {"relief": _relief_short, "b": (i0, i0 + len(ts) - 1), "t": [ts[0]] * i0 + ts + [ts[-1]] * fins,
+                "infos": {"phase": 180.0}}
+    gauche = [pc]
+    axe = Vector((x, 0.0, 0.0))
+
+    def vers(q):
+        w = q - axe
+        return Vector((w.x, w.y, 0.0))
+    for nom in ("poche", "rabat"):
+        q = d[nom]
+        a, (za, zb) = math.radians(q["angle"]), q["z"]
+        pl = _plaque(f"{nom}.L", nom, "short", lambda sx, sy: surface(sx * a, (za + zb) / 2 - sy * (zb - za) / 2), q, vers)
+        nu, nv = q["grille"]
+        pl.carte = {"relief": _relief_plaque, "b": (0, nv + 2), "t": [k_ / (nv + 2) for k_ in range(nv + 3)],
+                    "infos": {"grille": (nu, nv), "couture": q["couture"]}}
+        gauche.append(pl)
+    return res + gauche + _miroir(gauche)
+
+
+class Chausson:
+    """Surface de la tige d'une basket : point(th, k), th = angle dans l'anneau (−90° talon, 90° pointe), k = numéro
+    d'anneau interpolé (table details.basket.anneaux)."""
+
+    def __init__(self, pr):
+        self.d, self.bc, self.pr = details()["basket"], config()["baskets"], pr
+        self.larg = self.bc["largeur"] * pr.P / 2
+        self.y_talon = self.bc["axe_cheville"] * pr.P
+        an = self.d["anneaux"]
+        self.table = [[k] + list(r) for k, r in enumerate(an)]
+
+    def pointure(self, y):
+        return _interp_lisse(self.d["pointure"], (self.y_talon - y) / self.pr.P, 1)
+
+    def anneau(self, k):
+        pr = self.pr
+        sa, ha, sr, hr, l = (_interp_lisse(self.table, k, i) for i in range(1, 6))
+        av = Vector((0.0, self.y_talon - sa * pr.P, pr.semelle + ha * pr.tige))
+        ar = Vector((0.0, self.y_talon - sr * pr.P, pr.semelle + hr * pr.tige))
+        return (av + ar) / 2, (av - ar).normalized(), l * self.larg, (av - ar).length / 2
+
+    def point(self, th, k):
+        c, v, rl, rv = self.anneau(k)
+        p = self.d["exposant"]
+        q = c + X * (rl * _se(math.cos(th), p)) + v * (rv * _se(math.sin(th), p))
+        q.x = q.x * self.pointure(q.y) + self.pr.x_jambe
+        return q
+
+    def dehors(self, q):
+        axe = Vector((self.pr.x_jambe, min(max(q.y, -self.pr.P * 0.5), 0.0), self.pr.semelle))
+        return q - axe
+
+    def normale(self, th, k):
+        e = 1e-3
+        n = (self.point(th + e, k) - self.point(th - e, k)).cross(self.point(th, k + e) - self.point(th, k - e)).normalized()
+        return n if n.dot(self.dehors(self.point(th, k))) > 0 else -n
+
+
+def jambes_fini(pr):
+    """Jambe et chaussette d'A05 (chaussette côtelée), basket montante refaite : tige, semelle, bout, languette,
+    lacets, œillets ; côté droit en miroir."""
+    c, d = config()["jambes"], details()["basket"]
+    bc, dc = config()["baskets"], details()["chaussette"]
+    W, L, P = pr.W, pr.L, pr.P
+    x = pr.x_jambe
+    z0 = pr.semelle + c["bas_dans_tige"] * pr.tige
+    z1 = pr.ourlet + c["haut_dans_short"] * L
+    zc = c["chaussette_haut"] * L
+
+    def rayon(z):
+        return _interp_lisse(c["rayons"], (z - z0) / (z1 - z0), 1) * W
+    dj = details()["jambe"]
+    zs = sorted(set([z0 + (z1 - z0) * k / dj["pas"] for k in range(dj["pas"] + 1)] + [pr.genou, pr.cheville]))
+    g = [_piece("jambe.L", "jambe", "peau", loft([_anneau_z(x, z, rayon(z), rayon(z)) for z in zs],
+                                                 dj["segments"], 2.0, *_arrondis("jambe", rayon(z0), rayon(z1))))]
+    e = c["chaussette_ep"] * L
+    zs = [z0 + (zc - z0) * k / dc["pas"] for k in range(dc["pas"] + 1)]
+    pc, i0 = _loft_fini("chaussette.L", "chaussette", "chaussettes", [_anneau_z(x, z, rayon(z) + e, rayon(z) + e) for z in zs],
+                        dc["segments"], 2.0, *_arrondis("chaussette", e, e))
+    nr = len(pc.grille[0])
+    pc.carte = {"relief": _relief_chaussette, "b": (i0 + 1, nr - 2), "t": [k / (nr - 1) for k in range(nr)], "infos": {}}
+    g.append(pc)
+    # tige
+    ch = Chausson(pr)
+    n, na = d["segments"], len(d["anneaux"])
+    sommets, rangs = [], []
+
+    def rang(k, ech=1.0, dz=0.0):
+        rangs.append([len(sommets) + j for j in range(n)])
+        ce, _, _, _ = ch.anneau(k)
+        ce = ce + X * x
+        for j in range(n):
+            q = ch.point(-math.pi / 2 + 2 * math.pi * j / n, k)
+            sommets.append(ce + (q - ce) * ech + Z * dz)
+    rangs.append([0])
+    sommets.append(ch.anneau(0)[0] + X * x)
+    for k in range(na):
+        rang(k)
+    kc, prof = d["creux"]
+    rang(na - 1, kc)
+    rang(na - 1, kc, -prof * pr.tige)
+    rangs.append([len(sommets)])
+    sommets.append(ch.anneau(na - 1)[0] + X * x - Z * (prof * pr.tige))
+    tg = _mailler("tige.L", "tige", "baskets", sommets, rangs, True)
+    tg.carte = {"relief": _relief_tige, "b": (1, na), "t": [0] + list(range(na)) + [na - 1] * 3,
+                "infos": {"phase": -90.0}}
+    g.append(tg)
+    # semelle : contour débordant, bord droit, filet en relief
+    ds = d["semelle"]
+    n = ds["segments"]
+    deb = ds["debord"] * P
+    sa, _, sr, _, l = d["anneaux"][1]
+    ya, yr = ch.y_talon - sa * P - deb, ch.y_talon - sr * P + deb
+    ce, rl, rv = Vector((x, (ya + yr) / 2, 0.0)), l * ch.larg + deb, (yr - ya) / 2
+    sommets, rangs = [ce.copy()], [[0]]
+    for h, ech in ds["rangs"]:
+        rangs.append([len(sommets) + j for j in range(n)])
+        for j in range(n):
+            th = -math.pi / 2 + 2 * math.pi * j / n
+            y = -rv * _se(math.sin(th), ds["exposant"]) * ech
+            sommets.append(ce + Vector((rl * _se(math.cos(th), ds["exposant"]) * ech * ch.pointure(ce.y + y), y, h * pr.semelle)))
+    rangs.append([len(sommets)])
+    sommets.append(ce + Z * pr.semelle)
+    sm = _mailler("semelle.L", "semelle", "semelle", sommets, rangs, True)
+    nr = len(ds["rangs"])
+    sm.carte = {"relief": _relief_semelle, "b": (1, nr), "t": [0.0] + [r[0] for r in ds["rangs"]] + [1.0], "infos": {}}
+    g.append(sm)
+    # bout rapporté
+    db = d["bout"]
+    a, (k0, k1) = math.radians(db["angle"]), db["k"]
+    g.append(_plaque("bout.L", "bout", "semelle",
+                     lambda sx, sy: ch.point(math.pi / 2 + sx * a, (k0 + k1) / 2 + sy * (k1 - k0) / 2), db, ch.dehors))
+    # languette : lame souple de l'intérieur de la tige jusqu'au-dessus du bord
+    dl = d["languette"]
+    k0, k1 = dl["k"]
+    pts = [ch.point(math.pi / 2, k0 + (k1 - k0) * i / 2) for i in range(3)]
+    pts = [q + Y * (dl["recul"] * P) for q in pts]
+    pts.append(pts[-1] + Z * (dl["monte"] * pr.tige) - Y * (dl["penche"] * P))
+    g.append(_piece("languette.L", "languette", "baskets",
+                    tube(pts, [dl["largeur"] * ch.larg] * len(pts), dl["segments"], dl["exposant"], (dl["arrondi"], 1), (dl["arrondi"], 1),
+                         ref=(1.0, 0.0, 0.0), aplat=dl["epaisseur"] * P / (dl["largeur"] * ch.larg))))
+    # lacets : barres d'un œillet à l'autre par-dessus la languette, deux boucles en haut
+    la = d["lacets"]
+    amax, np_ = math.radians(la["angle"]), la["points"]
+
+    def sur(th, k, h):
+        return ch.point(th, k) + ch.normale(th, k) * h
+    for i, k in enumerate(la["k"]):
+        pts = [sur(math.pi / 2 + amax * (2 * j / (np_ - 1) - 1), k, la["dessus"] if 0 < j < np_ - 1 else 0.0) for j in range(np_)]
+        g.append(_piece(f"lacet_{i + 1}.L", "lacet", "semelle", tube(pts, [la["rayon"]] * np_, la["segments"], 2.0,
+                                                                     (la["rayon"], 0), (la["rayon"], 0))))
+    bo = la["boucles"]
+    noeud = sur(math.pi / 2, la["k"][-1], la["dessus"] + la["rayon"])
+    avant = ch.normale(math.pi / 2, la["k"][-1])
+    for cote, nom in ((1.0, "a"), (-1.0, "b")):
+        pts = []
+        for j in range(bo["points"]):
+            th = 2 * math.pi * j / (bo["points"] - 1)
+            pts.append(noeud + X * (cote * bo["largeur"] * P * (1 - math.cos(th)) / 2)
+                       - Z * (bo["hauteur"] * P * (math.sin(th) + (1 - math.cos(th)) / 2))
+                       + avant * (bo["sortie"] * P * (1 - math.cos(th)) / 2))
+        g.append(_piece(f"boucle_{nom}.L", "lacet", "semelle", tube(pts, [la["rayon"]] * len(pts), bo["segments"], 2.0,
+                                                                    (la["rayon"], 0), (la["rayon"], 0))))
+    oe = d["oeillets"]
+    for i, k in enumerate(la["k"]):
+        for cote, nom in ((1.0, "a"), (-1.0, "b")):
+            th = math.pi / 2 + cote * math.radians(oe["angle"])
+            q, nr_ = ch.point(th, k), ch.normale(th, k)
+            u = _perp(nr_, X)
+            w = nr_.cross(u)
+            m = oe["segments"]
+            v = [q - nr_ * oe["sortie"], q + nr_ * oe["sortie"]]
+            v += [q + (u * math.cos(2 * math.pi * j / m) + w * math.sin(2 * math.pi * j / m)) * oe["rayon"] for j in range(m)]
+            f = [(1, 2 + j, 2 + (j + 1) % m) for j in range(m)]
+            pc = Piece(f"oeillet_{i + 1}{nom}.L", "oeillet", "semelle", v[1:], [tuple(s - 1 for s in t) for t in f], False)
+            g.append(pc)
+    return g + _miroir(g)
+
+
+# ====================================================================== A06 : relief (hauteurs en m, tableaux numpy)
+# Chaque fonction reçoit c = {a colonne, th angle (deg), t place le long de la pièce, P position, lu tour local (m),
+# v distance le long de la pièce (m), V longueur totale (m), infos} et rend la hauteur du relief au-dessus de la surface.
+
+def _np():
+    import numpy
+    return numpy
+
+
+def _cotes(x, exposant):
+    """Côte arrondie : 1 au milieu, 0 dans le creux (x entier)."""
+    np = _np()
+    return 1.0 - np.abs(2.0 * (x - np.floor(x)) - 1.0) ** exposant
+
+
+def _creux(d, largeur):
+    np = _np()
+    return np.exp(-(2.0 * d / largeur) ** 2)
+
+
+def _echelon(x, x0, x1):
+    np = _np()
+    s = np.clip((x - x0) / (x1 - x0), 0.0, 1.0)
+    return s * s * (3 - 2 * s)
+
+
+def _plis(c, plis):
+    """Somme de plis [angle, t, demi-longueur, demi-largeur, inclinaison, relief]."""
+    np = _np()
+    h = np.zeros_like(c["a"])
+    for a, t, lo, la, inc, r in plis:
+        du = ((c["th"] - a + 180.0) % 360.0 - 180.0) / 360.0 * c["lu"]
+        dv = (c["t"] - t) * c["V"]
+        k = math.radians(inc)
+        p, q = du * math.cos(k) + dv * math.sin(k), -du * math.sin(k) + dv * math.cos(k)
+        h += r * np.exp(-(p / lo) ** 2 - (q / la) ** 2)
+    return h
+
+
+def _relief_bonnet(c):
+    np, d = _np(), details()["bonnet"]
+    x = c["a"] / c["n"] * d["cotes"]
+    u, (u0, fondu) = c["t"], d["diminution"]
+    k = _echelon(u, u0 - fondu / 2, u0 + fondu / 2)
+    h = (1 - k) * _cotes(x, d["cote_exposant"]) + k * _cotes(x / 2, d["cote_exposant"])
+    pas = c["lu"] / d["cotes"] * (1 + k)
+    h = h * d["cote_relief"] * np.clip(pas / d["largeur_pleine"], 0.0, 1.0)
+    return h + d["maille_relief"] * np.cos(2 * np.pi * c["v"] / d["maille_pas"]) * np.clip(pas / d["largeur_pleine"], 0.0, 1.0)
+
+
+def _relief_revers(c):
+    np, d = _np(), details()["bonnet"]
+    return (d["revers_relief"] * _cotes(c["a"] / c["n"] * d["cotes"], d["cote_exposant"])
+            + d["maille_relief"] * np.cos(2 * np.pi * c["v"] / d["maille_pas"]))
+
+
+def _relief_sweat(c):
+    np, d = _np(), details()["sweat"]
+    i = c["infos"]
+    bord = 1.0 - _echelon(c["t"], d["bord_cotes"], d["bord_cotes"] + d["fondu"])
+    h = d["cote_relief"] * _cotes(c["a"] / c["n"] * d["cotes"], d["cote_exposant"]) * bord
+    la, r = d["couture"]
+    h -= r * _creux((c["t"] - d["bord_cotes"]) * c["V"], la)
+    q = np.stack([np.abs(c["P"][..., 0]) - i["epaule"].x, c["P"][..., 1] - i["epaule"].y, c["P"][..., 2] - i["epaule"].z], -1)
+    b = np.array(tuple(i["bras"]))
+    s = q @ b
+    dist = np.sqrt(np.maximum((q * q).sum(-1) - s * s, 0.0))
+    h -= r * _creux(dist - i["rayon"] - d["couture_epaule"], la)
+    return h + _plis(c, d["plis"]) * (1.0 - bord)
+
+
+def _relief_col(c):
+    d = details()["col"]
+    return d["cote_relief"] * _cotes(c["a"] / c["n"] * d["cotes"], d["cote_exposant"])
+
+
+def _relief_manche(c):
+    d = details()["manche"]
+    bord = _echelon(c["t"], d["bord_cotes"], d["bord_cotes"] + d["fondu"])
+    la, r = d["couture"]
+    return (d["cote_relief"] * _cotes(c["a"] / c["n"] * d["cotes"], d["cote_exposant"]) * bord
+            - r * _creux((c["t"] - d["bord_cotes"]) * c["V"], la) + _plis(c, d["plis"]) * (1.0 - bord))
+
+
+def _relief_short(c):
+    d = details()["short"]
+    la, r = d["couture"]
+    cote = ((c["th"] + 180.0) % 360.0 - 180.0) / 360.0 * c["lu"]                 # couture de côté (sous la poche)
+    dedans = 1.0 - _echelon(c["t"], d["ourlet"][0] - d["fondu"], d["ourlet"][0])
+    return (-r * _creux((c["t"] - d["couture_ourlet"]) * c["V"], la) - r * _creux(cote, la) * dedans
+            + _plis(c, d["plis"]) * dedans)
+
+
+def _relief_plaque(c):
+    """Surpiqûre : creux parallèle au bord de la plaque, à `place` du centre (1 = bord)."""
+    np = _np()
+    nu, nv = c["infos"]["grille"]
+    place, la, r = c["infos"]["couture"]
+    x = np.abs(2.0 * (c["a"] - 1) / nu - 1.0)
+    y = np.abs(2.0 * (c["t"] * (nv + 2) - 1) / nv - 1.0)
+    return -r * _creux(np.maximum(x, y) - place, la)
+
+
+def _relief_main(c):
+    np, d = _np(), details()["main"]
+    cols = c["infos"]["colonnes"]
+    x = np.interp(c["a"], np.arange(len(cols)), np.array(cols))
+    s = _echelon(c["t"], *d["sillon_debut"])
+    return -d["relief"] * s * sum(np.exp(-((x - g) / d["relief_largeur"]) ** 2) for g in d["sillons"])
+
+
+def _relief_chaussette(c):
+    d = details()["chaussette"]
+    return d["cote_relief"] * _cotes(c["a"] / c["n"] * d["cotes"], d["cote_exposant"])
+
+
+def _relief_tige(c):
+    np, d = _np(), details()["basket"]["coutures"]
+    la = d["largeur"]
+    par_anneau = c["V"] / (len(details()["basket"]["anneaux"]) - 1)                  # longueur moyenne entre deux anneaux
+    pointe = (c["th"] - 90.0 + 180.0) % 360.0 - 180.0
+    a, k0, r = d["bande"]                                                          # bande des œillets, de chaque côté
+    m = c["lu"] / 360.0
+    haut = _echelon(c["t"], k0 - d["fondu"][0], k0 - d["fondu"][1])
+    h = -r * _creux((np.abs(pointe) - a) * m, la) * haut
+    h = h - r * _creux((c["t"] - k0 + d["devant"]) * par_anneau, la) * (np.abs(pointe) < a)
+    a, r = d["talon"]
+    h = h - r * _creux((np.abs(np.abs(pointe) - 180.0) - a) * m, la)
+    k, r = d["tour"]
+    return h - r * _creux((c["t"] - k) * par_anneau, la)
+
+
+def _relief_semelle(c):
+    t, la, r = details()["basket"]["semelle"]["filet"]
+    return r * _creux(c["t"] - t, la)
+
+
 # ====================================================================== assemblage
 
 def construire_pieces(nom):
     """Toutes les pièces d'une variante (Python pur). La tête est construite deux fois : la 2e avec T corrigé
     pour que le sommet du bonnet soit exactement à la hauteur de la variante (menton fixe)."""
     pr = Proportions(nom)
-    corps = torse(pr) + bras(pr) + short(pr) + jambes(pr)
+    fini = details() is not None                 # A06 : modèle fini
+    if fini:
+        corps = torse_fini(pr) + bras_fini(pr) + short_fini(pr) + jambes_fini(pr)
+    else:
+        corps = torse(pr) + bras(pr) + short(pr) + jambes(pr)
 
     def groupe(T):
-        tp, cr = tete(pr, T)
-        bo = bonnet(cr)
+        tp, cr = tete_finie(pr, T) if fini else tete(pr, T)
+        bo = bonnet_fini(cr) if fini else bonnet(cr)
         lu, info = lunettes(pr, cr)
         return tp + bo + lu, cr, info
     g, cr, info = groupe(pr.T)
@@ -648,11 +1400,29 @@ def empreinte(pieces):
 # ====================================================================== contrôles (Python pur)
 
 def emboitements():
-    return {frozenset(p) for p in config()["emboitements"]}
+    d = details()
+    return {frozenset(p) for p in config()["emboitements"] + (d["emboitements"] if d else [])}
 
 
 def _bvh(pc):
     return BVHTree.FromPolygons([tuple(p) for p in pc.v], pc.f)
+
+
+def _enferme(arbre, p):
+    """Vrai si le point est dans la pièce fermée : nombre impair de traversées, dans deux directions sur trois (A06 :
+    la normale de la face la plus proche est ambiguë près d'une arête vive, comme le bord du bonnet)."""
+    votes = 0
+    for d in (Vector((0.31, 0.53, 0.79)).normalized(), Vector((-0.67, 0.23, -0.71)).normalized(),
+              Vector((0.12, -0.91, 0.39)).normalized()):
+        o, nb = p.copy(), 0
+        while nb < 100:
+            loc, _, _, _ = arbre.ray_cast(o, d)
+            if loc is None:
+                break
+            nb += 1
+            o = loc + d * 1e-6
+        votes += nb % 2
+    return votes >= 2
 
 
 def _chevauche(b1, b2, marge=0.0):
@@ -683,7 +1453,7 @@ def penetrations(pieces):
                 loc, nrm, _, dist = t.find_nearest(p)
                 if loc is None:
                     continue
-                if (p - loc).dot(nrm) < 0 and dist > pire[0]:
+                if (p - loc).dot(nrm) < 0 and dist > pire[0] and _enferme(t, p):
                     pire = (dist, p.copy())
             if pire[0] > 0:
                 res.append((pire[0], a.nom, b.nom, pire[1]))
@@ -765,3 +1535,175 @@ def objets(pieces, col, mats, prefixe, parent=None):
             o.parent = parent
         res.append(o)
     return res
+
+
+# ====================================================================== A06 : UV, carte de normales, nœuds
+
+def _grille_positions(pc):
+    """Positions des sommets de la grille, tableau (rangs, colonnes + 1, 3) ; colonne de fermeture répétée."""
+    np = _np()
+    rangs, n, cyclique = pc.grille
+    g = np.empty((len(rangs), n + 1 if cyclique else n, 3))
+    for i, r in enumerate(rangs):
+        for j in range(g.shape[1]):
+            g[i, j] = tuple(pc.v[r[0] if len(r) == 1 else r[j % n]])
+    return g
+
+
+def cartes(pieces):
+    """Déplie les pièces et calcule la carte de normales. Chaque pièce à relief reçoit un rectangle (colonnes en u,
+    distance le long de la pièce en v), rangé par étagères de la plus haute à la plus basse : aucun chevauchement
+    entre elles, gauche et droite comprises. Les faces sans relief partagent un petit carré neutre.
+    Remplit pc.uv ; renvoie {normale (h, w, 3) dans [0, 1], hauteur (h, w) en m, ilots, occupation}, ligne 0 en bas."""
+    np = _np()
+    d = details()["textures"]
+    N, mg = d["normale_px"], d["marge_px"]
+    ilots = []
+    for pc in pieces:
+        if pc.carte is None:
+            continue
+        g = _grille_positions(pc)
+        b0, b1 = pc.carte["b"]
+        tours = np.linalg.norm(np.diff(g, axis=1), axis=2).sum(1)
+        pas = np.linalg.norm(np.diff(g, axis=0), axis=2).mean(1)
+        cumul = np.concatenate([[0.0], np.cumsum(pas)])
+        V = cumul[b1] - cumul[b0]
+        dens = d["densite"] * d["densites"][pc.famille]
+        w = min(N - 2 * mg, int(round(tours[b0:b1 + 1].max() * dens)))
+        h = max(4, int(round(V * dens)))
+        ilots.append({"pc": pc, "g": g, "tours": tours, "cumul": cumul - cumul[b0], "V": V, "w": w, "h": h})
+    ilots.sort(key=lambda i: (-i["h"], -i["w"], i["pc"].nom))
+    etages, haut = [], 0                                # [y, hauteur, x libre] : premier étage où l'îlot entre
+    plat = {"w": d["plat_px"], "h": d["plat_px"], "pc": None}
+    for i in ilots + [plat]:
+        lw, lh = i["w"] + 2 * mg, i["h"] + 2 * mg
+        e = next((e for e in etages if e[1] >= lh and e[2] + lw <= N), None)
+        if e is None:
+            e = [haut, lh, 0]
+            etages.append(e)
+            haut += lh
+        i["x"], i["y"] = e[2] + mg, e[0] + mg
+        e[2] += lw
+        if haut > N:
+            tailles = " · ".join(f"{k['pc'].nom} {k['w']}x{k['h']}" for k in ilots)
+            raise ValueError(f"UV : {tailles} : la carte {N} px est pleine ({i['pc'].nom if i['pc'] else 'carré neutre'}) : baisser densite")
+    normale = np.zeros((N, N, 3))
+    normale[:, :, 2] = 1.0
+    hauteur = np.zeros((N, N))
+    occupe = np.zeros((N, N), dtype=int)
+    for i in ilots:
+        pc, g = i["pc"], i["g"]
+        n = g.shape[1] - 1
+        cyclique = pc.grille[2]
+        b0, b1 = pc.carte["b"]
+        px = np.arange(-mg - 1, i["w"] + mg + 1) + 0.5
+        py = np.arange(-mg - 1, i["h"] + mg + 1) + 0.5
+        a = px / i["w"] * n
+        a = a % n if cyclique else np.clip(a, 0.0, n)
+        v = np.clip(py / i["h"] * i["V"], 0.0, i["V"])
+        rg = np.arange(b0, b1 + 1)
+        b = np.interp(v, i["cumul"][b0:b1 + 1], rg)
+        ia, ib = np.minimum(a.astype(int), n - 1), np.minimum(b.astype(int), g.shape[0] - 2)
+        fa, fb = (a - ia)[None, :, None], (b - ib)[:, None, None]
+        P = ((g[ib][:, ia] * (1 - fa) + g[ib][:, ia + 1] * fa) * (1 - fb)
+             + (g[ib + 1][:, ia] * (1 - fa) + g[ib + 1][:, ia + 1] * fa) * fb)
+        A, Vv = np.meshgrid(a, v)
+        t = np.interp(b, np.arange(len(pc.carte["t"])), np.array(pc.carte["t"], dtype=float))
+        lu = np.interp(b, np.arange(g.shape[0]), i["tours"])
+        ctx = {"a": A, "n": n, "th": A / n * 360.0 + pc.carte["infos"].get("phase", 0.0), "t": np.repeat(t[:, None], len(a), 1),
+               "P": P, "lu": np.repeat(lu[:, None], len(a), 1), "v": Vv, "V": i["V"], "infos": pc.carte["infos"]}
+        H = np.asarray(pc.carte["relief"](ctx)) + np.zeros_like(A)
+        # pente = relief / distance parcourue sur la surface d'un texel à l'autre
+        su = np.linalg.norm(P[:, 2:] - P[:, :-2], axis=2)[1:-1]
+        sv = np.linalg.norm(P[2:] - P[:-2], axis=2)[:, 1:-1]
+        lim = d["pas_min"] / d["densite"]                      # texel jamais compté plus petit (pôles, bords rabattus)
+        pu = np.clip((H[:, 2:] - H[:, :-2])[1:-1] / np.maximum(su, lim), -d["pente_max"], d["pente_max"])
+        pv = np.clip((H[2:] - H[:-2])[:, 1:-1] / np.maximum(sv, lim), -d["pente_max"], d["pente_max"])
+        nr = np.dstack([-pu, -pv, np.ones_like(pu)])
+        nr /= np.linalg.norm(nr, axis=2, keepdims=True)
+        zone = (slice(i["y"] - mg, i["y"] + i["h"] + mg), slice(i["x"] - mg, i["x"] + i["w"] + mg))
+        normale[zone], hauteur[zone] = nr, H[1:-1, 1:-1]
+        occupe[zone] += 1
+        # UV des coins
+        cum = np.interp(np.arange(g.shape[0]), rg, i["cumul"][b0:b1 + 1]) / i["V"]
+        plat_uv = ((plat["x"] + plat["w"] / 2) / N, (plat["y"] + plat["h"] / 2) / N)
+        pc.uv = [tuple(((i["x"] + ca / n * i["w"]) / N, (i["y"] + float(cum[cb]) * i["h"]) / N) for ca, cb in coins)
+                 if coins else tuple([plat_uv] * len(f)) for f, coins in zip(pc.f, pc.uvp)]
+    zone = (slice(plat["y"] - mg, plat["y"] + plat["h"] + mg), slice(plat["x"] - mg, plat["x"] + plat["w"] + mg))
+    occupe[zone] += 1
+    if occupe.max() > 1:
+        raise ValueError("UV : îlots qui se chevauchent")
+    for pc in pieces:                                   # sans relief : projection dans le carré neutre
+        if pc.uv is None:
+            (x0, y0, z0), (x1, y1, z1) = pc.boite()
+            k = max(x1 - x0, y1 - y0, z1 - z0)
+            pc.uv = [tuple(((plat["x"] + ((pc.v[s].x - x0) + (pc.v[s].y - y0) * 0.5) / (1.5 * k) * plat["w"]) / N,
+                            (plat["y"] + ((pc.v[s].z - z0) + (pc.v[s].y - y0) * 0.5) / (1.5 * k) * plat["h"]) / N) for s in f)
+                     for f in pc.f]
+    return {"normale": normale * 0.5 + 0.5, "hauteur": hauteur, "ilots": ilots, "occupation": float((occupe > 0).mean())}
+
+
+def groupes(pieces):
+    """{clé de nœud: [pièces]} d'après details.noeuds (« * » = le reste)."""
+    nd = _sans_description(details()["noeuds"])
+    res = {k: [] for k in nd}
+    for pc in pieces:
+        cle = next((k for k, l in nd.items() if pc.nom in l or pc.famille in l), None)
+        res[cle or next(k for k, l in nd.items() if "*" in l)].append(pc)
+    return res
+
+
+def materiau_fini(nom, v, image=None, uv="UVMap"):
+    """Aplat PBR (couleur, rugosité, métal 0) avec la carte de normales (tangente, OpenGL) si `image`."""
+    import materiaux
+    m = materiaux.pbr_materiau(nom, couleur=v["couleur"], rugosite=v["rugosite"])
+    if image is not None:
+        nt = m.node_tree
+        cu = nt.nodes.new("ShaderNodeUVMap")
+        cu.uv_map = uv
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.name = "NORMALE"
+        t.image = image
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.space = "TANGENT"
+        nm.uv_map = uv
+        nt.links.new(cu.outputs["UV"], t.inputs["Vector"])
+        nt.links.new(t.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], nt.nodes["BSDF"].inputs["Normal"])
+    return m
+
+
+def noeuds_finis(pieces, col, image, racine):
+    """Un objet maillé par groupe rigide (details.noeuds), plusieurs matériaux, UV et ombrage lisse, à l'origine du
+    personnage. La carte de normales n'est branchée que sur les matériaux dont une pièce a du relief."""
+    import bpy
+    avec = {pc.mat for pc in pieces if pc.carte is not None}
+    mats = {k: materiau_fini(f"MAT_personnage_{k}", v, image if k in avec else None) for k, v in materiaux_cfg().items()}
+    res = {}
+    for cle, lot in groupes(pieces).items():
+        v, f, uv, im, noms = [], [], [], [], []
+        for pc in lot:
+            base = len(v)
+            v += [tuple(p) for p in pc.v]
+            f += [tuple(s + base for s in fa) for fa in pc.f]
+            uv += pc.uv
+            if pc.mat not in noms:
+                noms.append(pc.mat)
+            im += [noms.index(pc.mat)] * len(pc.f)
+        me = bpy.data.meshes.new(f"personnage__{cle}")
+        me.from_pydata(v, [], f)
+        if me.validate():
+            raise ValueError(f"personnage__{cle} : maillage invalide corrigé par Blender")
+        for k in noms:
+            me.materials.append(mats[k])
+        me.polygons.foreach_set("material_index", im)
+        me.polygons.foreach_set("use_smooth", [True] * len(f))
+        couche = me.uv_layers.new(name="UVMap")
+        couche.data.foreach_set("uv", [c for fa in uv for q in fa for c in q])
+        me.update()
+        o = bpy.data.objects.new(f"personnage__{cle}", me)
+        o["groupe"] = cle
+        col.objects.link(o)
+        o.parent = racine
+        res[cle] = o
+    return res, mats

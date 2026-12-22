@@ -32,6 +32,10 @@
 # Depuis A05 (personnage, trois variantes de proportions, CONVENTIONS §13) : a05_personnage après a04_salon (il importe
 # export/brut/salon.glb tel quel pour apercus/a05/salon.png) ; aucun export (ni GLB, ni AO) ; aperçus dans apercus/a05/ ;
 # references.png écrit HORS DÉPÔT (../a05_hors_depot/), seulement si ../references_personnage/ existe.
+# Depuis A06 (personnage fini, V2 seule) : a06_personnage après a05_personnage (qui relit les valeurs figées d'A05,
+# personnage.figees_avant_a06, et garde ses sorties) ; il écrit export/brut/personnage.glb, optimisé et vérifié comme les
+# autres GLB ; puis « a06_personnage --relire » relit le GLB optimisé et rend apercus/a06/ depuis lui (journal ajouté à
+# a06_personnage.log) ; references.png HORS DÉPÔT (../a06_hors_depot/).
 # Blender : variable BLENDER si l'emplacement par défaut ne convient pas.
 # Journaux : assets-3d/controle/journaux/ (non versionnés).
 
@@ -67,6 +71,7 @@ SCRIPTS=(
   a01_salon
   a04_salon
   a05_personnage
+  a06_personnage
   a00c_apercus
 )
 # Scènes exportées (un GLB par scène), dans l'ordre d'optimisation et de vérification, avec leurs attentes
@@ -77,6 +82,7 @@ PIECES=(
   chambre_test
   exterieur_test
   salon
+  personnage
 )
 BUDGETS="--budget-structure 3000 --taille-max 1500000 --memoire-max-mo 64"
 declare -A ATTENTES=(
@@ -85,6 +91,7 @@ declare -A ATTENTES=(
   [chambre_test]="--piece chambre --wp 2 --lumieres 2 --zones 1 --anims 0 $BUDGETS"
   [exterieur_test]="--piece exterieur --wp 0 --lumieres 0 --zones 0 --anims 0 $BUDGETS"
   [salon]="--piece salon --wp 8 --lumieres 2 --zones 4 --anims 0 --fenetres 1 --vitres 1 --meubles 6 --assises 2 --petits-objets 19 --morphs 1 --budget-petits 3000 $BUDGETS"
+  [personnage]="--piece personnage --taille-max 1500000 --memoire-max-mo 64"   # budgets propres : personnage.details.budget
 )
 # Produits de la chaîne (supprimés par --zero) : aperçus, AO, .blend.
 APERCUS=(
@@ -92,6 +99,7 @@ APERCUS=(
   assets-3d/apercus/a01
   assets-3d/apercus/a04b
   assets-3d/apercus/a05
+  assets-3d/apercus/a06
   assets-3d/apercus/a00c
 )
 # Aperçus d'étapes dont le code a changé depuis (archives versionnées) : contrôlés, jamais effacés ni refaits.
@@ -110,17 +118,18 @@ OPTION_TEXTURES=""
 
 if [[ "${1:-}" == "--zero" ]]; then
   echo "=== --zero : suppression des produits de la chaîne (blend/a00b_*.blend, blend/a01_*.blend, blend/a01_salon.glb," \
-       "blend/a02_*.blend, blend/a03_*.blend, blend/a04_*.blend, blend/a05_*.blend, blend/a05_tmp/, blend/textures/, blend/ao_a00b/, blend/ao_a01/, blend/ao_a02/," \
+       "blend/a02_*.blend, blend/a03_*.blend, blend/a04_*.blend, blend/a05_*.blend, blend/a05_tmp/, blend/a06_*.blend, blend/a06_tmp/, blend/textures/, blend/ao_a00b/, blend/ao_a01/, blend/ao_a02/," \
        "blend/ao_a03/, blend/ao_a04/, blend/a00c_avant.png," \
        "export/brut/<scènes>, export/<scènes>, ${APERCUS[*]}, $JOURNAUX/) ; rien de C04, de C09, de apercus/a00/ ni de" \
        "${FIGES[*]}"
-  rm -rf assets-3d/blend/textures assets-3d/blend/a05_tmp assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 assets-3d/blend/ao_a02 assets-3d/blend/ao_a03 assets-3d/blend/ao_a04 \
+  rm -rf assets-3d/blend/textures assets-3d/blend/a05_tmp assets-3d/blend/a06_tmp assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 assets-3d/blend/ao_a02 assets-3d/blend/ao_a03 assets-3d/blend/ao_a04 \
          "$JOURNAUX" \
          "${APERCUS[@]}"
   rm -f assets-3d/blend/a00b_*.blend assets-3d/blend/a00b_*.blend1 assets-3d/blend/a01_*.blend assets-3d/blend/a01_*.blend1 \
         assets-3d/blend/a01_salon.glb assets-3d/blend/a02_*.blend assets-3d/blend/a02_*.blend1 \
         assets-3d/blend/a03_*.blend assets-3d/blend/a03_*.blend1 assets-3d/blend/a04_*.blend assets-3d/blend/a04_*.blend1 \
         assets-3d/blend/a05_*.blend assets-3d/blend/a05_*.blend1 \
+        assets-3d/blend/a06_*.blend assets-3d/blend/a06_*.blend1 \
         assets-3d/blend/a00c_avant.png
   for piece in "${PIECES[@]}"; do rm -f "$BRUT/$piece.glb" "$EXPORT/$piece.glb"; done
 fi
@@ -139,12 +148,12 @@ lancer_blender() {  # $1 = nom du journal, la suite = arguments de Blender
   fi
 }
 
+LIGNES="^(CONTROLE|MEUBLES|OBJETS|VISIBILITE|MESURE|ASSISE|ZONE|CAMERA|ENTREE|WP|LAMES|APERCU|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PENETRATION|VERRES|FAUTEUIL|PORTEE|SALON|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|ARTICULATION|RELECTURE|\[uv\]|\[export\]|\[apercu\]|\[a00c\]|CONTRASTE)"
 for s in "${SCRIPTS[@]}"; do
   echo "=== $s (Blender)"
   debut=$SECONDS
   lancer_blender "$s" --python "assets-3d/scripts/$s.py"
-  grep -aE "^(CONTROLE|MEUBLES|OBJETS|VISIBILITE|MESURE|ASSISE|ZONE|CAMERA|ENTREE|WP|LAMES|APERCU|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PENETRATION|VERRES|FAUTEUIL|PORTEE|SALON|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|\[uv\]|\[export\]|\[apercu\]|\[a00c\]|CONTRASTE)" \
-    "$JOURNAUX/$s.log"
+  grep -aE "$LIGNES" "$JOURNAUX/$s.log"
   echo "durée Blender : $((SECONDS - debut)) s"
 done
 
@@ -169,6 +178,11 @@ for piece in "${PIECES[@]}"; do
   grep -aE "^(OK |ERREUR|ORIGINE|PETITS|ECART|REIMPORT|TEXTURE|COULEUR|NORMALE|MEMOIRE|TRIANGLES|TAILLE|VERIFICATION|extensions)" \
     "$JOURNAUX/verification_$piece.log"
 done
+
+echo "=== a06_personnage --relire (relecture de personnage.glb, aperçus depuis le GLB optimisé)"
+lancer_blender a06_relecture --python assets-3d/scripts/a06_personnage.py -- --relire
+grep -aE "$LIGNES" "$JOURNAUX/a06_relecture.log"
+{ cat "$JOURNAUX/a06_relecture.log"; grep -a "^MEMOIRE" "$JOURNAUX/verification_personnage.log"; } >> "$JOURNAUX/a06_personnage.log"
 
 echo "=== inspect"
 for piece in "${PIECES[@]}"; do
