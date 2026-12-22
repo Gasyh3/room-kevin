@@ -21,15 +21,21 @@ Puis ouvrir http://localhost:3010. Pour la version construite : `npm run build`,
 
 ## Naviguer
 
-| Action                              | Effet                                |
-| ----------------------------------- | ------------------------------------ |
-| `‹` et `›`, flèches gauche / droite | zone précédente ou suivante          |
-| « Vue d'ensemble », Échap           | retour à tout le salon               |
-| `/?vue=<cible>`                     | ouvre directement une vue            |
-| `/?clip=<nom>`                      | joue une animation (page d'essai)    |
-| `/?clip=marche&vitesse=<0.5 à 2>`   | règle la marche (avec un point, 1.5) |
+| Action                              | Effet                                  |
+| ----------------------------------- | -------------------------------------- |
+| `‹` et `›`, flèches gauche / droite | zone précédente ou suivante            |
+| clic ou appui sur une zone          | va à la zone et ouvre son panneau      |
+| « Découvrir »                       | ouvre le panneau de la zone affichée   |
+| « Fermer »                          | ferme le panneau, garde la vue         |
+| Échap                               | ferme le panneau, sinon vue d'ensemble |
+| « Vue d'ensemble »                  | retour à tout le salon                 |
+| `/?vue=<cible>`                     | ouvre directement une vue              |
+| `/?clip=<nom>`                      | joue une animation (page d'essai)      |
+| `/?clip=marche&vitesse=<0.5 à 2>`   | règle la marche (avec un point, 1.5)   |
 
 - **Vues** : `ensemble`, `guitare`, `jeux_video`, `manga`, `musique`. Elles viennent des zones de clic du modèle.
+- **Survol** : la zone sous la souris s'éclaire. Réglages : `GAIN` et `FORCE_LUEUR` dans `src/lib/eclairage.ts`.
+- **Panneau** : à droite à partir de 768 px de large, en bas en dessous. Son contenu vient de `src/lib/contenus.tsx`.
 - **Clips** : `attente`, `marche`, `marche_manga`, `prendre_manga`, `asseoir`, `lire`, `se_lever`.
 - **Marche** : 1,3 fois la vitesse du modèle par défaut, réglée par `FACTEUR_MARCHE` dans `src/lib/clips.ts`.
 
@@ -41,7 +47,7 @@ Puis ouvrir http://localhost:3010. Pour la version construite : `npm run build`,
 | `npm run typecheck`    | TypeScript strict                                         |
 | `npm run lint`         | ESLint                                                    |
 | `npm run format:check` | Prettier (`npm run format` pour corriger)                 |
-| `npm run captures`     | images dans `docs/captures/p02/` (non versionné)          |
+| `npm run captures`     | images dans `docs/captures/p03/` (non versionné)          |
 
 Playwright a besoin de Chromium : `npx playwright install chromium`, une seule fois.
 

@@ -6,20 +6,27 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { AgXToneMapping, type OrthographicCamera as CameraOrtho, SRGBColorSpace, Vector3 } from "three";
 import { JOUR, OMBRES } from "@/lib/ambiance";
 import { type Cadre, cadrerBoite, hauteurVisible } from "@/lib/cadrage";
+import { Eclairage } from "@/lib/eclairage";
 import { Lecteur } from "@/lib/lecteur";
 import { chargerModeles, type Personnage, type Salon } from "@/lib/modeles";
+import { mouvementReduit } from "@/lib/mouvement";
 import { useNavigation } from "@/lib/navigation";
 import { lireParametres, lireVue } from "@/lib/parametres";
 import { publierRoom } from "@/lib/room";
 import { SCENE_DEPART } from "@/lib/scenes";
 import { Trajet } from "@/lib/trajet";
+import { Visee } from "@/lib/visee";
 import { Barre } from "./Barre";
+import { Interaction } from "./Interaction";
 import { Message } from "./Message";
+import { Panneau } from "./Panneau";
 
 interface Contenu {
   salon: Salon;
   personnage: Personnage;
   lecteur: Lecteur;
+  visee: Visee;
+  eclairage: Eclairage;
 }
 
 function webglDisponible(): boolean {
@@ -33,10 +40,14 @@ async function preparer(): Promise<Contenu> {
   const noms = personnage.clips.map((c) => c.name);
   const marches = noms.filter((n) => personnage.extras.animations[n]?.vitesse_m_s !== undefined);
   const lecteur = new Lecteur(personnage, salon, lireParametres(window.location.search, noms, marches));
-  return { salon, personnage, lecteur };
+  return {
+    salon,
+    personnage,
+    lecteur,
+    visee: new Visee(salon.scene, salon.zones, personnage.support),
+    eclairage: new Eclairage(salon.zones),
+  };
 }
-
-const mouvementReduit = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Caméra orthographique, d'azimut et d'élévation fixes : seuls changent le point visé et la hauteur visible. */
 function Camera({ salon }: { salon: Salon }) {
@@ -46,8 +57,10 @@ function Camera({ salon }: { salon: Salon }) {
   const { width, height } = useThree((s) => s.size);
   const vue = useNavigation((s) => s.vue);
   const barre = useNavigation((s) => s.barre);
-  // Vue déjà cadrée : la même vue, sur un autre format d'écran, se recadre sans mouvement.
-  const vueCadree = useRef(vue);
+  // `undefined` quand le panneau est fermé : le cadre ne dépend alors pas de lui.
+  const panneau = useNavigation((s) => (s.panneau ? s.reserve : undefined));
+  // Déjà cadré : la même vue, sur un autre format d'écran, se recadre sans mouvement.
+  const cadree = useRef({ vue, ouvert: panneau !== undefined });
 
   const appliquer = useCallback(
     ({ centre, hauteur }: Cadre) => {
@@ -61,6 +74,8 @@ function Camera({ salon }: { salon: Salon }) {
       // Le cadre de la caméra mesure l'écran en pixels : le zoom est le nombre de pixels par mètre.
       camera.current.zoom = height / hauteur;
       camera.current.updateProjectionMatrix();
+      // Sans attendre la prochaine image : un clic vise avec la caméra telle qu'elle est.
+      camera.current.updateMatrixWorld();
     },
     [salon, height],
   );
@@ -69,15 +84,17 @@ function Camera({ salon }: { salon: Salon }) {
     const { cible, vers, orthoHauteur } = salon.camera;
     const zone = salon.zones.find((z) => z.cible === vue);
     const cadre = zone
-      ? cadrerBoite(zone.boite, vers.toArray(), { largeur: width, hauteur: height, barre })
+      ? cadrerBoite(zone.boite, vers.toArray(), { largeur: width, hauteur: height, barre, panneau })
       : { centre: cible.position.toArray(), hauteur: hauteurVisible(orthoHauteur, width, height) };
     trajet.current ??= new Trajet(cadre);
-    if (vue === vueCadree.current || mouvementReduit()) trajet.current.poser(cadre);
-    else trajet.current.aller(cadre);
-    vueCadree.current = vue;
+    const ouvert = panneau !== undefined;
+    const demande = vue !== cadree.current.vue || ouvert !== cadree.current.ouvert;
+    if (demande && !mouvementReduit()) trajet.current.aller(cadre);
+    else trajet.current.poser(cadre);
+    cadree.current = { vue, ouvert };
     appliquer(trajet.current.cadre);
     invalidate();
-  }, [salon, vue, barre, width, height, appliquer, invalidate]);
+  }, [salon, vue, barre, panneau, width, height, appliquer, invalidate]);
 
   useFrame((_, delta) => {
     if (!trajet.current || !useNavigation.getState().enTransition) return;
@@ -201,11 +218,17 @@ export default function Scene() {
             <Lumieres salon={contenu.salon} />
             <primitive object={contenu.salon.scene} />
             <primitive object={contenu.personnage.support} />
+            <Interaction visee={contenu.visee} eclairage={contenu.eclairage} />
             <Animation contenu={contenu} onPret={() => setPret(true)} />
           </Canvas>
         </div>
       )}
-      {contenu && <Barre scene={SCENE_DEPART} />}
+      {contenu && (
+        <>
+          <Panneau />
+          <Barre scene={SCENE_DEPART} />
+        </>
+      )}
       {!pret && <Message>Chargement…</Message>}
     </>
   );

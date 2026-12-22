@@ -1,14 +1,14 @@
 import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { type Boite, cadrerBoite, MARGE_ZONE } from "@/lib/cadrage";
+import { type Boite, cadrerBoite, MARGE_ZONE, type Reserve } from "@/lib/cadrage";
 
 // Boîte et direction quelconques, volontairement différentes de celles du salon.
 const BOITE: Boite = { min: [-2, 0.5, 1], max: [-1, 2.5, 1.5] };
 const VERS = new Vector3().setFromSphericalCoords(1, (55 * Math.PI) / 180, (30 * Math.PI) / 180);
 
 /** Coins de la boîte à l'écran, en pixels depuis le haut à gauche, par la définition même d'une vue. */
-function coins(largeur: number, hauteur: number, barre: number, boite = BOITE) {
-  const cadre = cadrerBoite(boite, VERS.toArray(), { largeur, hauteur, barre });
+function coins(largeur: number, hauteur: number, barre: number, boite = BOITE, panneau?: Reserve) {
+  const cadre = cadrerBoite(boite, VERS.toArray(), { largeur, hauteur, barre, panneau });
   const droite = new Vector3(0, 1, 0).cross(VERS).normalize();
   const haut = VERS.clone().cross(droite);
   const pixels = hauteur / cadre.hauteur;
@@ -48,5 +48,51 @@ describe("cadrage d'une zone", () => {
     const { ys } = coins(480, 150, 70);
     expect(Math.min(...ys)).toBeGreaterThan(0);
     expect(Math.max(...ys)).toBeLessThan(150);
+  });
+});
+
+describe("cadrage d'une zone, panneau ouvert", () => {
+  const BARRE = 70;
+  it.each([
+    ["à droite, 16:9", 1920, 1080, { droite: 400, bas: 0 }],
+    ["à droite, 4:3", 1024, 768, { droite: 336, bas: 0 }],
+    ["en bas, portrait", 390, 844, { droite: 0, bas: 410 }],
+  ])("%s : boîte au milieu de la place libre, avec la même marge", (_nom, largeur, hauteur, panneau) => {
+    const { xs, ys } = coins(largeur, hauteur, BARRE, BOITE, panneau);
+    const libre = { l: largeur - panneau.droite, h: hauteur - Math.max(panneau.bas, BARRE) };
+    const [gauche, droite] = [Math.min(...xs), Math.max(...xs)];
+    const [haut, bas] = [Math.min(...ys), Math.max(...ys)];
+    expect((gauche + droite) / 2).toBeCloseTo(libre.l / 2, 6);
+    expect((haut + bas) / 2).toBeCloseTo(libre.h / 2, 6);
+    const jeu = [gauche - libre.l * MARGE_ZONE, haut - libre.h * MARGE_ZONE];
+    expect(Math.min(...jeu)).toBeCloseTo(0, 6);
+  });
+});
+
+describe("cadrages de P02, sans panneau", () => {
+  // Boîtes du salon (P02 §2), direction et barre fixes ; résultats du code de P02 (f9bd47c), au chiffre près.
+  const BOITES: Record<string, Boite> = {
+    guitare: { min: [-2.962, 0, 2.338], max: [-2.478, 1.109, 2.822] },
+    jeux_video: { min: [0.5, 0.09, -3.49], max: [2.076, 1.27, -3.02] },
+    manga: { min: [-3.01, 0, -3.48], max: [-2.6, 1.93, -2.52] },
+    musique: { min: [-3.029, 0, 1.07], max: [-2.5, 1.042, 2.33] },
+  };
+  it.each([
+    ["guitare", 1920, 1080, [-2.72, 0.5545, 2.58], 2.1471319330253853],
+    ["jeux_video", 1920, 1080, [1.288, 0.68, -3.255], 2.863703243337618],
+    ["manga", 1920, 1080, [-2.8049999999999997, 0.965, -3], 3.5597639307183915],
+    ["musique", 1920, 1080, [-2.7645, 0.521, 1.7000000000000002], 2.538377319053794],
+    ["guitare", 1024, 768, [-2.72, 0.5545, 2.58], 2.290274061893744],
+    ["jeux_video", 1024, 768, [1.288, 0.68, -3.255], 3.0546167928934596],
+    ["manga", 1024, 768, [-2.8049999999999997, 0.965, -3], 3.7970815260996176],
+    ["musique", 1024, 768, [-2.7645, 0.521, 1.7000000000000002], 2.7076024736573805],
+    ["guitare", 390, 844, [-2.72, 0.5545, 2.58], 2.2436506256337645],
+    ["jeux_video", 390, 844, [1.288, 0.68, -3.255], 4.52017745380485],
+    ["manga", 390, 844, [-2.8049999999999997, 0.965, -3], 3.7197837950325896],
+    ["musique", 390, 844, [-2.7645, 0.521, 1.7000000000000002], 3.878136507594252],
+  ] as const)("%s en %i × %i", (cible, largeur, hauteur, centre, attendue) => {
+    const vers = [0.6, 0.5, Math.sqrt(1 - 0.36 - 0.25)] as const;
+    const cadre = cadrerBoite(BOITES[cible]!, vers, { largeur, hauteur, barre: 72 });
+    expect(cadre).toEqual({ centre, hauteur: attendue });
   });
 });

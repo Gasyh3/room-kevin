@@ -1,22 +1,49 @@
-// Lancé par `npm run captures` : images de docs/captures/p02/ (non versionné).
-import { expect, test } from "@playwright/test";
+// Lancé par `npm run captures` : images de docs/captures/p03/ (non versionné).
+import { expect, type Page, test } from "@playwright/test";
 import { ouvrir } from "../outils/page";
+import { relever } from "../outils/visibles";
 
-const DOSSIER = "docs/captures/p02";
+const DOSSIER = "docs/captures/p03";
+const ZONES = ["guitare", "jeux_video", "manga", "musique"];
+const GRAND = [1920, 1080] as const;
 
-for (const vue of ["ensemble", "guitare", "jeux_video", "manga", "musique"]) {
-  for (const [width, height] of [
-    [1920, 1080],
-    [390, 844],
-  ] as const) {
-    test(`${vue} ${width} × ${height}`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      const { problemes } = await ouvrir(page, `/?vue=${vue}`);
-      expect(await page.evaluate(() => window.__room!.vue)).toBe(vue);
-      await page.evaluate(() => window.__room!.figer(0));
+async function preparer(page: Page, [width, height]: readonly [number, number], adresse = "/") {
+  await page.setViewportSize({ width, height });
+  const { problemes } = await ouvrir(page, adresse);
+  await page.evaluate(() => window.__room!.figer(0));
+  return problemes;
+}
+
+for (const format of [GRAND, [390, 844]] as const) {
+  const taille = format.join("x");
+  test(`ensemble ${taille}`, async ({ page }) => {
+    const problemes = await preparer(page, format);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${DOSSIER}/ensemble_${taille}.png` });
+    expect(problemes).toEqual([]);
+  });
+  for (const vue of ZONES) {
+    test(`${vue}, panneau ouvert ${taille}`, async ({ page }) => {
+      const problemes = await preparer(page, format, `/?vue=${vue}`);
+      await page.getByRole("button", { name: "Découvrir" }).click();
+      await page.waitForFunction(() => !window.__room!.enTransition);
       await page.waitForTimeout(500);
-      await page.screenshot({ path: `${DOSSIER}/${vue}_${width}x${height}.png` });
+      await page.screenshot({ path: `${DOSSIER}/${vue}_panneau_${taille}.png` });
       expect(problemes).toEqual([]);
     });
   }
+}
+
+for (const cible of ZONES) {
+  test(`${cible} survolée`, async ({ page }) => {
+    const problemes = await preparer(page, GRAND);
+    const { zones, pixelsDe } = await relever(page);
+    const pixels = pixelsDe(zones.find((z) => z.cible === cible)!.noeuds);
+    const { x, y } = pixels[Math.floor(pixels.length / 2)]!;
+    await page.mouse.move(x, y);
+    await page.waitForFunction((c) => window.__room!.survol === c, cible);
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${DOSSIER}/${cible}_survol_1920x1080.png` });
+    expect(problemes).toEqual([]);
+  });
 }

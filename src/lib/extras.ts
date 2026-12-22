@@ -26,6 +26,9 @@ export interface ExtrasCamera {
 
 export interface ExtrasZone {
   cible: string;
+  /** Rôles des nœuds à éclairer au survol : `<scène>__<rôle>`. */
+  objets: string[];
+  meuble?: string;
 }
 
 export interface ExtrasLumiere {

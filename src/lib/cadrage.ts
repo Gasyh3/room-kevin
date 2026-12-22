@@ -22,6 +22,13 @@ export interface Ecran {
   hauteur: number;
   /** Bande occupée par la barre de navigation, en bas de l'écran. Mêmes unités. */
   barre: number;
+  /** Bandes prises par le panneau ouvert, à droite et en bas (barre comprise). Mêmes unités. */
+  panneau?: Reserve;
+}
+
+export interface Reserve {
+  droite: number;
+  bas: number;
 }
 
 /**
@@ -35,7 +42,8 @@ export function hauteurVisible(orthoHauteur: number, largeurEcran: number, haute
 
 /**
  * Cadre centré sur une boîte, vue depuis la direction `vers` (unitaire, de la cible vers la caméra). La boîte
- * reste au milieu de l'écran : la bande de la barre est donc réservée en bas et, par symétrie, en haut.
+ * reste au milieu de l'écran : la bande de la barre est donc réservée en bas et, par symétrie, en haut. Avec un
+ * panneau, elle est au milieu de la place qu'il laisse au-dessus de la barre.
  */
 export function cadrerBoite({ min, max }: Boite, vers: Point, ecran: Ecran): Cadre {
   const demi = [0, 1, 2].map((i) => (max[i]! - min[i]!) / 2);
@@ -48,10 +56,18 @@ export function cadrerBoite({ min, max }: Boite, vers: Point, ecran: Ecran): Cad
 
   const part = 1 - 2 * MARGE_ZONE;
   // Écran presque aussi bas que la barre : on garde au moins un tiers de la hauteur pour la zone.
-  const hauteurUtile = Math.max(ecran.hauteur - 2 * ecran.barre, ecran.hauteur / 3);
-  const metresParPixel = Math.max(etendue(haut) / hauteurUtile, etendue(droite) / ecran.largeur) / part;
+  const { panneau } = ecran;
+  const pris = panneau ? Math.max(panneau.bas, ecran.barre) : 2 * ecran.barre;
+  const hauteurUtile = Math.max(ecran.hauteur - pris, ecran.hauteur / 3);
+  const largeurUtile = ecran.largeur - (panneau?.droite ?? 0);
+  const metresParPixel = Math.max(etendue(haut) / hauteurUtile, etendue(droite) / largeurUtile) / part;
+  const milieu = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2] as const;
+  // La caméra vise à côté de la boîte : celle-ci passe du milieu de l'écran à celui de la place libre.
+  const versDroite = ((panneau?.droite ?? 0) / 2) * metresParPixel;
+  const versBas = panneau ? ((ecran.hauteur - hauteurUtile) / 2) * metresParPixel : 0;
+  const viser = (i: 0 | 1 | 2) => milieu[i] + versDroite * droite[i]! - versBas * haut[i]!;
   return {
-    centre: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2],
+    centre: panneau ? [viser(0), viser(1), viser(2)] : milieu,
     hauteur: metresParPixel * ecran.hauteur,
   };
 }

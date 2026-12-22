@@ -1,4 +1,5 @@
 import { type Camera, type Scene, Vector3, type WebGLRenderer } from "three";
+import type { Reserve } from "./cadrage";
 import type { Point } from "./extras";
 import type { Lecteur, Mesures } from "./lecteur";
 import { useNavigation } from "./navigation";
@@ -20,6 +21,12 @@ export interface Room {
   readonly cibles: string[];
   /** Vrai pendant le mouvement de la caméra ; faux une fois arrivée sur `vue`. */
   readonly enTransition: boolean;
+  /** Zone éclairée sous le pointeur, ou `null`. */
+  readonly survol: string | null;
+  /** `zone` : la zone du panneau ouvert, `null` s'il est fermé. `reserve` : sa place mesurée, en pixels. */
+  readonly panneau: { ouvert: boolean; zone: string | null; reserve: Reserve };
+  /** Textures et géométries sur la carte graphique. */
+  readonly memoire: { textures: number; geometries: number };
   /** Relevés une fois, à l'affichage. */
   appels: Compte;
   triangles: Compte;
@@ -70,6 +77,16 @@ export function publierRoom(
     },
     get enTransition() {
       return useNavigation.getState().enTransition;
+    },
+    get survol() {
+      return useNavigation.getState().survol;
+    },
+    get panneau() {
+      const { panneau, vue, reserve } = useNavigation.getState();
+      return { ouvert: panneau, zone: panneau ? vue : null, reserve };
+    },
+    get memoire() {
+      return { textures: gl.info.memory.textures, geometries: gl.info.memory.geometries };
     },
     ...compter(gl, scene, camera),
     // Image figée : une seule image redessinée, puis la boucle de rendu s'arrête.

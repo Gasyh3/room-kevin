@@ -10,12 +10,19 @@ export interface Zone {
 }
 
 /** Nom affiché de chaque `cible`. L'ordre des lignes est celui de la navigation. */
-const NOMS = new Map([
-  ["guitare", "Guitare"],
-  ["jeux_video", "Jeux vidéo"],
-  ["manga", "Manga"],
-  ["musique", "Musique"],
-]);
+const NOMS_PAR_CIBLE = {
+  guitare: "Guitare",
+  jeux_video: "Jeux vidéo",
+  manga: "Manga",
+  musique: "Musique",
+} as const;
+
+/** Zones que l'application sait nommer. */
+export type Cible = keyof typeof NOMS_PAR_CIBLE;
+
+const NOMS = new Map<string, string>(Object.entries(NOMS_PAR_CIBLE));
+
+export const estCible = (vue: string): vue is Cible => NOMS.has(vue);
 
 export function nomZone(cible: string): string {
   const nom = NOMS.get(cible);
@@ -24,7 +31,7 @@ export function nomZone(cible: string): string {
 }
 
 /** Zones dans l'ordre de la navigation. Une zone inconnue arrête le chargement : il lui faut un nom. */
-export function ordonner(zones: readonly Zone[]): Zone[] {
+export function ordonner<Z extends Zone>(zones: readonly Z[]): Z[] {
   const rang = new Map([...NOMS.keys()].map((cible, i) => [cible, i]));
   for (const { cible } of zones) nomZone(cible);
   return [...zones].sort((a, b) => rang.get(a.cible)! - rang.get(b.cible)!);

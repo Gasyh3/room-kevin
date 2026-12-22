@@ -1,7 +1,5 @@
-import { getBounds } from "@gltf-transform/core";
 import { expect, type Page, test } from "@playwright/test";
-import type { Point } from "../../src/lib/extras";
-import { lireGlb } from "../outils/reference";
+import { coinsDesZones } from "../outils/reference";
 import { ouvrir } from "../outils/page";
 
 const NOMS: Record<string, string> = {
@@ -20,21 +18,6 @@ async function arrivee(page: Page, vue: string) {
   await page.waitForFunction((v) => window.__room!.vue === v && !window.__room!.enTransition, vue);
   const nom = page.getByRole("navigation", { name: "Vues" }).locator("[aria-live=polite]");
   await expect(nom).toHaveText(vue === "ensemble" ? "Salon, vue d'ensemble" : NOMS[vue]!);
-}
-
-/** Huit coins de chaque zone de clic, lus dans le GLB sans three. */
-async function coinsDesZones(): Promise<Record<string, Point[]>> {
-  const noeuds = (await lireGlb("salon")).getRoot().listNodes();
-  const zones = noeuds.filter((n) => n.getExtras().cliquable);
-  return Object.fromEntries(
-    zones.map((n) => {
-      const { min, max } = getBounds(n);
-      const coins = [0, 1, 2, 3, 4, 5, 6, 7].map(
-        (k) => [0, 1, 2].map((i) => ((k >> i) & 1 ? max : min)[i]!) as unknown as Point,
-      );
-      return [n.getExtras().cible as string, coins];
-    }),
-  );
 }
 
 test("boutons : suivante, précédente, vue d'ensemble", async ({ page }) => {

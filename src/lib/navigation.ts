@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { Reserve } from "./cadrage";
 import { ENSEMBLE, voisine } from "./vues";
 
 interface Navigation {
@@ -8,25 +9,66 @@ interface Navigation {
   vue: string;
   /** Vrai jusqu'à ce que la caméra soit arrivée sur `vue`. */
   enTransition: boolean;
+  /** Zone éclairée sous le pointeur. */
+  survol: string | null;
+  /** Panneau ouvert sur la zone de `vue` : jamais ouvert dans la vue d'ensemble. */
+  panneau: boolean;
+  /** Augmente à chaque ouverture demandée par un clic ou « Découvrir » : le focus va alors au titre. */
+  ouvertures: number;
   /** Hauteur prise par la barre en bas de l'écran, en pixels : les zones se cadrent au-dessus. */
   barre: number;
+  /** Place que prend le panneau ouvert, en pixels ; mesurée même quand il est fermé. */
+  reserve: Reserve;
   ouvrir: (cibles: string[], vue: string) => void;
+  /** Change de vue. Le panneau suit d'une zone à l'autre et se ferme avec la vue d'ensemble. */
   aller: (vue: string) => void;
   avancer: (sens: 1 | -1) => void;
+  /** Va à la zone et ouvre son panneau, dans le même changement d'état. */
+  decouvrir: (cible: string) => void;
+  fermerPanneau: () => void;
+  /** Échap : ferme le panneau ; s'il est fermé, revient à la vue d'ensemble. */
+  echapper: () => void;
   arriver: () => void;
+  survoler: (survol: string | null) => void;
   mesurerBarre: (barre: number) => void;
+  mesurerPanneau: (reserve: Reserve) => void;
 }
 
 export const useNavigation = create<Navigation>()((set, get) => ({
   cibles: [],
   vue: ENSEMBLE,
   enTransition: false,
+  survol: null,
+  panneau: false,
+  ouvertures: 0,
   barre: 0,
-  ouvrir: (cibles, vue) => set({ cibles, vue, enTransition: false }),
+  reserve: { droite: 0, bas: 0 },
+  ouvrir: (cibles, vue) => set({ cibles, vue, enTransition: false, survol: null, panneau: false }),
   aller: (vue) => {
-    if (vue !== get().vue) set({ vue, enTransition: true });
+    if (vue !== get().vue) set({ vue, enTransition: true, panneau: get().panneau && vue !== ENSEMBLE });
   },
   avancer: (sens) => get().aller(voisine(get().cibles, get().vue, sens)),
+  decouvrir: (cible) => {
+    const { cibles, vue, panneau, enTransition, ouvertures } = get();
+    if (!cibles.includes(cible)) return;
+    set({
+      vue: cible,
+      panneau: true,
+      ouvertures: ouvertures + 1,
+      enTransition: enTransition || vue !== cible || !panneau,
+    });
+  },
+  fermerPanneau: () => {
+    if (get().panneau) set({ panneau: false, enTransition: true });
+  },
+  echapper: () => (get().panneau ? get().fermerPanneau() : get().aller(ENSEMBLE)),
   arriver: () => set({ enTransition: false }),
+  survoler: (survol) => {
+    if (survol !== get().survol) set({ survol });
+  },
   mesurerBarre: (barre) => set({ barre }),
+  mesurerPanneau: (reserve) => {
+    const { droite, bas } = get().reserve;
+    if (reserve.droite !== droite || reserve.bas !== bas) set({ reserve });
+  },
 }));

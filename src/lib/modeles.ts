@@ -26,10 +26,17 @@ import {
 import type { SceneDisponible } from "./scenes";
 import { ordonner, type Zone } from "./vues";
 
+export interface ZoneSalon extends Zone {
+  /** Boîte de clic du GLB, jamais dessinée. */
+  volume: Object3D;
+  /** Nœuds à éclairer ensemble : les `objets` de la zone, puis son `meuble`. */
+  noeuds: Object3D[];
+}
+
 export interface Salon {
   scene: Object3D;
   /** Zones de clic (`cliquable`), dans l'ordre de la navigation. */
-  zones: Zone[];
+  zones: ZoneSalon[];
   /** Lumières décrites par les nœuds `salon__lumiere_*`. */
   lumieres: Group;
   camera: { cible: Object3D; vers: Vector3; distance: number; orthoHauteur: number };
@@ -86,20 +93,26 @@ function creerLumiere(repere: Object3D): RectAreaLight {
   return lumiere;
 }
 
-function lireZone(objet: Object3D): Zone {
-  const { cible } = lireExtras<ExtrasZone>(objet, ["cible"]);
-  const { min, max } = new Box3().setFromObject(objet);
-  return { cible, boite: { min: min.toArray(), max: max.toArray() } };
+function lireZone(volume: Object3D, scene: Object3D, nom: SceneDisponible): ZoneSalon {
+  const { cible, objets, meuble } = lireExtras<ExtrasZone>(volume, ["cible", "objets"]);
+  const { min, max } = new Box3().setFromObject(volume);
+  const roles = meuble === undefined ? objets : [...objets, meuble];
+  return {
+    cible,
+    boite: { min: min.toArray(), max: max.toArray() },
+    volume,
+    noeuds: roles.map((role) => noeud(scene, `${nom}__${role}`)),
+  };
 }
 
 function preparerSalon(scene: Object3D, nom: SceneDisponible): Salon {
   scene.updateMatrixWorld(true);
   const lumieres = new Group();
-  const zones: Zone[] = [];
+  const zones: ZoneSalon[] = [];
   scene.traverse((o) => {
     if (o.userData.cliquable) {
       o.visible = false;
-      zones.push(lireZone(o));
+      zones.push(lireZone(o, scene, nom));
     }
     if (o.name.startsWith(`${nom}__lumiere_`)) lumieres.add(creerLumiere(o));
     if ((o as Mesh).isMesh) {

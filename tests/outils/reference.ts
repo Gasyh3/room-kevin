@@ -1,10 +1,10 @@
 // Lecture des GLB de assets-3d/export/ sans GLTFLoader ni AnimationMixer : sert de référence aux tests.
 import { resolve } from "node:path";
-import { type AnimationSampler, type Document, type Node, NodeIO } from "@gltf-transform/core";
+import { type AnimationSampler, type Document, getBounds, type Node, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "meshoptimizer";
 import { Box3, Matrix4, Quaternion, Vector3 } from "three";
-import type { ExtrasPersonnage } from "../../src/lib/extras";
+import type { ExtrasPersonnage, Point } from "../../src/lib/extras";
 
 type Triplet = [number, number, number];
 type Quadruplet = [number, number, number, number];
@@ -118,4 +118,19 @@ export function poser(doc: Document, clip: string, t: number, mangasVisibles: st
     ),
     boite: { min: boite.min.toArray() as Triplet, max: boite.max.toArray() as Triplet },
   };
+}
+
+/** Huit coins de chaque zone de clic, lus dans le GLB sans three. */
+export async function coinsDesZones(): Promise<Record<string, Point[]>> {
+  const noeuds = (await lireGlb("salon")).getRoot().listNodes();
+  const zones = noeuds.filter((n) => n.getExtras().cliquable);
+  return Object.fromEntries(
+    zones.map((n) => {
+      const { min, max } = getBounds(n);
+      const coins = [0, 1, 2, 3, 4, 5, 6, 7].map(
+        (k) => [0, 1, 2].map((i) => ((k >> i) & 1 ? max : min)[i]!) as unknown as Point,
+      );
+      return [n.getExtras().cible as string, coins];
+    }),
+  );
 }
