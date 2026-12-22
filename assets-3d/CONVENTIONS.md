@@ -9,6 +9,8 @@ lissage des chanfreins dans `maison.json`). **A03** (2026-12-16) : petits objets
 ce qui ne se clique pas (rideaux à deux états, tringle, affiches, plante, pochettes de face, boîtiers de jeux ;
 `a04_salon.py` ; `a03_salon.py` sort de la chaîne). **A04b** (2026-12-21) : correctif d'A04 (fenêtre ouest du
 salon agrandie à 2,6 × 1,9 m, allège 0,6, 6 carreaux ; bibliothèque poussée dans l'angle nord-ouest, à 5 cm du mur nord ; même script).
+**A05** (2026-12-21) : silhouette et style du personnage, trois variantes de proportions (`lib/personnage.py`,
+`a05_personnage.py`, §13), sans export ; **variante V2 retenue**, coiffure remplacée par un bonnet (A05b).
 Elles s'appliquent à chaque script `aXX` et à
 l'application (§12). Toute exception est écrite ici et dans `JOURNAL.md`. Les valeurs « à valider à l'œil »
 sont signalées ; Kévin tranche.
@@ -35,7 +37,9 @@ et son `main()` s'arrête en erreur s'il est lancé seul) — **depuis A04 rempl
 rideaux, tringle, affiches, plante, pochettes de face, boîtiers de jeux ; produit `export/brut/salon.glb`, aperçus
 dans `apercus/a04/`, `comparaison.png` reprend `apercus/a03/salon.png`, archive figée d'A03 ; `a03_salon.py` reste
 un module importé et son `main()` s'arrête en erreur ; **depuis A04b**, même script, aperçus dans `apercus/a04b/`,
-`comparaison.png` reprend `apercus/a04/salon.png`, archive figée d'A04), puis `a00c_apercus`.
+`comparaison.png` reprend `apercus/a04/salon.png`, archive figée d'A04), puis **`a05_personnage`** (A05 : trois
+variantes du personnage, aucun export ; importe `export/brut/salon.glb` tel quel pour `salon.png`, donc après
+`a04_salon`), puis `a00c_apercus`.
 **Valeurs figées (A04b)** : `a00b_test` et `a01_salon` sont des étapes archivées qui lisent encore la fenêtre du
 salon (et `a01_salon` son wp `fenetre`) ; pour que leurs sorties restent identiques au bit près, leur `main()`
 appelle `maison.figer("salon", "figees_avant_a04b")` : `maison.ouvertures` et `maison.points_de_passage` lisent alors
@@ -581,6 +585,13 @@ soit 20 px/m de densité médiane au lieu de 79 : suffisant pour un ombrage auss
   #E3DED6, rendu intermédiaire `blend/a00c_avant.png`, identique à l'ancien aperçu ; après : #B9DCF9). Lignes
   `CONTRASTE` du journal : mur / sable dans OKLab (clarté, chroma, teinte, ΔE) et rapport de luminance, sur les
   couleurs de base et mesurés dans les rendus.
+- A05 (`apercus/a05/`, `scripts/a05_personnage.py`, §13) : `planche_v1.png`, `planche_v2.png`, `planche_v3.png`
+  (face, 3/4, profil, dos ; studio : fond uni clair #ECEAE6, sol clair, soleil large et doux ; même échelle pour
+  les trois, 1,55 m de haut par vue), `comparaison.png` (les trois variantes côte à côte, même échelle, devant les
+  silhouettes grises des pavés de la bibliothèque et du fauteuil de `maison.json`), `salon.png` (caméra du salon,
+  jour, les trois variantes debout autour du wp `apparition`, face à la caméra ; `export/brut/salon.glb` importé tel
+  quel), `tete.png` (3/4 de la tête de V2, 1024 × 576). Lignes `MESURE` : clarté et chroma OKLab du sweat, du
+  short, du bonnet et des verres dans `salon.png`, écarts au sol et au mur. Hors dépôt : `references.png`.
 - Les aperçus sont **ouverts et décrits** dans le rapport de chaque étape.
 
 ## §9 Export, optimisation, compression
@@ -769,3 +780,60 @@ graphique, écarts, leçons. Le détail et les preuves vont dans `docs/rapports/
 
 Positions des lumières de `labs/c09` données pour un décor de 3 m : à rééchelonner à la maison (10 × 7 m) en P02.
 Exposition 1,0 partout.
+
+## §13 Personnage (A05 ; A06 à A08 à venir)
+
+Quatre étapes : **A05** silhouette et style (trois variantes de proportions, sans squelette ni détails fins, aucun
+export), A06 modèle fini et matériaux, A07 squelette Rigify et poses, A08 animations. Décisions de Kévin
+(2026-12-21) : personnage original au style « figurine de collection », tenue sweat noir ample à col rond, short
+cargo noir à poches latérales, chaussettes blanches mi-mollet, baskets montantes bleues à semelle claire ; sur la
+tête un **bonnet en maille crème (#EDE9E0) qui couvre tout le crâne, sans cheveux qui dépassent** (la coupe wolf cut bouclée des
+premiers aperçus est abandonnée) ; visage = lunettes seules (monture épaisse noire, verres orange opaques) ; ni
+yeux, ni bouche, ni nez. **Variante retenue : V2** (1,25 m, 3,5 têtes ; `personnage.variante_retenue`) ; V1 et V3
+restent dans `maison.json` pour la comparaison d'A05.
+
+**Source des valeurs** : le bloc `personnage` de `maison.json` (variantes, matériaux, tête, bonnet, lunettes,
+torse, manches, mains, short, jambes, baskets, emboîtements, contrôles), lu par `scripts/lib/personnage.py`
+(réutilisable par A06 à A08). Les proportions s'expriment en unités de la variante : **T** tête (menton → sommet
+du bonnet) = hauteur / têtes, **W** demi-largeur d'épaules, **L** jambes (sol → entrejambe), **C** cou et torse
+(entrejambe → menton), **B** bras (épaule → poignet), **P** pied (longueur de la basket). Le script
+`a05_personnage.py` ne contient que des valeurs d'aperçu (cadrages, tailles d'image, couleurs du studio, des
+silhouettes et des masques). Les extrémités arrondies de chaque pièce sont dans `personnage.arrondis`. Restent dans
+`lib/personnage.py` les seules constantes d'échantillonnage (grille de 7 × 7 rayons à 75 % du verre pour la
+visibilité, milieux « + 0,5 », espacement des anneaux en cosinus ou en sinus vers les pôles),
+qui ne changent pas la forme.
+
+**Repère** : origine entre les pieds, au sol ; personnage tourné vers **−Y Blender** (+Z glTF) ; son côté gauche
+en +X (les valeurs « L » de `maison.json` sont données à gauche, le droit est construit en miroir) ; 1 unité =
+1 m ; **pose A légère** (bras à 30° du corps, `manches.angle_deg`).
+
+**Nommage** (A05, scène de travail seulement, rien n'est exporté) : une collection `PERSONNAGE_<variante>`, un
+empty `personnage_<variante>__racine` (propriétés `variante`, `etape`), un objet par pièce
+`personnage_<variante>__<pièce>` (propriété `famille`) : `tete`, `cou`, `sweat`, `col`, `manche.L/R`,
+`main.L/R`, `pouce.L/R`, `bassin`, `jambe_short.L/R`, `poche.L/R`, `rabat.L/R`, `jambe.L/R`, `chaussette.L/R`,
+`tige.L/R`, `semelle.L/R`, `bout.L/R`, `bonnet`, `revers`, `monture.L/R`, `verre.L/R`, `pont`,
+`branche.L/R`. Matériaux `MAT_personnage_<clé>` (clés de `personnage.materiaux`). Le nommage du GLB exporté sera
+fixé en A06 (§5).
+
+**Style** : formes pleines et arrondies, aucune arête vive : chaque pièce est un *loft* fermé (anneaux de section
+superellipse, extrémités arrondies jusqu'à un pôle), ombrage lisse, sans modificateur ; matériaux PBR mats en
+aplats (couleur sRGB unie, rugosité ≥ 0,6 sauf la monture 0,5 et les **verres 0,25, seul élément un peu
+brillant**), métal 0, aucune texture ni AO cuite en A05, jamais d'unlit ni de contour. Bonnet : coque fermée qui suit le
+crâne agrandi (dessous caché dans la tête), bord qui descend au ras de la monture devant et couvre les oreilles,
+revers en bourrelet ; les branches des lunettes passent dessous. Crâne interpolé en courbe lisse (la tête n'est plus
+cachée par des cheveux, ses facettes se voyaient). Aucun cheveu, jamais de particules.
+
+**Topologie pour A07** : un anneau de sommets exactement à l'épaule, au coude, au poignet (manche), au genou et à
+la cheville (jambe), au cou ; le reste des anneaux suit le profil.
+
+**Contrôles** (`a05_personnage.log`, une ligne par variante) : hauteur ± 1 cm, nombre de têtes mesuré (le groupe
+tête, bonnet, lunettes est reconstruit à la bonne taille pour que le sommet du bonnet tombe à la hauteur
+exacte), largeur d'épaules (coupe du maillage à la couture), jambes, triangles (≤ 20 000, clause d'arrêt),
+matériaux, **pénétrations** (sommets d'une pièce à l'intérieur d'une autre pièce fermée, ≤ 2 mm, hors des paires
+de familles déclarées dans `personnage.emboitements`), **verres** devant le visage et visibles de face et de 3/4
+(part des rayons qui touchent d'abord un verre ≥ 90 %). Informations pour A07 et A08 : assise du fauteuil
+rapportée aux jambes (`FAUTEUIL`), hauteur atteinte bras levé rapportée aux mangas (`PORTEE`).
+
+**Images de référence** : hors dépôt (`~/kevin/references_personnage/`, droits inconnus, dépôt public) ; jamais
+copiées dans le dépôt ni dans un aperçu versionné. La comparaison `references.png` est écrite hors dépôt
+(`~/kevin/a05_hors_depot/`).

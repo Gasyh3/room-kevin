@@ -2,6 +2,39 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-21 — A05 : silhouette et style du personnage, trois variantes, V2 retenue, bonnet
+
+**Résumé** : personnage original au style figurine de collection, modélisé par script (`lib/personnage.py`,
+`a05_personnage.py`), en **trois variantes de proportions** à la même tenue (sweat noir ample à col rond, short
+cargo noir à poches à rabat, chaussettes blanches mi-mollet, baskets montantes bleues à semelle et bout clairs) et
+aux mêmes lunettes (monture épaisse noire, verres orange opaques) : **V1** 1,10 m / 3 têtes, **V2** 1,25 m /
+3,5 têtes, **V3** 1,40 m / 4,5 têtes. **Kévin a retenu V2** (`personnage.variante_retenue`). Après les premiers
+aperçus, il a écarté la coupe wolf cut bouclée (53 mèches en tubes) : la tête porte maintenant un **bonnet en
+maille qui couvre tout le crâne, sans cheveux qui dépassent** (coque qui suit le crâne, bord au ras de la monture
+devant et sur les oreilles, revers en bourrelet ; crème #EDE9E0, choix de Kévin, comme la semelle). La tête, qui n'est plus cachée,
+a été lissée (profil interpolé en cubique monotone, 22 anneaux × 32). Pas de squelette, pas d'export, pas de
+texture. Nouveau bloc `personnage` de `maison.json` ; CONVENTIONS §13 ; `reconstruire.sh` : `a05_personnage`
+après `a04_salon`, `apercus/a05/`. Reprises : `napkin.md` déplacé (mv) en `.claude/skills/napkin/SKILL.md`,
+`.gitignore` racine créé avec `.claude/napkin.md`. Archives hors dépôt : première version Rigify
+(`~/kevin/a05_ancien_rigify/`, utile en A07) et version à cheveux (`~/kevin/a05_ancien_cheveux/`).
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` puis sans option → codes 0 ; mêmes SHA entre les deux
+passages et avec les références (`~/kevin/a05_references/`), sauf `apercus/a04b/salon_nuit.png` (instabilité
+connue d'A04b). Empreintes (deux constructions identiques) : V1 `e4a22a76fecd0ec3`, V2 `45d51b2f9821dbd5`, V3
+`0551db91e0200249` (6 600 sommets, **13 072 triangles** chacune, 36 pièces).
+
+**Contrôles** : hauteurs exactes (1,1000 / 1,2500 / 1,4000 m), têtes mesurées 3,00 / 3,50 / 4,50 ; pénétration
+hors emboîtements voulus 0,00 mm ; verres devant le visage (14,8 à 17,4 mm), touchés par 100 % des rayons de face
+et de 3/4. V2 : pieds dans le vide dans le fauteuil (+26,9 cm), bras levé 1,293 m (atteint le bas de la série
+haute de mangas). Clarté OKLab dans `salon.png` : sweat 0,311, short 0,325, **bonnet 0,834 (ΔE au sol 0,209, au mur 0,057)**,
+verres 0,724 ; sol 0,637, mur 0,777.
+
+**Leçons** : (1) une coupe par sommets dans une tranche rate les lofts à anneaux espacés : couper les arêtes par
+le plan ; (2) les rayons de visibilité doivent viser un point du verre lui-même ; (3) une forme cachée (crâne sous
+les cheveux) peut être grossière : dès qu'elle se montre, la lisser (profil interpolé, anneaux resserrés aux
+pôles) ; (4) des branches de lunettes droites ressortent derrière un bonnet ajusté : les raccourcir ; (5) ne jamais
+modifier un script pendant que `reconstruire.sh` tourne.
+
 ## 2026-12-21 — A04b : fenêtre ouest agrandie, bibliothèque décalée
 
 **Résumé** : fenêtre ouest du salon **2,6 × 1,9 m** (au lieu de 2,0 × 1,4), allège **0,6** (0,9), haut à 2,50 m,
