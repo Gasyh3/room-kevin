@@ -12,7 +12,8 @@ salon agrandie à 2,6 × 1,9 m, allège 0,6, 6 carreaux ; bibliothèque poussée
 **A05** (2026-12-21) : silhouette et style du personnage, trois variantes de proportions (`lib/personnage.py`,
 `a05_personnage.py`, §13), sans export ; **variante V2 retenue**, coiffure remplacée par un bonnet (A05b).
 **A06** (2026-12-22) : modèle fini et matériaux de V2 (`a06_personnage.py`, §13), une carte de normales, premier
-`export/personnage.glb` (sans squelette).
+`export/personnage.glb` (sans squelette). **A07** (2026-12-22) : squelette, poids et poses (`a07_personnage.py`,
+`lib/squelette.py`, `lib/controles_pose.py`, §13), short à entrejambe corrigé, `personnage.glb` skinné, sans animation.
 Elles s'appliquent à chaque script `aXX` et à
 l'application (§12). Toute exception est écrite ici et dans `JOURNAL.md`. Les valeurs « à valider à l'œil »
 sont signalées ; Kévin tranche.
@@ -43,7 +44,9 @@ un module importé et son `main()` s'arrête en erreur ; **depuis A04b**, même 
 variantes du personnage, aucun export ; importe `export/brut/salon.glb` tel quel pour `salon.png`, donc après
 `a04_salon`), puis **`a06_personnage`** (A06 : V2 finie, `export/brut/personnage.glb` ; relancé avec `-- --relire`
 après l'optimisation et la vérification, pour comparer les deux GLB à la géométrie construite et rendre les aperçus
-depuis `export/personnage.glb`), puis `a00c_apercus`.
+depuis `export/personnage.glb` ; **depuis A07, remplacé par `a07_personnage`**, même place et même `--relire`, aperçus dans
+`apercus/a07/` ; `a06_personnage.py` reste un module importé et son `main()` s'arrête en erreur ; `apercus/a06/` est une
+archive figée), puis `a00c_apercus`.
 **Valeurs figées (A04b)** : `a00b_test` et `a01_salon` sont des étapes archivées qui lisent encore la fenêtre du
 salon (et `a01_salon` son wp `fenetre`) ; pour que leurs sorties restent identiques au bit près, leur `main()`
 appelle `maison.figer("salon", "figees_avant_a04b")` : `maison.ouvertures` et `maison.points_de_passage` lisent alors
@@ -52,7 +55,8 @@ le bloc `pieces[salon].figees_avant_a04b` de `maison.json` (fenêtre centre 0, 2
 une valeur changée qu'une étape archivée lit encore passe sous une clé figée au nom explicite, jamais en dur.
 **Valeurs figées (A06)** : même règle pour `a05_personnage`, dont le `main()` appelle
 `personnage.figer("figees_avant_a06")` (bloc `personnage.figees_avant_a06` : seules les valeurs changées ; `null` =
-clé absente avant A06). Ses aperçus et ses empreintes restent identiques au bit près.
+clé absente avant A06). Ses aperçus et ses empreintes restent identiques au bit près. **A07** : `personnage.figees_avant_a07`
+reconstruit le modèle d'A06 (empreinte `bf0d881442c6aca0`) pour `short_avant_apres.png`.
 
 - `--factory-startup` : aucun réglage ni add-on de l'utilisateur ; **aucun add-on** n'est utilisé (les sources
   BlendKit sont lues par `bpy.data.libraries.load`).
@@ -603,7 +607,12 @@ soit 20 px/m de densité médiane au lieu de 79 : suffisant pour un ombrage auss
   réimporté : `planche.png` (face, 3/4, profil, dos), `details.png` (bonnet, main, basket, bas du sweat et short),
   `avant_apres.png` (V2 d'A05 / V2 d'A06, face et 3/4), `salon_jour.png` et `salon_nuit.png` (caméra du salon).
   Studio plus latéral que celui d'A05 (il montre le relief). Lignes `MESURE` de jour et de nuit. Hors dépôt :
-  `references.png` (`~/kevin/a06_hors_depot/`).
+  `references.png` (`~/kevin/a06_hors_depot/`). Archive figée depuis A07.
+- A07 (`apercus/a07/`, `scripts/a07_personnage.py -- --relire`, §13), rendus depuis `export/personnage.glb` relu et posé par
+  son propre squelette : `poses.png` (les sept poses, `pas` aussi de profil), `articulations.png` (short dans les deux
+  assises, genou, coude, épaule bras levé, cheville), `short_avant_apres.png` (A06 / A07, face et 3/4), `fauteuil_choix.png`
+  (`assis_bord` à gauche, `assis_allonge` à droite), `salon_debout.png`, `salon_manga.png` (`manga_haut`, puis gros plans de
+  `manga_bas` et `manga_haut`). Le manga ouvert est un volume de test, jamais exporté.
 - Les aperçus sont **ouverts et décrits** dans le rapport de chaque étape.
 
 ## §9 Export, optimisation, compression
@@ -683,7 +692,8 @@ zstd pour normale, ORM et AO), **désactivée et jamais lancée** (non testée).
 8. A04b : boîtes réimportées de `__fenetre` et `__vitre` = `maison.menuiseries` à 1 mm près, 2 triangles de
    vitre par carreau (lignes `OK pose <pièce>__fenetre`, `OK pose <pièce>__vitre`).
 9. A06 (`--piece personnage`) : contrat propre au personnage (§13) à la place de celui des pièces : nœuds et extras,
-   ni squelette, ni animation, ni morph target, une seule texture (normales, OpenGL), triangles, mémoire du
+   **un squelette** depuis A07 (un seul skin, sur `personnage__corps` ; os attendus ; tête et mains rigides sur leur os), ni
+   animation, ni morph target, une seule texture (normales, OpenGL ; corrélation mesurée dans les îlots UV), triangles, mémoire du
    personnage (textures **et géométrie**) et de la scène salon + personnage, réimport.
 
 Puis `gltf-transform inspect` (journal `controle/journaux/inspect_<pièce>.md`).
@@ -796,10 +806,10 @@ graphique, écarts, leçons. Le détail et les preuves vont dans `docs/rapports/
 Positions des lumières de `labs/c09` données pour un décor de 3 m : à rééchelonner à la maison (10 × 7 m) en P02.
 Exposition 1,0 partout.
 
-## §13 Personnage (A05, A06 ; A07 et A08 à venir)
+## §13 Personnage (A05, A06, A07 ; A08 à venir)
 
 Quatre étapes : **A05** silhouette et style (trois variantes de proportions, sans squelette ni détails fins, aucun
-export), **A06** modèle fini et matériaux (V2 seule, `export/personnage.glb`), A07 squelette Rigify et poses, A08 animations. Décisions de Kévin
+export), **A06** modèle fini et matériaux (V2 seule, `export/personnage.glb`), **A07** squelette Rigify, poids et poses, A08 animations. Décisions de Kévin
 (2026-12-21) : personnage original au style « figurine de collection », tenue sweat noir ample à col rond, short
 cargo noir à poches latérales, chaussettes blanches mi-mollet, baskets montantes bleues à semelle claire ; sur la
 tête un **bonnet en maille crème (#EDE9E0) qui couvre tout le crâne, sans cheveux qui dépassent** (la coupe wolf cut bouclée des
@@ -897,11 +907,60 @@ Maillages à l'origine du personnage (aucune transformation de nœud), un matér
 (0,0776 ; −0,1330 ; 0,0323). Anneau de sommets exact à l'épaule, au coude, au poignet, au genou et
 à la cheville ; celui du cou est 2,5 mm sous le menton (2,7 mm en A05) ; hanche et pointe du pied : repères sans anneau.
 
-**Budget** (`details.budget`) : 12 000 triangles (arrêt à 14 000), 3 Mo de mémoire graphique pour le personnage,
+**Budget** (`details.budget`) : 12 500 triangles depuis A07 (12 000 en A06), 3 Mo de mémoire graphique pour le personnage,
 64 Mo pour la scène salon + personnage. A06 : 11 940 triangles, 12 appels de dessin, 1,58 Mo, scène 59,94 Mo. Une AO
-512² porterait le personnage à ≈ 3,01 Mo : **non retenue**. Il ne reste que 60 triangles : tout ajout se paie
-ailleurs.
+512² porterait le personnage à ≈ 3,01 Mo : **non retenue**. A07 : 12 268 triangles, 1,62 Mo, scène 59,99 Mo.
 
 **Contrôles** (`a06_personnage.log`) : ceux d'A05, plus nœuds, UV (aucun chevauchement), idempotence (deux
 constructions : géométrie, UV et pixels), puis `RELECTURE` : les deux GLB réimportés contre la géométrie construite
-(positions ≤ 0,5 mm, UV ≤ 1 texel, matériaux, corrélation des normales ≥ 0,75 après WebP).
+(positions ≤ 0,5 mm, UV ≤ 1 texel, matériaux, corrélation des normales ≥ 0,9 depuis A07, WebP sans perte).
+
+### A07 : squelette, poids et poses
+
+**Source des valeurs** : `personnage.squelette`, `poses`, `placements`, `manga_test`, `controles_poses`. Code réutilisable :
+`lib/squelette.py` (rig, armature, poids, `pose()`, `transformations()`, `appliquer()`) et `lib/controles_pose.py`.
+
+**Construction** : métarig Basic Human de Rigify 0.6.10 (fourni avec Blender) posé sur les articulations, rig généré, puis
+**armature d'export** qui recopie les os DEF sous `os_racine` avec des noms stables. Ni contrôleur ni os mécanique dans le GLB.
+L'objet armature EST `personnage__racine`. Repos = pose A d'A06.
+
+**29 os** (30 au plus) :
+
+```
+os_racine > os_bassin > os_colonne_1 > os_colonne_2 > os_poitrine > os_cou > os_tete
+os_poitrine > os_epaule_X > os_bras_X > os_avant_bras_X > os_main_X        os_coude_X (sous os_bras_X)
+os_bassin > os_cuisse_X > os_tibia_X > os_pied_X > os_orteils_X            os_hanche_X (sous os_bassin), os_genou_X (sous os_cuisse_X)
+X = L (gauche, +X) ou R
+```
+
+`os_hanche`, `os_coude`, `os_genou` sont des **os intermédiaires** : même tête et même parent que `os_cuisse`,
+`os_avant_bras`, `os_tibia`, et **la moitié de leur rotation** (slerp 0,5). Une animation doit donc les écrire aussi
+(`squelette.rotations()` le fait) ; les oublier écrase le pli.
+
+**Nœuds** : `personnage__corps` seul est skinné. `personnage__tete`, `personnage__main_L`, `personnage__main_R` sont rigides,
+enfants de `os_tete`, `os_main_L`, `os_main_R`. L'optimisation leur donne une translation et une échelle : **ne jamais écrire
+leur transformation**, animer l'os. `optimiser.mjs` retire le skin orphelin que laisse `quantize()` : un seul skin.
+
+**Poids** : par règle et par pièce (aucun poids automatique), 4 influences au plus (3 en pratique), multiples de 1/255 (donc
+exacts après quantification), miroir exact. Poches et rabats 100 % `os_cuisse`. Bord-côte de manche : moitié `os_main`. La
+couture du milieu du short (sommets soudés, x = 0) suit `os_bassin`.
+
+**Poses** : angles en degrés par rapport au parent, autour des axes du **personnage au repos** (Blender : x vers sa gauche, y
+vers l'arrière, z vers le haut), ordre x, y, z. Clé sans côté = miroir. Cuisse vers l'avant : x négatif ; genou : x positif ;
+buste vers l'avant : x positif. **La torsion d'un bras se met sur `os_bras`** : coude et poignet restent des charnières, sinon le
+tissu s'essore. `lecture` ne décrit que cou, tête et bras : elle se compose avec `debout` ou une assise.
+
+**Placements** : `assis_*` = décalage depuis l'extra `assise` (avance le long du regard, hauteur) ; `manga` = position au sol.
+L'extra du salon ne change pas. **Assise retenue : `assis_allonge`** (Kévin, 2026-12-22) ; `assis_bord` reste une pose de passage.
+**Manga pris dans la série haute : `manga_haut`** (Kévin, 2026-12-22) ; `manga_bas` reste une pose de test.
+**Point devant la bibliothèque : (−2,309 ; 2,75)** Blender, rotation −90° (accord de Kévin, 2026-12-22) ; pas encore dans les wp du salon.
+
+**Short** : une seule culotte de la taille aux ourlets, moitiés soudées sur x = 0, sans `bassin` à part
+(`details.short.entrejambe`).
+
+**Carte de normales** : WebP **sans perte** pour cette pièce seulement (`optimiser.sh --sans-perte`, `OPTIONS_PIECE` de
+`reconstruire.sh`). `personnage_ilots.png` (cache) masque les sauts de hauteur entre îlots UV : c'est dans ce masque que la
+corrélation avec la hauteur a un sens.
+
+**Contrôles** (`a07_personnage.log`) : lignes `SQUELETTE`, `POIDS`, `POSE`, `PENETRATION`, `FAUTEUIL`, `MANGA`, puis `RELECTURE …
+squelette` (toutes les poses appliquées au squelette des GLB relus, ≤ 1 mm de la source).

@@ -36,6 +36,9 @@
 # personnage.figees_avant_a06, et garde ses sorties) ; il écrit export/brut/personnage.glb, optimisé et vérifié comme les
 # autres GLB ; puis « a06_personnage --relire » relit le GLB optimisé et rend apercus/a06/ depuis lui (journal ajouté à
 # a06_personnage.log) ; references.png HORS DÉPÔT (../a06_hors_depot/).
+# Depuis A07 (squelette, poids, poses, CONVENTIONS §13) : a07_personnage REMPLACE a06_personnage (importé comme module) ;
+# il écrit export/brut/personnage.glb skinné, optimisé avec sa carte de normales en WebP sans perte (OPTIONS_PIECE), puis
+# « a07_personnage --relire » pose le squelette du GLB optimisé et rend apercus/a07/ ; apercus/a06/ est une archive figée.
 # Blender : variable BLENDER si l'emplacement par défaut ne convient pas.
 # Journaux : assets-3d/controle/journaux/ (non versionnés).
 
@@ -71,7 +74,7 @@ SCRIPTS=(
   a01_salon
   a04_salon
   a05_personnage
-  a06_personnage
+  a07_personnage
   a00c_apercus
 )
 # Scènes exportées (un GLB par scène), dans l'ordre d'optimisation et de vérification, avec leurs attentes
@@ -99,7 +102,7 @@ APERCUS=(
   assets-3d/apercus/a01
   assets-3d/apercus/a04b
   assets-3d/apercus/a05
-  assets-3d/apercus/a06
+  assets-3d/apercus/a07
   assets-3d/apercus/a00c
 )
 # Aperçus d'étapes dont le code a changé depuis (archives versionnées) : contrôlés, jamais effacés ni refaits.
@@ -108,6 +111,7 @@ FIGES=(
   assets-3d/apercus/a02b
   assets-3d/apercus/a03
   assets-3d/apercus/a04
+  assets-3d/apercus/a06
 )
 # GLB bruts hérités d'étapes retirées de la chaîne (gardés, ni optimisés ni vérifiés) : piece_test (a00_test, v1).
 HERITES=(
@@ -115,14 +119,16 @@ HERITES=(
 )
 # Compression des textures : WebP (KTX2 gardé dans lib/optimiser.sh, désactivé : KTX-Software non installé).
 OPTION_TEXTURES=""
+# A07 : carte de normales du personnage en WebP SANS PERTE (décision de Kévin), pour cette pièce seulement.
+declare -A OPTIONS_PIECE=( [personnage]="--sans-perte" )
 
 if [[ "${1:-}" == "--zero" ]]; then
   echo "=== --zero : suppression des produits de la chaîne (blend/a00b_*.blend, blend/a01_*.blend, blend/a01_salon.glb," \
-       "blend/a02_*.blend, blend/a03_*.blend, blend/a04_*.blend, blend/a05_*.blend, blend/a05_tmp/, blend/a06_*.blend, blend/a06_tmp/, blend/textures/, blend/ao_a00b/, blend/ao_a01/, blend/ao_a02/," \
+       "blend/a02_*.blend, blend/a03_*.blend, blend/a04_*.blend, blend/a05_*.blend, blend/a05_tmp/, blend/a06_*.blend, blend/a06_tmp/, blend/a07_*.blend, blend/a07_tmp/, blend/textures/, blend/ao_a00b/, blend/ao_a01/, blend/ao_a02/," \
        "blend/ao_a03/, blend/ao_a04/, blend/a00c_avant.png," \
        "export/brut/<scènes>, export/<scènes>, ${APERCUS[*]}, $JOURNAUX/) ; rien de C04, de C09, de apercus/a00/ ni de" \
        "${FIGES[*]}"
-  rm -rf assets-3d/blend/textures assets-3d/blend/a05_tmp assets-3d/blend/a06_tmp assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 assets-3d/blend/ao_a02 assets-3d/blend/ao_a03 assets-3d/blend/ao_a04 \
+  rm -rf assets-3d/blend/textures assets-3d/blend/a05_tmp assets-3d/blend/a06_tmp assets-3d/blend/a07_tmp assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 assets-3d/blend/ao_a02 assets-3d/blend/ao_a03 assets-3d/blend/ao_a04 \
          "$JOURNAUX" \
          "${APERCUS[@]}"
   rm -f assets-3d/blend/a00b_*.blend assets-3d/blend/a00b_*.blend1 assets-3d/blend/a01_*.blend assets-3d/blend/a01_*.blend1 \
@@ -130,6 +136,7 @@ if [[ "${1:-}" == "--zero" ]]; then
         assets-3d/blend/a03_*.blend assets-3d/blend/a03_*.blend1 assets-3d/blend/a04_*.blend assets-3d/blend/a04_*.blend1 \
         assets-3d/blend/a05_*.blend assets-3d/blend/a05_*.blend1 \
         assets-3d/blend/a06_*.blend assets-3d/blend/a06_*.blend1 \
+        assets-3d/blend/a07_*.blend assets-3d/blend/a07_*.blend1 \
         assets-3d/blend/a00c_avant.png
   for piece in "${PIECES[@]}"; do rm -f "$BRUT/$piece.glb" "$EXPORT/$piece.glb"; done
 fi
@@ -148,7 +155,7 @@ lancer_blender() {  # $1 = nom du journal, la suite = arguments de Blender
   fi
 }
 
-LIGNES="^(CONTROLE|MEUBLES|OBJETS|VISIBILITE|MESURE|ASSISE|ZONE|CAMERA|ENTREE|WP|LAMES|APERCU|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PENETRATION|VERRES|FAUTEUIL|PORTEE|SALON|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|ARTICULATION|RELECTURE|\[uv\]|\[export\]|\[apercu\]|\[a00c\]|CONTRASTE)"
+LIGNES="^(CONTROLE|MEUBLES|OBJETS|VISIBILITE|MESURE|ASSISE|ZONE|CAMERA|ENTREE|WP|LAMES|APERCU|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PENETRATION|VERRES|FAUTEUIL|PORTEE|SALON|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|ARTICULATION|RELECTURE|SQUELETTE|POIDS|POSE|MANGA|\[uv\]|\[export\]|\[apercu\]|\[a00c\]|CONTRASTE)"
 for s in "${SCRIPTS[@]}"; do
   echo "=== $s (Blender)"
   debut=$SECONDS
@@ -161,7 +168,7 @@ echo "=== optimisation (gltf-transform $GLTF_TRANSFORM_VERSION, textures ${OPTIO
 for piece in "${PIECES[@]}"; do
   [[ -n "${ATTENTES[$piece]+x}" ]] || { echo "ERREUR $piece : pas d'attentes de vérification (ATTENTES)" >&2; exit 1; }
   # shellcheck disable=SC2086
-  JOURNAL="$JOURNAUX" bash assets-3d/scripts/lib/optimiser.sh "$BRUT/$piece.glb" "$EXPORT/$piece.glb" $OPTION_TEXTURES
+  JOURNAL="$JOURNAUX" bash assets-3d/scripts/lib/optimiser.sh "$BRUT/$piece.glb" "$EXPORT/$piece.glb" ${OPTIONS_PIECE[$piece]:-$OPTION_TEXTURES}
 done
 for brut in "$BRUT"/*.glb; do   # aucun GLB brut orphelin (seulement ceux des étapes aXX : c04_*, c09 à part)
   nom="$(basename "$brut" .glb)"
@@ -179,10 +186,10 @@ for piece in "${PIECES[@]}"; do
     "$JOURNAUX/verification_$piece.log"
 done
 
-echo "=== a06_personnage --relire (relecture de personnage.glb, aperçus depuis le GLB optimisé)"
-lancer_blender a06_relecture --python assets-3d/scripts/a06_personnage.py -- --relire
-grep -aE "$LIGNES" "$JOURNAUX/a06_relecture.log"
-{ cat "$JOURNAUX/a06_relecture.log"; grep -a "^MEMOIRE" "$JOURNAUX/verification_personnage.log"; } >> "$JOURNAUX/a06_personnage.log"
+echo "=== a07_personnage --relire (relecture de personnage.glb, aperçus depuis le GLB optimisé)"
+lancer_blender a07_relecture --python assets-3d/scripts/a07_personnage.py -- --relire
+grep -aE "$LIGNES" "$JOURNAUX/a07_relecture.log"
+{ cat "$JOURNAUX/a07_relecture.log"; grep -a "^MEMOIRE" "$JOURNAUX/verification_personnage.log"; } >> "$JOURNAUX/a07_personnage.log"
 
 echo "=== inspect"
 for piece in "${PIECES[@]}"; do

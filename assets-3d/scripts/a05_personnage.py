@@ -124,7 +124,8 @@ def controles(res):
         a2, b2 = personnage.tranche_x(pieces, {"sweat"}, pr.epaule.z)
         print(f"CONTROLE {nom} : largeur d'épaules (coupe à la couture, z {pr.epaule.z:.3f} m) "
               f"sweat et manches {b - a:.4f} m · sweat seul {b2 - a2:.4f} m (épaules visées {2 * pr.W:.3f})")
-        entre = min(p.z for pc in pieces if pc.famille == "bassin" for p in pc.v)
+        entre = min([p.z for pc in pieces if pc.famille == "bassin" for p in pc.v]
+                    or [pc.v[s].z for pc in pieces for s in pc.soude])         # A07 : short d'un seul tenant
         print(f"CONTROLE {nom} : jambes (sol -> entrejambe) {pr.L:.3f} m · bas du bassin du short {entre:.4f} m · "
               f"genou {pr.genou:.3f} · ourlet du short {pr.ourlet:.3f} · haut des chaussettes "
               f"{personnage.config()['jambes']['chaussette_haut'] * pr.L:.3f} · cou et torse {pr.C:.3f} m · bras "

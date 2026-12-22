@@ -119,6 +119,17 @@ for (const e of etat) {
 }
 if (ecartMax > 0.001) throw new Error(`sommets __anim_ déplacés de ${(ecartMax * 1000).toFixed(3)} mm par quantize (ordre ?)`);
 
+// A07 : quantize() copie le skin de chaque nœud skinné (sa correction va dans les matrices inverses) et laisse
+// l'original orphelin ; on retire les skins qu'aucun nœud n'utilise. Sans effet sur un GLB sans squelette.
+const skins = new Set(racine.listNodes().map((n) => n.getSkin()).filter(Boolean));
+for (const s of racine.listSkins()) {
+  if (skins.has(s)) continue;
+  const ibm = s.getInverseBindMatrices();
+  s.dispose();
+  if (ibm && !ibm.listParents().some((p) => p !== racine)) ibm.dispose();
+}
+if (skins.size) console.log(`[optimiser] ${skins.size} skin(s) utilisé(s), ${racine.listSkins().length} écrit(s)`);
+
 doc.createExtension(EXTMeshoptCompression)
   .setRequired(true)
   .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });

@@ -145,6 +145,9 @@ class Piece:
         self.grille = None     # A06 : (rangs d'indices de sommets, colonnes, fermée sur elle-même)
         self.carte = None      # A06 : relief de la pièce (voir cartes)
         self.uv = None         # A06 : par face, UV de chaque coin
+        self.bouchons = []     # A07 : faces de contrôle seulement (jamais exportées) qui ferment une pièce ouverte et cachée
+        self.rangs = None      # A07 : rangs repères de la culotte (entrejambe, ourlet)
+        self.soude = set()     # A07 : sommets communs avec la pièce de l'autre côté (plan x = 0), soudés dans le maillage
 
     def triangles(self):
         return sum(len(f) - 2 for f in self.f)
@@ -157,6 +160,7 @@ class Piece:
         self.v = [m @ p for p in self.v]
         if m.determinant() < 0:
             self.f = [tuple(reversed(f)) for f in self.f]
+            self.bouchons = [tuple(reversed(f)) for f in self.bouchons]
             if self.uvp is not None:
                 self.uvp = [tuple(reversed(c)) if c else None for c in self.uvp]
         return self
@@ -165,6 +169,8 @@ class Piece:
         res = Piece(nom, self.famille, self.mat, [p.copy() for p in self.v], list(self.f), self.ferme)
         res.uvp = None if self.uvp is None else list(self.uvp)
         res.grille, res.carte = self.grille, self.carte
+        res.rangs = self.rangs
+        res.bouchons, res.soude = list(self.bouchons), set(self.soude)
         return res
 
 
@@ -1015,7 +1021,9 @@ def short_fini(pr):
     z_t = L + c["taille"] * pr.C
     an = [_anneau_z(0.0, z, c["bassin_largeur"] * W * k, c["bassin_profondeur"] * W * k)
           for z, k in ((z_t, c["bassin_haut"]), (L + 0.5 * (z_t - L), 1.0), (L, 1.0))]
-    res = [_piece("bassin", "bassin", "short", loft(an, c["segments"], c["bassin_exposant"], *_arrondis("bassin", W, L)))]
+    ej = d.get("entrejambe")                     # A07 : une seule culotte soudée au milieu, sans bassin à part
+    res = [] if ej else [
+        _piece("bassin", "bassin", "short", loft(an, c["segments"], c["bassin_exposant"], *_arrondis("bassin", W, L)))]
     x, z_h = pr.x_jambe, pr.ourlet
     z_top = L + c["jambe_haut"] * pr.C
     lg = z_top - z_h
@@ -1033,6 +1041,9 @@ def short_fini(pr):
         return Vector((x, 0.0, z_top - t * lg)) + pt
     ts, n = d["ts"], d["segments"]
     k, prof = d["creux"]
+    if ej:
+        pc = _culotte(ej, x, z_top, lg, r0 * c["jambe_profondeur"], rayon, surface, (k, prof * lg), lambda t: sur * W if t > t_o else 0.0)
+        return res + _poches(d, x, surface, pc)
     an = [_anneau_z(x, z_top - t * lg, rayon(t), rayon(t) * c["jambe_profondeur"]) for t in ts]
     pc, i0 = _loft_fini("jambe_short.L", "jambe_short", "short", an, n, c["jambe_exposant"],
                         _arrondis("jambe_short", r0, r1)[0], ("creux", k, prof * lg), math.pi)
@@ -1043,6 +1054,108 @@ def short_fini(pr):
     fins = len(pc.grille[0]) - i0 - len(ts)
     pc.carte = {"relief": _relief_short, "b": (i0, i0 + len(ts) - 1), "t": [ts[0]] * i0 + ts + [ts[-1]] * fins,
                 "infos": {"phase": 180.0}}
+    return res + _poches(d, x, surface, pc)
+
+
+def _culotte(ej, x, z_top, lg, demi_prof, rayon, surface, creux, epaisseur):
+    """A07 : moitié gauche du short, d'un seul tenant de la taille à l'ourlet, soudée à la droite sur le plan x = 0
+    (plus de bassin à part, donc plus de V entre les jambes).
+      - `n` colonnes autour de la jambe, colonne 0 à l'intérieur (couture UV), n / 2 au dehors ;
+      - au-dessus de l'entrejambe, la section est l'enveloppe des deux jambes : le tour extérieur de la jambe (de θ −90°
+        à +90°), puis une ligne presque droite jusqu'au milieu ; les colonnes intérieures se replient sur les
+        colonnes du milieu (aucune face) ;
+      - le rang d'entrejambe suit le dessous de x = 0, plus bas au centre (couture d'entrejambe) ;
+      - les rangs sont inclinés (z au milieu, z au dehors) comme le pli de l'aine."""
+    n, jb = ej["segments"], ej["colonne_milieu"]
+    jf, q = n - jb, n // 4
+    sommets, rangs, ts = [], [], []
+
+    def poser(p):
+        sommets.append(p)
+        return len(sommets) - 1
+
+    def hauteur(rg, xp):
+        return rg[0] + (rg[1] - rg[0]) * min(1.0, max(0.0, xp / (x + rayon(0.0))))
+
+    def haut(rg, ech, bas=None):
+        """Rang au-dessus de l'entrejambe ; bas : z du milieu de l'arche (rang d'entrejambe)."""
+        r = [None] * n
+        t = (z_top - 0.5 * (rg[0] + rg[1])) / lg
+        for j in range(jb, jf + 1):
+            th = 2 * math.pi * j / n + math.pi
+            if q <= j <= n - q:
+                p = surface(th, min(max(t, 0.0), 1.0))
+            else:
+                s = (q - j if j < q else j - (n - q)) / (q - jb)               # 0 : avant / arrière de la jambe, 1 : milieu
+                bord = surface(2 * math.pi * (q if j < q else n - q) / n + math.pi, min(max(t, 0.0), 1.0))
+                p = Vector((x * (1.0 - s), bord.y * (1.0 - ej["creux_milieu"] * s * s), 0.0))
+            p.x, p.y = p.x * ech, p.y * ech
+            p.z = hauteur(rg, p.x)
+            r[j] = poser(p)
+        ar, av = sommets[r[jb]], sommets[r[jf]]
+        for j in list(range(jf + 1, n)) + list(range(jb)):
+            if bas is None:
+                r[j] = r[jf] if j > jf else r[jb]
+            else:
+                s = ((j if j < jb else j - n) + jb) / (2 * jb)                   # 0 devant, 1 derrière
+                a = math.pi * s
+                r[j] = poser(Vector((0.0, av.y + (ar.y - av.y) * 0.5 * (1.0 - math.cos(a)),
+                                     av.z + (bas - av.z) * math.sin(a) ** ej["arche_exposant"])))
+        rangs.append(r)
+        ts.append(t)
+    for z0, z1, ech in ej["rangs_haut"]:
+        haut((z0, z1), ech)
+    z0, z1, zb = ej["rang_entrejambe"]
+    haut((z0, z1), 1.0, zb)
+    i_e = len(rangs) - 1
+    for z0, z1 in ej["rangs_jambe"]:
+        r = []
+        for j in range(n):
+            th = 2 * math.pi * j / n + math.pi
+            p = surface(th, min(1.0, max(0.0, (z_top - 0.5 * (z0 + z1)) / lg)))
+            p.z = hauteur((z0, z1), p.x)
+            r.append(poser(p))
+        rangs.append(r)
+        ts.append((z_top - 0.5 * (z0 + z1)) / lg)
+    for t in ej["ts_bas"]:
+        r = []
+        for j in range(n):
+            th = 2 * math.pi * j / n + math.pi
+            p = surface(th, t)
+            p += Vector((math.cos(th), -math.sin(th), 0.0)) * epaisseur(t)
+            r.append(poser(p))
+        rangs.append(r)
+        ts.append(t)
+    i_f = len(rangs) - 1
+    k, prof = creux
+    c = Vector((x, 0.0, z_top - ts[-1] * lg))
+    for dz in (0.0, prof):
+        rangs.append([poser(Vector((c.x + (sommets[s].x - c.x) * k, sommets[s].y * k, c.z + dz))) for s in rangs[i_f]])
+    rangs.append([poser(c + Z * prof)])
+    axe = Vector((x, 0.0, 0.0))
+    pc = _mailler("jambe_short.L", "jambe_short", "short", sommets, rangs, True, vers=lambda p: p - axe - Z * p.z)
+    # cloison du milieu : jamais exportée, sert aux contrôles (pièce fermée), comme le bouchon de la taille
+    milieu = {s for i in range(i_e + 1) for s in rangs[i] if abs(sommets[s].x) < EPS}
+    garde = [i for i, f in enumerate(pc.f) if not all(s in milieu for s in f)]
+    pc.f, pc.uvp = [pc.f[i] for i in garde], [pc.uvp[i] for i in garde]
+    contour = [rangs[i][jb] for i in range(i_e + 1)] + [rangs[i_e][j] for j in range(jb - 1, -1, -1)] \
+        + [rangs[i_e][j] for j in range(n - 1, jf, -1)] + [rangs[i][jf] for i in range(i_e, -1, -1)]
+    taille = [rangs[0][j] for j in range(jb, jf + 1)]
+    for poly, d in ((contour, -X), (taille, Z)):
+        nrm = Vector((0.0, 0.0, 0.0))
+        for a, b in zip(poly, poly[1:] + poly[:1]):
+            nrm += sommets[a].cross(sommets[b])
+        pc.bouchons.append(tuple(poly if nrm.dot(d) > 0 else reversed(poly)))
+    pc.soude = milieu
+    pc.ferme = True
+    # dessous de la pièce : le fond du bas ouvert doit regarder vers le sol
+    pc.carte = {"relief": _relief_short, "b": (ej["rang_uv"], i_f), "t": ts + [ts[-1]] * 3, "infos": {"phase": 180.0}}
+    pc.rangs = {"entrejambe": i_e, "ourlet": i_f, "milieu": (jb, jf)}
+    return pc
+
+
+def _poches(d, x, surface, pc):
+    """Poche et rabat posés sur la jambe du short ; côté droit en miroir."""
     gauche = [pc]
     axe = Vector((x, 0.0, 0.0))
 
@@ -1057,7 +1170,7 @@ def short_fini(pr):
         pl.carte = {"relief": _relief_plaque, "b": (0, nv + 2), "t": [k_ / (nv + 2) for k_ in range(nv + 3)],
                     "infos": {"grille": (nu, nv), "couture": q["couture"]}}
         gauche.append(pl)
-    return res + gauche + _miroir(gauche)
+    return gauche + _miroir(gauche)
 
 
 class Chausson:
@@ -1112,7 +1225,10 @@ def jambes_fini(pr):
     def rayon(z):
         return _interp_lisse(c["rayons"], (z - z0) / (z1 - z0), 1) * W
     dj = details()["jambe"]
-    zs = sorted(set([z0 + (z1 - z0) * k / dj["pas"] for k in range(dj["pas"] + 1)] + [pr.genou, pr.cheville]))
+    if dj.get("anneaux"):                                      # A07 : anneaux resserrés autour du genou
+        zs = sorted([z0, z1, pr.cheville] + [pr.genou + dz for dz in dj["anneaux"]])
+    else:
+        zs = sorted(set([z0 + (z1 - z0) * k / dj["pas"] for k in range(dj["pas"] + 1)] + [pr.genou, pr.cheville]))
     g = [_piece("jambe.L", "jambe", "peau", loft([_anneau_z(x, z, rayon(z), rayon(z)) for z in zs],
                                                  dj["segments"], 2.0, *_arrondis("jambe", rayon(z0), rayon(z1))))]
     e = c["chaussette_ep"] * L
@@ -1405,7 +1521,7 @@ def emboitements():
 
 
 def _bvh(pc):
-    return BVHTree.FromPolygons([tuple(p) for p in pc.v], pc.f)
+    return BVHTree.FromPolygons([tuple(p) for p in pc.v], pc.f + pc.bouchons)
 
 
 def _enferme(arbre, p):
@@ -1673,8 +1789,10 @@ def materiau_fini(nom, v, image=None, uv="UVMap"):
     return m
 
 
-def noeuds_finis(pieces, col, image, racine):
-    """Un objet maillé par groupe rigide (details.noeuds), plusieurs matériaux, UV et ombrage lisse, à l'origine du
+def noeuds_finis(pieces, col, image, racine, sommets=None):
+    """A07 : `sommets` (dict) reçoit {clé: [((pièce, i), sommet du maillage), …]} ; les sommets `soude` de deux pièces
+    au même endroit (milieu du short) n'en font qu'un, pour un ombrage continu.
+    Un objet maillé par groupe rigide (details.noeuds), plusieurs matériaux, UV et ombrage lisse, à l'origine du
     personnage. La carte de normales n'est branchée que sur les matériaux dont une pièce a du relief."""
     import bpy
     avec = {pc.mat for pc in pieces if pc.carte is not None}
@@ -1682,14 +1800,26 @@ def noeuds_finis(pieces, col, image, racine):
     res = {}
     for cle, lot in groupes(pieces).items():
         v, f, uv, im, noms = [], [], [], [], []
+        soudes, place = {}, []
         for pc in lot:
-            base = len(v)
-            v += [tuple(p) for p in pc.v]
-            f += [tuple(s + base for s in fa) for fa in pc.f]
+            num = []
+            for i, p in enumerate(pc.v):
+                cle_s = tuple(round(c, 6) + 0.0 for c in p) if i in pc.soude else None
+                if cle_s not in soudes:
+                    if cle_s is not None:
+                        soudes[cle_s] = len(v)
+                    num.append(len(v))
+                    v.append(tuple(p))
+                else:
+                    num.append(soudes[cle_s])
+                place.append(((pc.nom, i), num[-1]))
+            f += [tuple(num[s] for s in fa) for fa in pc.f]
             uv += pc.uv
             if pc.mat not in noms:
                 noms.append(pc.mat)
             im += [noms.index(pc.mat)] * len(pc.f)
+        if sommets is not None:
+            sommets[cle] = place
         me = bpy.data.meshes.new(f"personnage__{cle}")
         me.from_pydata(v, [], f)
         if me.validate():

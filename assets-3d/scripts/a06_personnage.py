@@ -1,6 +1,9 @@
 """A06 — personnage fini : variante retenue (V2) détaillée, triangles répartis, carte de normales 512², export de
 personnage.glb SANS squelette (A07) ni animation (A08).
 
+Depuis A07, ce script est retiré de la chaîne : a07_personnage.py importe ses fonctions et exporte personnage.glb ;
+apercus/a06/ est une archive figée.
+
 Tout vient du bloc `personnage` de maison.json (dont `details`), lu par lib/personnage.py. Les valeurs d'A05 restent
 dans `personnage.figees_avant_a06` : a05_personnage les relit et garde ses sorties.
 
@@ -150,7 +153,7 @@ def importer(chemin, collection):
     col = outils.collection(collection)
     avant = set(bpy.data.objects)
     bpy.context.view_layer.active_layer_collection = bpy.context.view_layer.layer_collection.children[collection]
-    bpy.ops.import_scene.gltf(filepath=chemin)
+    bpy.ops.import_scene.gltf(filepath=chemin, disable_bone_shape=True)
     bpy.context.view_layer.active_layer_collection = bpy.context.view_layer.layer_collection
     bpy.context.view_layer.update()
     return [o for o in bpy.data.objects if o not in avant]
@@ -382,6 +385,13 @@ def relecture_et_apercus():
 # ====================================================================== principal
 
 def main():
+    # A07 : même usage que a03_salon.py, remplacé par a04_salon.py
+    print("ERREUR a06_personnage.py est retiré de la chaîne depuis A07 (module importé par a07_personnage.py) : "
+          "lancer a07_personnage.py")
+    raise SystemExit(1)
+
+
+def main_a06():
     print(f"[a06] Blender {bpy.app.version_string} · maison.json version {maison.version()} · étape "
           f"{personnage.details()['etape']} · variante {personnage.config()['variante_retenue']}")
     if "--relire" in sys.argv:

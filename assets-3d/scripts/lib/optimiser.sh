@@ -6,6 +6,8 @@
 # Option --ktx2 (DÉSACTIVÉE par défaut, jamais lancée en A00 : KTX-Software n'est pas installé) : textures en
 # KTX2 (ETC1S pour la couleur, UASTC pour normale, rugosité/AO), branche reprise de c09.sh, NON TESTÉE.
 #
+# Option --sans-perte (A07, personnage seulement) : textures en WebP sans perte.
+#
 # Usage, depuis la racine du dépôt :
 #   bash assets-3d/scripts/lib/optimiser.sh <brut.glb> <sortie.glb> [--ktx2]
 # Journal : <sortie>.log à côté du fichier intermédiaire (dossier controle/ conseillé par l'appelant via JOURNAL).
@@ -20,7 +22,7 @@ GARDER=(--flatten false --join false --instance false --palette false --simplify
 
 brut="${1:?usage : optimiser.sh <brut.glb> <sortie.glb> [--ktx2]}"
 sortie="${2:?usage : optimiser.sh <brut.glb> <sortie.glb> [--ktx2]}"
-ktx2="${3:-}"
+ktx2="${3:-}"   # "", --ktx2 ou --sans-perte
 JOURNAL="${JOURNAL:-assets-3d/controle}"
 nom="$(basename "$sortie" .glb)"
 mkdir -p "$JOURNAL"
@@ -39,6 +41,12 @@ if [[ "$ktx2" == "--ktx2" ]]; then
          --slots "{normalTexture,metallicRoughnessTexture,occlusionTexture}" --level 2 --rdo 1 --zstd 18 >> "$log" 2>&1 \
     || { cat "$log" >&2; echo "ERREUR optimize ktx2 $nom" >&2; exit 1; }
   rm -f "$tmp".0.glb "$tmp".1.glb
+elif [[ "$ktx2" == "--sans-perte" ]]; then
+  # A07 : textures en WebP SANS PERTE (carte de normales du personnage) ; le reste comme d'habitude
+  "${GT[@]}" optimize "$brut" "$tmp.0.glb" --compress false --texture-compress false --texture-size 1024 "${GARDER[@]}" >> "$log" 2>&1 \
+    && "${GT[@]}" webp "$tmp.0.glb" "$tmp" --lossless true >> "$log" 2>&1 \
+    || { cat "$log" >&2; echo "ERREUR optimize webp sans perte $nom" >&2; exit 1; }
+  rm -f "$tmp".0.glb
 elif [[ -z "$ktx2" ]]; then
   "${GT[@]}" optimize "$brut" "$tmp" --compress false --texture-compress webp --texture-size 1024 "${GARDER[@]}" \
       >> "$log" 2>&1 || { cat "$log" >&2; echo "ERREUR optimize webp $nom" >&2; exit 1; }

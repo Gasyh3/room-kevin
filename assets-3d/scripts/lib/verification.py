@@ -116,6 +116,16 @@ def convention_pentes(normale, hauteur, part=0.03):
     return cr, cg, conv
 
 
+def correlation_ilots(normale, hauteur, masque):
+    """Corrélations de R avec −∂h/∂u et de V avec −∂h/∂v, sur les pixels du masque (A07)."""
+    import numpy as np
+    hh = hauteur[:, :, 0]
+    # même sens que convention_pentes : lire_pixels donne la ligne 0 en bas
+    dhdu = (np.roll(hh, -1, axis=1) - np.roll(hh, 1, axis=1)) / 2
+    dhdv = (np.roll(hh, -1, axis=0) - np.roll(hh, 1, axis=0)) / 2
+    return [float(np.corrcoef(normale[:, :, c][masque], -d[masque])[0, 1]) for c, d in ((0, dhdu), (1, dhdv))]
+
+
 def erreur(msg):
     print(f"ERREUR {msg}")
     erreurs.append(msg)
@@ -176,9 +186,9 @@ def source_texture(tex):
     return tex.get("source"), None
 
 
-def reimporter(chemin):
+def reimporter(chemin, **options):
     bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=True)
-    bpy.ops.import_scene.gltf(filepath=chemin)
+    bpy.ops.import_scene.gltf(filepath=chemin, **options)
     dg = bpy.context.evaluated_depsgraph_get()
     res = {}
     for o in bpy.context.scene.objects:
@@ -909,6 +919,16 @@ def controler_materiaux(g, binaire, a):
                 ph = pbr.lire_pixels(ih)
                 cr, cg, conv = pbr.convention_normale(px, ph)
                 print(f"NORMALE {info['nom']} : corrélation R {cr:+.2f} G {cg:+.2f} avec −∂h/∂u, −∂h/∂v -> {conv}")
+                ilots = hauteur.replace("_hauteur.png", "_ilots.png")
+                if os.path.exists(ilots):                # A07 : hors des sauts de hauteur d'un îlot UV à l'autre
+                    ii = bpy.data.images.load(ilots, check_existing=False)
+                    ii.colorspace_settings.name = "Non-Color"
+                    ci = correlation_ilots(px, ph, pbr.lire_pixels(ii)[:, :, 0] > 0.5)
+                    seuil = maison.donnees()["personnage"]["details"]["budget"]["correlation_normale"]
+                    print(f"NORMALE {info['nom']} : à l'intérieur des îlots UV : R {ci[0]:+.3f} V {ci[1]:+.3f} / {seuil} "
+                          f"(la corrélation sur toute l'image compte aussi les sauts entre îlots, qui ne sont pas du relief)")
+                    if min(ci) < seuil:
+                        erreur(f"normale {info['nom']} : corrélation {ci} < {seuil}")
                 if conv != "OpenGL":
                     pr_, pg_, conv = convention_pentes(px, ph)
                     print(f"NORMALE {info['nom']} : sur les 3 % de pentes les plus fortes : R {pr_:+.2f} G "
@@ -963,7 +983,7 @@ def memoire_geometrie(g):
     """Octets des sommets et des index une fois sur la carte graphique (attributs entrelacés ou non, alignés sur
     4 octets ; meshopt décompressé)."""
     taille = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
-    nombre = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+    nombre = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
     index = {p["indices"] for m in g["meshes"] for p in m["primitives"] if "indices" in p}
     total = 0
     for i, ac in enumerate(g["accessors"]):
@@ -989,20 +1009,50 @@ def memoire_textures(g, binaire):
     return total
 
 
+def controler_skin(g, etiquette, os_attendus, attaches):
+    """A07 : un seul skin, porté par personnage__corps seul ; os attendus, sous os_racine ; tête et mains rigides, enfants
+    de leur os ; 4 influences au plus (un seul jeu JOINTS_0 / WEIGHTS_0)."""
+    noms = [n.get("name") for n in g["nodes"]]
+    parent = {c: i for i, n in enumerate(g["nodes"]) for c in n.get("children", [])}
+    skins = g.get("skins", [])
+    pb = []
+    if len(skins) != 1:
+        pb.append(f"{len(skins)} skins")
+    elif sorted(noms[j] for j in skins[0]["joints"]) != sorted(os_attendus):
+        pb.append(f"os {[noms[j] for j in skins[0]['joints']]}")
+    if [n["name"] for n in g["nodes"] if "skin" in n] != ["personnage__corps"]:
+        pb.append("skin ailleurs que sur personnage__corps")
+    if noms[parent[noms.index("os_racine")]] != "personnage__racine":
+        pb.append("os_racine hors de personnage__racine")
+    for cle, os_ in attaches.items():
+        n = g["nodes"][noms.index(f"personnage__{cle}")]
+        if noms[parent[noms.index(f"personnage__{cle}")]] != os_ or any("JOINTS_0" in p["attributes"] for p in g["meshes"][n["mesh"]]["primitives"]):
+            pb.append(f"personnage__{cle} n'est pas un nœud rigide de {os_}")
+    for p in g["meshes"][g["nodes"][noms.index("personnage__corps")]["mesh"]]["primitives"]:
+        if "JOINTS_0" not in p["attributes"] or "WEIGHTS_0" not in p["attributes"] or "JOINTS_1" in p["attributes"]:
+            pb.append("attributs de poids")
+    if pb:
+        erreur(f"squelette ({etiquette}) : {' ; '.join(pb)}")
+    else:
+        ok(f"squelette ({etiquette}) : 1 skin, {len(skins[0]['joints'])} os, tête et mains rigides sur leur os")
+
+
 def verifier_personnage(a, g, gb, binaire):
-    """A06 : contrat de personnage.glb (CONVENTIONS §13), à la place du contrat des pièces : nœuds, extras, ni
-    squelette ni morph target ni animation, une seule texture (normales 512² au plus, OpenGL), triangles, mémoire du
+    """A06, A07 : contrat de personnage.glb (CONVENTIONS §13), à la place du contrat des pièces : nœuds, extras, UN
+    squelette (skin unique, os attendus, poids) mais ni morph target ni animation, une seule texture (normales 512² au plus, OpenGL), triangles, mémoire du
     personnage seul et de la scène salon + personnage, réimport du brut et de l'optimisé."""
     import personnage
     cf, d = personnage.config(), personnage.details()
     b = d["budget"]
     noms = [n.get("name") for n in g["nodes"]]
     attendus = ["personnage__racine"] + [f"personnage__{k}" for k in d["noeuds"] if k != "description"]
+    import squelette
+    os_attendus = ["os_racine", *squelette.noms_os().values(), *squelette.intermediaires()]
     racines = g["scenes"][g.get("scene", 0)]["nodes"]
-    if sorted(noms) != sorted(attendus) or [noms[i] for i in racines] != ["personnage__racine"]:
+    if sorted(noms) != sorted(attendus + os_attendus) or [noms[i] for i in racines] != ["personnage__racine"]:
         erreur(f"nœuds {noms} (attendu {attendus})")
     else:
-        ok(f"nœuds {', '.join(noms)}")
+        ok(f"nœuds {', '.join(attendus)} et {len(os_attendus)} os")
     ex = g["nodes"][racines[0]].get("extras", {})
     voulu = {"personnage": True, "variante": cf["variante_retenue"], "etape": d["etape"], "maison_version": maison.version(),
              "hauteur_m": cf["variantes"][cf["variante_retenue"]]["hauteur"]}
@@ -1012,10 +1062,12 @@ def verifier_personnage(a, g, gb, binaire):
         ok(f"extras de la racine {voulu}")
     if any(k in g["nodes"][racines[0]] for k in ("translation", "rotation", "scale", "matrix")):
         erreur("racine : transformation (identité attendue : origine entre les pieds, au sol)")
-    if g.get("skins") or g.get("animations") or any("targets" in p for m in g["meshes"] for p in m["primitives"]):
-        erreur("squelette, animation ou morph target (aucun attendu en A06)")
+    if g.get("animations") or any("targets" in p for m in g["meshes"] for p in m["primitives"]):
+        erreur("animation ou morph target (aucun attendu avant A08)")
     else:
-        ok("ni squelette, ni animation, ni morph target")
+        ok("ni animation, ni morph target")
+    controler_skin(g, "optimisé", os_attendus, squelette.attaches())
+    controler_skin(gb, "brut", os_attendus, squelette.attaches())
     mem_t, tailles, _ = controler_materiaux(g, binaire, a)
     if any(max(t) > d["textures"]["normale_px"] for t in tailles.values()) or len(tailles) != 1:
         erreur(f"textures {tailles} (une seule, {d['textures']['normale_px']}² au plus)")
@@ -1044,7 +1096,7 @@ def verifier_personnage(a, g, gb, binaire):
           f"{scene:.2f} Mo / {b['memoire_scene_mo']:g} Mo")
     if scene > b["memoire_scene_mo"]:
         erreur(f"mémoire de la scène {scene:.2f} Mo > {b['memoire_scene_mo']:g}")
-    rb, ro = reimporter(os.path.abspath(a["brut"])), reimporter(os.path.abspath(a["glb"]))
+    rb, ro = (reimporter(os.path.abspath(a[k]), disable_bone_shape=True) for k in ("brut", "glb"))
     if set(rb) != set(ro) or any(rb[n]["triangles"] != ro[n]["triangles"] for n in rb if n in ro):
         erreur("réimport : objets ou triangles différents entre le brut et l'optimisé")
     ec = max(abs(rb[n]["boite"][k][i] - ro[n]["boite"][k][i]) for n in rb if rb[n]["boite"] for k in (0, 1) for i in range(3))

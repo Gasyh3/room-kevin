@@ -2,6 +2,32 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-22 — A07 : squelette, poids et poses du personnage, entrejambe du short
+
+**Résumé** : `a07_personnage.py` remplace `a06_personnage.py` dans la chaîne. Short d'un seul tenant (plus de V du bassin),
+squelette de 29 os tiré de Rigify et recopié dans une armature d'export, poids par règles, sept poses en angles dans
+`maison.json`, `personnage.glb` skinné sans animation. Carte de normales en WebP sans perte. Nouveaux modules
+`lib/squelette.py` et `lib/controles_pose.py`. `apercus/a06/` est figé. CONVENTIONS §13.
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` puis sans option ; preuves dans `docs/rapports/A07.md`.
+Empreinte de géométrie de V2 : `feccd79618115e77` (6 408 sommets, 71 pièces).
+
+**Mesures** : **12 268 triangles** / 12 500, 12 appels de dessin, 1 skin, GLB 199 688 o (brut 603 080 o), **1,62 Mo** / 3, scène
+59,99 Mo / 64. Relecture : toutes les poses à 0,058 mm au plus de la source. Pénétration visible 4,31 mm au plus
+hors de l'épaule (manche dans le sweat : jusqu'à 45 mm, emboîtement voulu). Section :
+coude −9 %, hanche −15 %, genou −5 %. Corrélation normale / hauteur dans les îlots : R 0,930, V 0,956.
+
+**Décision de Kévin** : lecture au fauteuil en `assis_allonge` ; `assis_bord` sert de passage pour s'asseoir.
+Manga pris dans la série haute (`manga_haut`). Point devant la bibliothèque accepté : (−2,309 ; 2,75), à ajouter au salon avant A08.
+
+**Écarts** : pieds à 26 cm du sol dans `assis_bord` ; épaule simple (manche qui tourne dans le sweat) ; à la caméra du salon, la tête
+cache la main de `manga_bas`.
+
+**Leçons** : (1) un os intermédiaire à demi-rotation garde le volume d'un pli bien mieux qu'un fondu plus large ; (2) mettre la
+torsion du bras à l'épaule, jamais au coude ni au poignet ; (3) des sommets soudés entre deux côtés doivent avoir les mêmes
+poids des deux côtés ; (4) corréler une carte de normales à sa hauteur seulement à l'intérieur des îlots UV ; (5) `quantize()`
+copie le skin et laisse l'original : retirer les skins orphelins.
+
 ## 2026-12-22 — A06 : personnage fini (V2), carte de normales, premier personnage.glb
 
 **Résumé** : V2 finie par script (`a06_personnage.py`, `lib/personnage.py`, bloc `personnage.details`) : bonnet plus
