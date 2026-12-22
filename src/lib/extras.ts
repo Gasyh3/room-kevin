@@ -24,6 +24,10 @@ export interface ExtrasCamera {
   ortho_hauteur: number;
 }
 
+export interface ExtrasZone {
+  cible: string;
+}
+
 export interface ExtrasLumiere {
   type: string;
   couleur: string;

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { CLIPS } from "../outils/reference";
+import { FACTEUR_MARCHE } from "../../src/lib/clips";
+import { CLIPS, extrasPersonnage, lireGlb, noeudGlb, poser } from "../outils/reference";
 import { ouvrir } from "../outils/page";
 
 test("accueil : sept clips, aucune erreur, aucune violation de CSP, aucune requête externe", async ({
@@ -43,6 +44,56 @@ test("la vitesse change ensemble l'avancée et la cadence de la marche", async (
   expect(metres / secondes).toBeGreaterThan(0.9);
   expect(metres / secondes).toBeLessThan(1.2);
 });
+
+for (const clip of ["marche", "marche_manga"]) {
+  test(`${clip} : 1,3 fois la vitesse des extras par défaut, pieds sans glissement`, async ({ page }) => {
+    const [personnage, salon] = await Promise.all([lireGlb("personnage"), lireGlb("salon")]);
+    const { vitesse_m_s, duree_s, manga } = extrasPersonnage(personnage).animations[clip]!;
+    const depart = noeudGlb(salon, "salon__wp_apparition").getTranslation();
+    const { problemes } = await ouvrir(page, `/?clip=${clip}`);
+    expect(await page.evaluate(() => window.__room!.vitesse)).toBe(FACTEUR_MARCHE);
+
+    // Relevés pendant la marche en direct : instant réel, place et pieds.
+    const releves = await page.evaluate(async () => {
+      const room = window.__room!;
+      const image = () => new Promise<number>((ok) => requestAnimationFrame(ok));
+      room.figer(0);
+      room.figer(null);
+      await image();
+      const liste = [];
+      const debut = await image();
+      let t = debut;
+      while (t - debut < 2500) {
+        const { racine, os } = room.mesurer();
+        liste.push({ t: t / 1000, position: racine.position, pieds: [os.os_pied_L!, os.os_pied_R!] });
+        t = await image();
+      }
+      return liste;
+    });
+    const parcouru = (r: (typeof releves)[number]) =>
+      Math.hypot(r.position[0] - depart[0], r.position[2] - depart[2]);
+    const [premier, dernier] = [releves[0]!, releves.at(-1)!];
+    const vitesse = (parcouru(dernier) - parcouru(premier)) / (dernier.t - premier.t);
+
+    // La pose affichée est celle du GLB à l'instant « distance / vitesse des extras » : le pied d'appui recule donc
+    // autant que le personnage avance, à n'importe quelle allure (contrôle de glissement d'A08).
+    let pire = 0;
+    for (const r of releves.filter((_, i) => i % 5 === 0)) {
+      const instant = (parcouru(r) / vitesse_m_s!) % duree_s;
+      const { os } = poser(personnage, clip, instant, Object.keys(manga ?? {}));
+      [os.os_pied_L!, os.os_pied_R!].forEach((attendu, i) => {
+        pire = Math.max(pire, Math.hypot(...attendu.map((x, k) => x - r.pieds[i]![k]!)));
+      });
+    }
+    console.log(
+      `${clip} : ${vitesse.toFixed(3)} m/s, soit ${(vitesse / vitesse_m_s!).toFixed(3)} fois les extras · ${releves.length} relevés · écart des pieds ${(pire * 1000).toFixed(4)} mm`,
+    );
+    expect(vitesse / vitesse_m_s!).toBeGreaterThan(1.2);
+    expect(vitesse / vitesse_m_s!).toBeLessThan(1.4);
+    expect(pire).toBeLessThan(1e-4);
+    expect(problemes).toEqual([]);
+  });
+}
 
 test("les modèles sont servis pour un an, immuables", async ({ page, request }) => {
   const urls: string[] = [];

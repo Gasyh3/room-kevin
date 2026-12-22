@@ -16,10 +16,20 @@ import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUnifo
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import urls from "@/genere/modeles.json";
 import { JOUR } from "./ambiance";
-import { type ExtrasCamera, type ExtrasLumiere, type ExtrasPersonnage, lireExtras } from "./extras";
+import {
+  type ExtrasCamera,
+  type ExtrasLumiere,
+  type ExtrasPersonnage,
+  type ExtrasZone,
+  lireExtras,
+} from "./extras";
+import type { SceneDisponible } from "./scenes";
+import { ordonner, type Zone } from "./vues";
 
 export interface Salon {
   scene: Object3D;
+  /** Zones de clic (`cliquable`), dans l'ordre de la navigation. */
+  zones: Zone[];
   /** Lumières décrites par les nœuds `salon__lumiere_*`. */
   lumieres: Group;
   camera: { cible: Object3D; vers: Vector3; distance: number; orthoHauteur: number };
@@ -76,12 +86,22 @@ function creerLumiere(repere: Object3D): RectAreaLight {
   return lumiere;
 }
 
-function preparerSalon(scene: Object3D): Salon {
+function lireZone(objet: Object3D): Zone {
+  const { cible } = lireExtras<ExtrasZone>(objet, ["cible"]);
+  const { min, max } = new Box3().setFromObject(objet);
+  return { cible, boite: { min: min.toArray(), max: max.toArray() } };
+}
+
+function preparerSalon(scene: Object3D, nom: SceneDisponible): Salon {
   scene.updateMatrixWorld(true);
   const lumieres = new Group();
+  const zones: Zone[] = [];
   scene.traverse((o) => {
-    if (o.userData.cliquable) o.visible = false;
-    if (o.name.startsWith("salon__lumiere_")) lumieres.add(creerLumiere(o));
+    if (o.userData.cliquable) {
+      o.visible = false;
+      zones.push(lireZone(o));
+    }
+    if (o.name.startsWith(`${nom}__lumiere_`)) lumieres.add(creerLumiere(o));
     if ((o as Mesh).isMesh) {
       o.castShadow = true;
       o.receiveShadow = true;
@@ -104,7 +124,7 @@ function preparerSalon(scene: Object3D): Salon {
     }
   });
 
-  const cible = noeud(scene, "salon__camera_cible");
+  const cible = noeud(scene, `${nom}__camera_cible`);
   const e = lireExtras<ExtrasCamera>(cible, ["azimut_deg", "elevation_deg", "ortho_hauteur"]);
   const vers = new Vector3().setFromSphericalCoords(
     1,
@@ -117,6 +137,7 @@ function preparerSalon(scene: Object3D): Salon {
   const rayon = max.sub(cible.position).max(min.sub(cible.position).negate()).length();
   return {
     scene,
+    zones: ordonner(zones),
     lumieres,
     camera: { cible, vers, distance: JOUR.brouillard.pres - rayon, orthoHauteur: e.ortho_hauteur },
   };
@@ -136,15 +157,17 @@ function preparerPersonnage(scene: Object3D, clips: AnimationClip[]): Personnage
   return { support, extras, clips };
 }
 
-export async function chargerModeles(): Promise<{ salon: Salon; personnage: Personnage }> {
+export async function chargerModeles(
+  scene: SceneDisponible,
+): Promise<{ salon: Salon; personnage: Personnage }> {
   RectAreaLightUniformsLib.init();
   const chargeur = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [salon, personnage] = await Promise.all([
-    chargeur.loadAsync(urls.salon),
+    chargeur.loadAsync(urls[scene]),
     chargeur.loadAsync(urls.personnage),
   ]);
   return {
-    salon: preparerSalon(salon.scene),
+    salon: preparerSalon(salon.scene, scene),
     personnage: preparerPersonnage(personnage.scene, personnage.animations),
   };
 }

@@ -113,7 +113,9 @@ export function poser(doc: Document, clip: string, t: number, mangasVisibles: st
   const position = (nom: string) =>
     new Vector3().setFromMatrixPosition(matrice(noeudGlb(doc, nom))).toArray() as Triplet;
   return {
-    os: { os_main_R: position("os_main_R"), os_tete: position("os_tete") },
+    os: Object.fromEntries(
+      ["os_main_R", "os_tete", "os_pied_L", "os_pied_R"].map((nom) => [nom, position(nom)]),
+    ),
     boite: { min: boite.min.toArray() as Triplet, max: boite.max.toArray() as Triplet },
   };
 }

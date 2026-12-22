@@ -1,5 +1,7 @@
-import type { Camera, Scene, WebGLRenderer } from "three";
+import { type Camera, type Scene, Vector3, type WebGLRenderer } from "three";
+import type { Point } from "./extras";
 import type { Lecteur, Mesures } from "./lecteur";
+import { useNavigation } from "./navigation";
 
 interface Compte {
   avecOmbres: number;
@@ -12,11 +14,19 @@ export interface Room {
   clip: string;
   vitesse: number;
   clips: string[];
+  /** Vue courante : `ensemble` ou la cible d'une zone. Change dès la demande. */
+  readonly vue: string;
+  /** Vues possibles, dans l'ordre de la navigation, sans l'ensemble. */
+  readonly cibles: string[];
+  /** Vrai pendant le mouvement de la caméra ; faux une fois arrivée sur `vue`. */
+  readonly enTransition: boolean;
   /** Relevés une fois, à l'affichage. */
   appels: Compte;
   triangles: Compte;
   figer: (temps: number | null) => void;
   mesurer: () => Mesures;
+  /** Place d'un point de la scène à l'écran, de −1 à 1. */
+  projeter: (point: Point) => Point;
 }
 
 declare global {
@@ -52,6 +62,15 @@ export function publierRoom(
     pret: true,
     ...lecteur.parametres,
     clips,
+    get vue() {
+      return useNavigation.getState().vue;
+    },
+    get cibles() {
+      return useNavigation.getState().cibles;
+    },
+    get enTransition() {
+      return useNavigation.getState().enTransition;
+    },
     ...compter(gl, scene, camera),
     // Image figée : une seule image redessinée, puis la boucle de rendu s'arrête.
     figer(temps) {
@@ -59,5 +78,6 @@ export function publierRoom(
       boucler(temps === null);
     },
     mesurer: () => lecteur.mesurer(camera),
+    projeter: (point) => new Vector3(...point).project(camera).toArray(),
   };
 }

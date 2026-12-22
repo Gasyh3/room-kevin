@@ -1,5 +1,11 @@
 import type { Point } from "./extras";
 
+/**
+ * Allure de marche choisie par Kévin (P02), en multiple de `vitesse_m_s` des extras. Il s'applique au temps du clip,
+ * dont on déduit aussi la distance : la cadence et l'avancée changent ensemble, les pieds ne glissent pas.
+ */
+export const FACTEUR_MARCHE = 1.3;
+
 /** Instant à lire dans le clip après `ecoule` secondes, clip rejoué en boucle. La dernière image reste lisible. */
 export function tempsDansClip(ecoule: number, duree: number): number {
   return ecoule <= duree ? ecoule : ecoule % duree;

@@ -6,7 +6,7 @@ import type { Parametres } from "./parametres";
 
 const APPARITION = "salon__wp_apparition";
 const BIBLIOTHEQUE = "salon__wp_bibliotheque";
-const OS_MESURES = ["os_main_R", "os_tete"];
+const OS_MESURES = ["os_main_R", "os_tete", "os_pied_L", "os_pied_R"];
 
 export interface Mesures {
   racine: { position: Point; rotationYDeg: number };

@@ -2,14 +2,18 @@
 
 import { OrthographicCamera } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useRef, useState } from "react";
-import { AgXToneMapping, SRGBColorSpace, Vector3 } from "three";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AgXToneMapping, type OrthographicCamera as CameraOrtho, SRGBColorSpace, Vector3 } from "three";
 import { JOUR, OMBRES } from "@/lib/ambiance";
-import { hauteurVisible } from "@/lib/cadrage";
+import { type Cadre, cadrerBoite, hauteurVisible } from "@/lib/cadrage";
 import { Lecteur } from "@/lib/lecteur";
 import { chargerModeles, type Personnage, type Salon } from "@/lib/modeles";
-import { lireParametres } from "@/lib/parametres";
+import { useNavigation } from "@/lib/navigation";
+import { lireParametres, lireVue } from "@/lib/parametres";
 import { publierRoom } from "@/lib/room";
+import { SCENE_DEPART } from "@/lib/scenes";
+import { Trajet } from "@/lib/trajet";
+import { Barre } from "./Barre";
 import { Message } from "./Message";
 
 interface Contenu {
@@ -25,27 +29,65 @@ function webglDisponible(): boolean {
 }
 
 async function preparer(): Promise<Contenu> {
-  const { salon, personnage } = await chargerModeles();
+  const { salon, personnage } = await chargerModeles(SCENE_DEPART);
   const noms = personnage.clips.map((c) => c.name);
-  const lecteur = new Lecteur(personnage, salon, lireParametres(window.location.search, noms));
+  const marches = noms.filter((n) => personnage.extras.animations[n]?.vitesse_m_s !== undefined);
+  const lecteur = new Lecteur(personnage, salon, lireParametres(window.location.search, noms, marches));
   return { salon, personnage, lecteur };
 }
 
+const mouvementReduit = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Caméra orthographique, d'azimut et d'élévation fixes : seuls changent le point visé et la hauteur visible. */
 function Camera({ salon }: { salon: Salon }) {
-  const taille = useThree((s) => s.size);
-  const { cible, vers, distance, orthoHauteur } = salon.camera;
-  // Le cadre de la caméra mesure l'écran en pixels : le zoom est le nombre de pixels par mètre.
-  const zoom = taille.height / hauteurVisible(orthoHauteur, taille.width, taille.height);
-  return (
-    <OrthographicCamera
-      makeDefault
-      position={vers.clone().multiplyScalar(distance).add(cible.position)}
-      zoom={zoom}
-      near={0.1}
-      far={JOUR.brouillard.loin}
-      onUpdate={(camera) => camera.lookAt(cible.position)}
-    />
+  const camera = useRef<CameraOrtho>(null);
+  const trajet = useRef<Trajet>(null);
+  const invalidate = useThree((s) => s.invalidate);
+  const { width, height } = useThree((s) => s.size);
+  const vue = useNavigation((s) => s.vue);
+  const barre = useNavigation((s) => s.barre);
+  // Vue déjà cadrée : la même vue, sur un autre format d'écran, se recadre sans mouvement.
+  const vueCadree = useRef(vue);
+
+  const appliquer = useCallback(
+    ({ centre, hauteur }: Cadre) => {
+      if (!camera.current) return;
+      const { cible, vers, distance } = salon.camera;
+      const point = new Vector3(...centre);
+      // La caméra glisse dans un plan fixe : la profondeur de chaque objet, donc le brouillard, ne change pas.
+      const recul = distance + cible.position.clone().sub(point).dot(vers);
+      camera.current.position.copy(point).addScaledVector(vers, recul);
+      camera.current.lookAt(point);
+      // Le cadre de la caméra mesure l'écran en pixels : le zoom est le nombre de pixels par mètre.
+      camera.current.zoom = height / hauteur;
+      camera.current.updateProjectionMatrix();
+    },
+    [salon, height],
   );
+
+  useLayoutEffect(() => {
+    const { cible, vers, orthoHauteur } = salon.camera;
+    const zone = salon.zones.find((z) => z.cible === vue);
+    const cadre = zone
+      ? cadrerBoite(zone.boite, vers.toArray(), { largeur: width, hauteur: height, barre })
+      : { centre: cible.position.toArray(), hauteur: hauteurVisible(orthoHauteur, width, height) };
+    trajet.current ??= new Trajet(cadre);
+    if (vue === vueCadree.current || mouvementReduit()) trajet.current.poser(cadre);
+    else trajet.current.aller(cadre);
+    vueCadree.current = vue;
+    appliquer(trajet.current.cadre);
+    invalidate();
+  }, [salon, vue, barre, width, height, appliquer, invalidate]);
+
+  useFrame((_, delta) => {
+    if (!trajet.current || !useNavigation.getState().enTransition) return;
+    trajet.current.avancer(delta);
+    appliquer(trajet.current.cadre);
+    if (trajet.current.fini) useNavigation.getState().arriver();
+    else invalidate();
+  });
+
+  return <OrthographicCamera ref={camera} makeDefault near={0.1} far={JOUR.brouillard.loin} />;
 }
 
 function Lumieres({ salon }: { salon: Salon }) {
@@ -113,7 +155,10 @@ export default function Scene() {
     preparer().then(
       (c) => {
         lecteur = c.lecteur;
-        if (!abandonne) setContenu(c);
+        if (abandonne) return;
+        const cibles = c.salon.zones.map((z) => z.cible);
+        useNavigation.getState().ouvrir(cibles, lireVue(window.location.search, cibles));
+        setContenu(c);
       },
       (erreur: unknown) => {
         if (abandonne) return;
@@ -160,6 +205,7 @@ export default function Scene() {
           </Canvas>
         </div>
       )}
+      {contenu && <Barre scene={SCENE_DEPART} />}
       {!pret && <Message>Chargement…</Message>}
     </>
   );

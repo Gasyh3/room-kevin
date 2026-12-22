@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { lireParametres } from "@/lib/parametres";
+import { FACTEUR_MARCHE } from "@/lib/clips";
 import { CLIPS } from "../outils/reference";
 
-const lire = (recherche: string) => lireParametres(recherche, CLIPS);
+const MARCHES = ["marche", "marche_manga"];
+const lire = (recherche: string) => lireParametres(recherche, CLIPS, MARCHES);
 
 describe("paramètres d'adresse", () => {
   it("sans paramètre : attente, vitesse 1", () => {
     expect(lire("")).toEqual({ clip: "attente", vitesse: 1 });
   });
   it.each(CLIPS)("clip=%s reconnu", (clip) => {
-    expect(lire(`?clip=${clip}`)).toEqual({ clip, vitesse: 1 });
+    expect(lire(`?clip=${clip}`)).toEqual({ clip, vitesse: MARCHES.includes(clip) ? 1.3 : 1 });
   });
   it.each(["", "danse", "Marche", "constructor"])("clip inconnu « %s » : attente", (clip) => {
     expect(lire(`?clip=${clip}`).clip).toBe("attente");
@@ -27,4 +29,11 @@ describe("paramètres d'adresse", () => {
       expect(lire(`?vitesse=${texte}`).vitesse).toBe(1);
     },
   );
+  it("facteur de marche : 1,3 fois la vitesse des extras", () => {
+    expect(FACTEUR_MARCHE).toBe(1.3);
+  });
+  it.each(MARCHES)("%s : vitesse=1 redonne la vitesse des extras, une valeur inconnue garde 1,3", (clip) => {
+    expect(lire(`?clip=${clip}&vitesse=1`).vitesse).toBe(1);
+    expect(lire(`?clip=${clip}&vitesse=vite`).vitesse).toBe(FACTEUR_MARCHE);
+  });
 });

@@ -19,8 +19,19 @@ npm run dev
 
 Puis ouvrir http://localhost:3010. Pour la version construite : `npm run build`, puis `npm run start` (même port).
 
-Page d'essai des animations : `/?clip=<nom>` avec `attente`, `marche`, `marche_manga`, `prendre_manga`, `asseoir`,
-`lire` ou `se_lever`, et `&vitesse=<0,5 à 2>` pour les marches (avec un point : `&vitesse=1.5`).
+## Naviguer
+
+| Action                              | Effet                                |
+| ----------------------------------- | ------------------------------------ |
+| `‹` et `›`, flèches gauche / droite | zone précédente ou suivante          |
+| « Vue d'ensemble », Échap           | retour à tout le salon               |
+| `/?vue=<cible>`                     | ouvre directement une vue            |
+| `/?clip=<nom>`                      | joue une animation (page d'essai)    |
+| `/?clip=marche&vitesse=<0.5 à 2>`   | règle la marche (avec un point, 1.5) |
+
+- **Vues** : `ensemble`, `guitare`, `jeux_video`, `manga`, `musique`. Elles viennent des zones de clic du modèle.
+- **Clips** : `attente`, `marche`, `marche_manga`, `prendre_manga`, `asseoir`, `lire`, `se_lever`.
+- **Marche** : 1,3 fois la vitesse du modèle par défaut, réglée par `FACTEUR_MARCHE` dans `src/lib/clips.ts`.
 
 ## Tester
 
@@ -30,7 +41,7 @@ Page d'essai des animations : `/?clip=<nom>` avec `attente`, `marche`, `marche_m
 | `npm run typecheck`    | TypeScript strict                                         |
 | `npm run lint`         | ESLint                                                    |
 | `npm run format:check` | Prettier (`npm run format` pour corriger)                 |
-| `npm run captures`     | images dans `docs/captures/p01/` (non versionné)          |
+| `npm run captures`     | images dans `docs/captures/p02/` (non versionné)          |
 
 Playwright a besoin de Chromium : `npx playwright install chromium`, une seule fois.
 
