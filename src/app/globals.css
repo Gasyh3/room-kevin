@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+@theme {
+  /* Même ciel que l'ambiance « jour » (src/lib/ambiance.ts) : pas de saut de couleur au chargement. */
+  --color-ciel: #9fd3f0;
+  --color-encre: #1f2a37;
+}

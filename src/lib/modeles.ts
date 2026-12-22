@@ -1,0 +1,150 @@
+import {
+  type AnimationClip,
+  Box3,
+  Color,
+  FrontSide,
+  Group,
+  MathUtils,
+  type Mesh,
+  type MeshStandardMaterial,
+  type Object3D,
+  RectAreaLight,
+  Vector3,
+} from "three";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import urls from "@/genere/modeles.json";
+import { JOUR } from "./ambiance";
+import { type ExtrasCamera, type ExtrasLumiere, type ExtrasPersonnage, lireExtras } from "./extras";
+
+export interface Salon {
+  scene: Object3D;
+  /** Lumières décrites par les nœuds `salon__lumiere_*`. */
+  lumieres: Group;
+  camera: { cible: Object3D; vers: Vector3; distance: number; orthoHauteur: number };
+}
+
+export interface Personnage {
+  /** Groupe parent : c'est lui que l'application place, jamais les nœuds du GLB. */
+  support: Group;
+  extras: ExtrasPersonnage;
+  clips: AnimationClip[];
+}
+
+export function noeud(scene: Object3D, nom: string): Object3D {
+  const trouve = scene.getObjectByName(nom);
+  if (!trouve) throw new Error(`Nœud absent du modèle : ${nom}`);
+  return trouve;
+}
+
+function maillages(objet: Object3D): Mesh[] {
+  const liste: Mesh[] = [];
+  objet.traverse((o) => {
+    if ((o as Mesh).isMesh) liste.push(o as Mesh);
+  });
+  return liste;
+}
+
+const materiau = (maillage: Mesh) => maillage.material as MeshStandardMaterial;
+
+function facteurJour(extras: { led_intensite: Record<string, number> }, nom: string): number {
+  const facteur = extras.led_intensite[JOUR.nom];
+  if (facteur === undefined) throw new Error(`led_intensite.${JOUR.nom} absent sur ${nom}`);
+  return facteur;
+}
+
+function creerLumiere(repere: Object3D): RectAreaLight {
+  const e = lireExtras<ExtrasLumiere>(repere, [
+    "type",
+    "couleur",
+    "puissance",
+    "largeur_m",
+    "hauteur_m",
+    "led_intensite",
+  ]);
+  if (e.type !== "zone") throw new Error(`Type de lumière non géré sur ${repere.name} : ${e.type}`);
+  const lumiere = new RectAreaLight(
+    new Color(e.couleur),
+    e.puissance * facteurJour(e, repere.name),
+    e.largeur_m,
+    e.hauteur_m,
+  );
+  repere.matrixWorld.decompose(lumiere.position, lumiere.quaternion, lumiere.scale);
+  // Le repère éclaire vers +z, RectAreaLight vers −z.
+  lumiere.rotateY(Math.PI);
+  return lumiere;
+}
+
+function preparerSalon(scene: Object3D): Salon {
+  scene.updateMatrixWorld(true);
+  const lumieres = new Group();
+  scene.traverse((o) => {
+    if (o.userData.cliquable) o.visible = false;
+    if (o.name.startsWith("salon__lumiere_")) lumieres.add(creerLumiere(o));
+    if ((o as Mesh).isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+      materiau(o as Mesh).shadowSide = FrontSide;
+    }
+  });
+  // Après la boucle : ces extras sont sur un nœud qui peut regrouper plusieurs maillages.
+  scene.traverse((o) => {
+    if (o.userData.vitre) {
+      for (const m of maillages(o)) {
+        m.castShadow = false;
+        materiau(m).depthWrite = false;
+      }
+    }
+    if (o.userData.led) {
+      const force = o.userData.intensite as number | undefined;
+      if (force === undefined) return; // repère de lumière, traité plus haut
+      const e = lireExtras<{ led_intensite: Record<string, number> }>(o, ["led_intensite"]);
+      for (const m of maillages(o)) materiau(m).emissiveIntensity = force * facteurJour(e, o.name);
+    }
+  });
+
+  const cible = noeud(scene, "salon__camera_cible");
+  const e = lireExtras<ExtrasCamera>(cible, ["azimut_deg", "elevation_deg", "ortho_hauteur"]);
+  const vers = new Vector3().setFromSphericalCoords(
+    1,
+    MathUtils.degToRad(90 - e.elevation_deg),
+    MathUtils.degToRad(e.azimut_deg),
+  );
+  // Caméra reculée juste assez pour que le salon tienne avant le début du brouillard (sans effet sur la taille :
+  // la caméra est orthographique).
+  const { min, max } = new Box3().setFromObject(scene);
+  const rayon = max.sub(cible.position).max(min.sub(cible.position).negate()).length();
+  return {
+    scene,
+    lumieres,
+    camera: { cible, vers, distance: JOUR.brouillard.pres - rayon, orthoHauteur: e.ortho_hauteur },
+  };
+}
+
+function preparerPersonnage(scene: Object3D, clips: AnimationClip[]): Personnage {
+  const racine = noeud(scene, "personnage__racine");
+  const extras = lireExtras<ExtrasPersonnage>(racine, ["animations", "approche_fauteuil"]);
+  for (const m of maillages(scene)) {
+    m.castShadow = true;
+    m.receiveShadow = true;
+    // Les os déplacent le corps hors du volume calculé au repos (saut vers le fauteuil).
+    m.frustumCulled = false;
+  }
+  const support = new Group();
+  support.add(scene);
+  return { support, extras, clips };
+}
+
+export async function chargerModeles(): Promise<{ salon: Salon; personnage: Personnage }> {
+  RectAreaLightUniformsLib.init();
+  const chargeur = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const [salon, personnage] = await Promise.all([
+    chargeur.loadAsync(urls.salon),
+    chargeur.loadAsync(urls.personnage),
+  ]);
+  return {
+    salon: preparerSalon(salon.scene),
+    personnage: preparerPersonnage(personnage.scene, personnage.animations),
+  };
+}
