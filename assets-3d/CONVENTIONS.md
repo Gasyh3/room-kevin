@@ -13,7 +13,8 @@ salon agrandie à 2,6 × 1,9 m, allège 0,6, 6 carreaux ; bibliothèque poussée
 `a05_personnage.py`, §13), sans export ; **variante V2 retenue**, coiffure remplacée par un bonnet (A05b).
 **A06** (2026-12-22) : modèle fini et matériaux de V2 (`a06_personnage.py`, §13), une carte de normales, premier
 `export/personnage.glb` (sans squelette). **A07** (2026-12-22) : squelette, poids et poses (`a07_personnage.py`,
-`lib/squelette.py`, `lib/controles_pose.py`, §13), short à entrejambe corrigé, `personnage.glb` skinné, sans animation.
+`lib/squelette.py`, `lib/controles_pose.py`, §13), short à entrejambe corrigé, `personnage.glb` skinné, sans animation. **A08** (2026-12-22) : sept animations et le manga tenu
+(`a08_personnage.py`, `lib/animation.py`, `lib/manga.py`, `lib/controles_animation.py`, §13).
 Elles s'appliquent à chaque script `aXX` et à
 l'application (§12). Toute exception est écrite ici et dans `JOURNAL.md`. Les valeurs « à valider à l'œil »
 sont signalées ; Kévin tranche.
@@ -46,7 +47,8 @@ variantes du personnage, aucun export ; importe `export/brut/salon.glb` tel quel
 après l'optimisation et la vérification, pour comparer les deux GLB à la géométrie construite et rendre les aperçus
 depuis `export/personnage.glb` ; **depuis A07, remplacé par `a07_personnage`**, même place et même `--relire`, aperçus dans
 `apercus/a07/` ; `a06_personnage.py` reste un module importé et son `main()` s'arrête en erreur ; `apercus/a06/` est une
-archive figée), puis `a00c_apercus`.
+archive figée ; **depuis A08, remplacé par `a08_personnage`**, même place et même `--relire`, aperçus dans `apercus/a08/` ;
+`a07_personnage.py` devient à son tour un module importé et `apercus/a07/` une archive figée), puis `a00c_apercus`.
 **Valeurs figées (A04b)** : `a00b_test` et `a01_salon` sont des étapes archivées qui lisent encore la fenêtre du
 salon (et `a01_salon` son wp `fenetre`) ; pour que leurs sorties restent identiques au bit près, leur `main()`
 appelle `maison.figer("salon", "figees_avant_a04b")` : `maison.ouvertures` et `maison.points_de_passage` lisent alors
@@ -118,6 +120,10 @@ Bibliothèque (`scripts/lib/`) :
 | `cuisson.py` | Cycles, UV répétées (`uv_repetees`) et uniques (`uv_uniques`), AO par objet (`ao_objets`, multi-matériaux) |
 | `pbr.py` | numpy : couleurs, OKLab, teinte, réduction 2×, raccords, convention des normales |
 | `palette.py` | couleurs du projet (hex sRGB) |
+| `personnage.py`, `squelette.py`, `controles_pose.py` | (A05, A06, A07) modèle du personnage ; squelette, poids, poses ; contrôles d'une pose (§13) |
+| `animation.py` | (A08) clips lus dans `maison.json` : `calculer(nom, repos, lot)` rend une pose par image (clés, ondes, marche ; pieds tenus au sol par IK), `ecrire_actions` |
+| `manga.py` | (A08) livre tenu, fermé et ouvert, aux dimensions et couleurs d'un tome du salon |
+| `controles_animation.py` | (A08) skinning numpy (`Peau`) et contrôles d'une image : pénétrations, triangles retournés, meubles, sol, manga, glissement |
 | `export.py` | `glb(chemin, objets)` : export brut, une racine |
 | `apercu.py` | rendu Eevee sans métadonnée, caméras ortho iso / dessus, cadrage automatique |
 | `verification.py` | contrôle d'un GLB optimisé (§10) |
@@ -616,7 +622,10 @@ soit 20 px/m de densité médiane au lieu de 79 : suffisant pour un ombrage auss
   son propre squelette : `poses.png` (les sept poses, `pas` aussi de profil), `articulations.png` (short dans les deux
   assises, genou, coude, épaule bras levé, cheville), `short_avant_apres.png` (A06 / A07, face et 3/4), `fauteuil_choix.png`
   (`assis_bord` à gauche, `assis_allonge` à droite), `salon_debout.png`, `salon_manga.png` (`manga_haut`, puis gros plans de
-  `manga_bas` et `manga_haut`). Le manga ouvert est un volume de test, jamais exporté.
+  `manga_bas` et `manga_haut`). Le manga ouvert est un volume de test, jamais exporté. Archive figée depuis A08.
+- A08 (`apercus/a08/`, `scripts/a08_personnage.py -- --relire`, §13) : une planche par clip, jouée par les animations du GLB
+  optimisé : 8 images à la caméra du salon (recentrée), puis les 8 mêmes de 3/4 (studio, ou au salon plus bas pour le fauteuil).
+  Vidéos HORS DÉPÔT (`~/kevin/a08_apercus_animes/`) : `bash assets-3d/videos_a08.sh`, à part de `reconstruire.sh`.
 - Les aperçus sont **ouverts et décrits** dans le rapport de chaque étape.
 
 ## §9 Export, optimisation, compression
@@ -696,8 +705,9 @@ zstd pour normale, ORM et AO), **désactivée et jamais lancée** (non testée).
 8. A04b : boîtes réimportées de `__fenetre` et `__vitre` = `maison.menuiseries` à 1 mm près, 2 triangles de
    vitre par carreau (lignes `OK pose <pièce>__fenetre`, `OK pose <pièce>__vitre`).
 9. A06 (`--piece personnage`) : contrat propre au personnage (§13) à la place de celui des pièces : nœuds et extras,
-   **un squelette** depuis A07 (un seul skin, sur `personnage__corps` ; os attendus ; tête et mains rigides sur leur os), ni
-   animation, ni morph target, une seule texture (normales, OpenGL ; corrélation mesurée dans les îlots UV), triangles, mémoire du
+   **un squelette** depuis A07 (un seul skin, sur `personnage__corps` ; os attendus ; tête et mains rigides sur leur os),
+   **les animations de `maison.json`** depuis A08 (noms, durées, pistes d'os seulement, dans le brut et l'optimisé), les deux nœuds du manga (parent, masqués
+   au départ, triangles), pas de morph target, une seule texture (normales, OpenGL ; corrélation mesurée dans les îlots UV), triangles, mémoire du
    personnage (textures **et géométrie**) et de la scène salon + personnage, réimport.
 
 Puis `gltf-transform inspect` (journal `controle/journaux/inspect_<pièce>.md`).
@@ -810,10 +820,10 @@ graphique, écarts, leçons. Le détail et les preuves vont dans `docs/rapports/
 Positions des lumières de `labs/c09` données pour un décor de 3 m : à rééchelonner à la maison (10 × 7 m) en P02.
 Exposition 1,0 partout.
 
-## §13 Personnage (A05, A06, A07 ; A08 à venir)
+## §13 Personnage (A05, A06, A07, A08)
 
 Quatre étapes : **A05** silhouette et style (trois variantes de proportions, sans squelette ni détails fins, aucun
-export), **A06** modèle fini et matériaux (V2 seule, `export/personnage.glb`), **A07** squelette Rigify, poids et poses, A08 animations. Décisions de Kévin
+export), **A06** modèle fini et matériaux (V2 seule, `export/personnage.glb`), **A07** squelette Rigify, poids et poses, **A08** animations et manga tenu. Décisions de Kévin
 (2026-12-21) : personnage original au style « figurine de collection », tenue sweat noir ample à col rond, short
 cargo noir à poches latérales, chaussettes blanches mi-mollet, baskets montantes bleues à semelle claire ; sur la
 tête un **bonnet en maille crème (#EDE9E0) qui couvre tout le crâne, sans cheveux qui dépassent** (la coupe wolf cut bouclée des
@@ -914,6 +924,7 @@ Maillages à l'origine du personnage (aucune transformation de nœud), un matér
 **Budget** (`details.budget`) : 12 500 triangles depuis A07 (12 000 en A06), 3 Mo de mémoire graphique pour le personnage,
 64 Mo pour la scène salon + personnage. A06 : 11 940 triangles, 12 appels de dessin, 1,58 Mo, scène 59,94 Mo. Une AO
 512² porterait le personnage à ≈ 3,01 Mo : **non retenue**. A07 : 12 268 triangles, 1,62 Mo, scène 59,99 Mo.
+A08 : 12 362 triangles, 17 appels de dessin (15 au plus à l'écran : un seul manga à la fois), 1,73 Mo, scène 60,09 Mo.
 
 **Contrôles** (`a06_personnage.log`) : ceux d'A05, plus nœuds, UV (aucun chevauchement), idempotence (deux
 constructions : géométrie, UV et pixels), puis `RELECTURE` : les deux GLB réimportés contre la géométrie construite
@@ -969,3 +980,42 @@ corrélation avec la hauteur a un sens.
 
 **Contrôles** (`a07_personnage.log`) : lignes `SQUELETTE`, `POIDS`, `POSE`, `PENETRATION`, `FAUTEUIL`, `MANGA`, puis `RELECTURE …
 squelette` (toutes les poses appliquées au squelette des GLB relus, ≤ 1 mm de la source).
+
+### A08 : animations et manga tenu
+
+**Source des valeurs** : `personnage.animations` (clips, seuils, enchaînements, fondus), `personnage.manga`, `poses`,
+`placements.approche`. Une clé par image, interpolation linéaire, 30 images/s ; les os intermédiaires sont écrits.
+
+**Clips** (noms exacts des animations glTF ; mêmes données dans l'extra `animations` de `personnage__racine`) :
+
+| Clip | Durée | Boucle | Lieu du nœud racine | Manga visible |
+|---|---|---|---|---|
+| `attente` | 4,0 s | oui | libre | aucun |
+| `marche` | 0,8 s | oui, sur place | déplacé par l'application à **0,52 m/s** | aucun |
+| `marche_manga` | 0,8 s | oui, sur place | idem, 0,52 m/s | fermé |
+| `prendre_manga` | 2,7 s | non | `salon__wp_bibliotheque` | fermé à partir de 1,4 s |
+| `asseoir` | 4,2 s | non | point d'approche | fermé de 0 à 3,2 s, ouvert ensuite |
+| `lire` | 6,0 s | oui | point d'approche | ouvert |
+| `se_lever` | 4,2 s | non | point d'approche | ouvert de 0 à 0,6 s, fermé de 0,6 à 3,6 s |
+
+**Racine** : aucun clip ne la bouge. `asseoir`, `lire` et `se_lever` gardent `personnage__racine` au **point d'approche**, glTF
+(−1,13 ; 0 ; 1,70), rotation y 90° (extra `approche_fauteuil`) ; `os_bassin` porte le déplacement jusqu'à la place d'`assis_allonge`. Le petit saut pour monter sur le
+fauteuil et en descendre est voulu (accord de Kévin, 2026-12-22).
+
+**Marche** : la cadence et la vitesse se changent ensemble (même facteur), sinon les pieds glissent. `marche` et `attente` n'ont pas la même
+pose : **fondu de 0,25 s**, marche tenue à 0 ou 0,4 s du cycle (`marche_tenue_s`), les deux clips à l'arrêt et le personnage immobile. Un fondu à un autre
+instant enfonce un pied jusqu'à 14 mm dans le sol. Les autres enchaînements sont exacts, sans fondu.
+
+**Arrivée au fauteuil** : s'arrêter à 0,4 s du cycle (`arret_marche_s`), puis demi-tour sur place **par la gauche** (angle croissant
+autour de +y glTF) ; par la droite, le bras traverse le fauteuil.
+
+**Manga** : `personnage__manga_ferme` et `personnage__manga_ouvert`, enfants d'`os_main_R` : c'est la main droite qui prend le tome dans
+`manga_haut`. 94 triangles, aplats, taille d'un tome du salon. L'application règle `visible` d'après l'extra `manga` de chaque clip
+([apparaît, disparaît], en s) ; `visible_au_depart` vaut faux. La série de la bibliothèque reste complète.
+À la fin de `se_lever`, le manga disparaît de la main (décision de Kévin, 2026-12-22).
+
+**Contrôles** (`a08_personnage.log`), sur toutes les images : lignes `ANIMATION`, `AMPLITUDES`, `ENCHAINEMENT`, `FONDU`, `APPROCHE`,
+`MANGA modèle`, puis `RELECTURE … animations` (chaque image des GLB brut et optimisé contre le calcul, tous les sommets).
+
+**Piège** : ne pas poser les clés une à une avec des pistes NLA présentes (la première image est réévaluée avec les clips précédents) ;
+garder les pistes constantes à l'export (`export_optimize_animation_keep_anim_armature`), sinon l'os revient au repos.

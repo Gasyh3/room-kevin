@@ -1,5 +1,6 @@
 """A07 — personnage à squelette : short à entrejambe corrigé, squelette Rigify, poids par script, poses de contrôle,
-export de personnage.glb skinné SANS animation (A08).
+export de personnage.glb skinné SANS animation (A08). Depuis A08, module importé par a08_personnage.py ; `main_a07` garde
+l'ancien déroulé.
 
 Remplace a06_personnage.py dans la chaîne (ses fonctions de contrôle, de carte et de studio sont importées). Tout vient
 du bloc `personnage` de maison.json (`details`, `squelette`, `poses`, `placements`, `controles_poses`) ; code
@@ -307,7 +308,7 @@ def relire_skin(chemin, s, etiquette, lim_repos):
     """Applique repos et poses au squelette du GLB relu (la scène contient déjà ce GLB) ; chaque sommet est comparé au même
     sommet calculé par la source (correspondance établie au repos, par nœud et par position)."""
     arm = bpy.data.objects["personnage__racine"]
-    objs = [o for o in bpy.data.objects if o.name.startswith("personnage__") and o.type == "MESH"]
+    objs = [o for o in bpy.data.objects if o.name.startswith("personnage__") and o.type == "MESH" and "__manga_" not in o.name]
     if set(b.name for b in arm.data.bones) != set(s["repos"].ordre):
         erreur(f"relecture {etiquette} : os {sorted(b.name for b in arm.data.bones)}")
         return
@@ -509,6 +510,13 @@ def relecture_et_apercus():
 # ====================================================================== principal
 
 def main():
+    # A08 : même usage que a06_personnage.py, remplacé par a07_personnage.py
+    print("ERREUR a07_personnage.py est retiré de la chaîne depuis A08 (module importé par a08_personnage.py) : "
+          "lancer a08_personnage.py")
+    raise SystemExit(1)
+
+
+def main_a07():
     print(f"[a07] Blender {bpy.app.version_string} · maison.json version {maison.version()} · étape "
           f"{personnage.details()['etape']} · variante {personnage.config()['variante_retenue']}")
     if "--relire" in sys.argv:

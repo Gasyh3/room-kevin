@@ -1048,14 +1048,19 @@ def controler_skin(g, etiquette, os_attendus, attaches):
 
 
 def verifier_personnage(a, g, gb, binaire):
-    """A06, A07 : contrat de personnage.glb (CONVENTIONS §13), à la place du contrat des pièces : nœuds, extras, UN
-    squelette (skin unique, os attendus, poids) mais ni morph target ni animation, une seule texture (normales 512² au plus, OpenGL), triangles, mémoire du
+    """A06, A07, A08 : contrat de personnage.glb (CONVENTIONS §13), à la place du contrat des pièces : nœuds, extras, UN
+    squelette (skin unique, os attendus, poids), les animations de maison.json (noms, durées, pistes d'os seulement), le manga tenu,
+    pas de morph target, une seule texture (normales 512² au plus, OpenGL), triangles, mémoire du
     personnage seul et de la scène salon + personnage, réimport du brut et de l'optimisé."""
     import personnage
     cf, d = personnage.config(), personnage.details()
     b = d["budget"]
     noms = [n.get("name") for n in g["nodes"]]
     attendus = ["personnage__racine"] + [f"personnage__{k}" for k in d["noeuds"] if k != "description"]
+    import animation
+    import manga
+    livres = {f"personnage__manga_{e}": manga.config()["os"] for e in manga.ETATS}
+    attendus += list(livres)
     import squelette
     os_attendus = ["os_racine", *squelette.noms_os().values(), *squelette.intermediaires()]
     racines = g["scenes"][g.get("scene", 0)]["nodes"]
@@ -1072,10 +1077,31 @@ def verifier_personnage(a, g, gb, binaire):
         ok(f"extras de la racine {voulu}")
     if any(k in g["nodes"][racines[0]] for k in ("translation", "rotation", "scale", "matrix")):
         erreur("racine : transformation (identité attendue : origine entre les pieds, au sol)")
-    if g.get("animations") or any("targets" in p for m in g["meshes"] for p in m["primitives"]):
-        erreur("animation ou morph target (aucun attendu avant A08)")
-    else:
-        ok("ni animation, ni morph target")
+    if any("targets" in p for m in g["meshes"] for p in m["primitives"]):
+        erreur("morph target (aucun attendu)")
+    clips = animation.clips()
+    for etiquette, x in (("optimisé", g), ("brut", gb)):
+        durees = {n["name"]: max(x["accessors"][s["input"]]["max"][0] for s in n["samplers"]) for n in x.get("animations", [])}
+        cibles = {(x["nodes"][c["target"]["node"]]["name"], c["target"]["path"]) for n in x.get("animations", []) for c in n["channels"]}
+        voulues = {n: (clips[c["comme"]] if "comme" in c else c).get("duree") for n, c in clips.items()}
+        interdites = [c for c in cibles if c[0] not in os_attendus or c[1] == "weights"]
+        if list(sorted(durees)) != sorted(voulues) or any(abs(durees[n] - t) > 1e-3 for n, t in voulues.items()) or interdites:
+            erreur(f"animations ({etiquette}) {durees} (attendu {voulues}), pistes interdites {interdites[:5]}")
+        else:
+            ok(f"animations ({etiquette}) : " + ", ".join(f"{n} {t:.3f} s" for n, t in durees.items()) + f" · {len(cibles)} pistes, os seulement")
+    exa = ex.get("animations", {})
+    if list(exa) != list(clips) or any("position" not in ex.get("approche_fauteuil", {}) or "vitesse_m_s" not in exa[n] for n in clips if n.startswith("marche")):
+        erreur(f"extras des animations {exa}")
+    np_ = [n.get("name") for n in g["nodes"]]
+    for n, os_ in livres.items():
+        i = np_.index(n)
+        e = g["nodes"][i].get("extras", {})
+        if i not in g["nodes"][np_.index(os_)].get("children", []) or e.get("visible_au_depart") is not False:
+            erreur(f"{n} : porté par {os_} attendu, extras {e}")
+    tri_livre = sum(triangles_maillage(g, g["nodes"][np_.index(n)]["mesh"]) for n in livres)
+    if tri_livre > manga.config()["triangles_max"]:
+        erreur(f"manga : {tri_livre} triangles > {manga.config()['triangles_max']}")
+    ok(f"manga : {', '.join(livres)}, {tri_livre} triangles, portés par {manga.config()['os']}")
     controler_skin(g, "optimisé", os_attendus, squelette.attaches())
     controler_skin(gb, "brut", os_attendus, squelette.attaches())
     mem_t, tailles, _ = controler_materiaux(g, binaire, a)

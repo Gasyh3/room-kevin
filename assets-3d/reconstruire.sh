@@ -39,6 +39,9 @@
 # Depuis A07 (squelette, poids, poses, CONVENTIONS §13) : a07_personnage REMPLACE a06_personnage (importé comme module) ;
 # il écrit export/brut/personnage.glb skinné, optimisé avec sa carte de normales en WebP sans perte (OPTIONS_PIECE), puis
 # « a07_personnage --relire » pose le squelette du GLB optimisé et rend apercus/a07/ ; apercus/a06/ est une archive figée.
+# Depuis A08 (animations, manga tenu, CONVENTIONS §13) : a08_personnage REMPLACE a07_personnage (importé comme module, avec
+# a06_personnage) ; il écrit export/brut/personnage.glb animé, puis « a08_personnage --relire » joue les animations des GLB brut
+# et optimisé et rend apercus/a08/ ; apercus/a07/ est une archive figée. Vidéos hors dépôt : videos_a08.sh, à part.
 # Blender : variable BLENDER si l'emplacement par défaut ne convient pas.
 # Journaux : assets-3d/controle/journaux/ (non versionnés).
 
@@ -74,7 +77,7 @@ SCRIPTS=(
   a01_salon
   a04_salon
   a05_personnage
-  a07_personnage
+  a08_personnage
   a00c_apercus
 )
 # Scènes exportées (un GLB par scène), dans l'ordre d'optimisation et de vérification, avec leurs attentes
@@ -102,7 +105,7 @@ APERCUS=(
   assets-3d/apercus/a01
   assets-3d/apercus/a04b
   assets-3d/apercus/a05
-  assets-3d/apercus/a07
+  assets-3d/apercus/a08
   assets-3d/apercus/a00c
 )
 # Aperçus d'étapes dont le code a changé depuis (archives versionnées) : contrôlés, jamais effacés ni refaits.
@@ -112,6 +115,7 @@ FIGES=(
   assets-3d/apercus/a03
   assets-3d/apercus/a04
   assets-3d/apercus/a06
+  assets-3d/apercus/a07
 )
 # GLB bruts hérités d'étapes retirées de la chaîne (gardés, ni optimisés ni vérifiés) : piece_test (a00_test, v1).
 HERITES=(
@@ -124,11 +128,11 @@ declare -A OPTIONS_PIECE=( [personnage]="--sans-perte" )
 
 if [[ "${1:-}" == "--zero" ]]; then
   echo "=== --zero : suppression des produits de la chaîne (blend/a00b_*.blend, blend/a01_*.blend, blend/a01_salon.glb," \
-       "blend/a02_*.blend, blend/a03_*.blend, blend/a04_*.blend, blend/a05_*.blend, blend/a05_tmp/, blend/a06_*.blend, blend/a06_tmp/, blend/a07_*.blend, blend/a07_tmp/, blend/textures/, blend/ao_a00b/, blend/ao_a01/, blend/ao_a02/," \
+       "blend/a02_*.blend, blend/a03_*.blend, blend/a04_*.blend, blend/a05_*.blend, blend/a05_tmp/, blend/a06_*.blend, blend/a06_tmp/, blend/a07_*.blend, blend/a07_tmp/, blend/a08_*.blend, blend/a08_tmp/, blend/textures/, blend/ao_a00b/, blend/ao_a01/, blend/ao_a02/," \
        "blend/ao_a03/, blend/ao_a04/, blend/a00c_avant.png," \
        "export/brut/<scènes>, export/<scènes>, ${APERCUS[*]}, $JOURNAUX/) ; rien de C04, de C09, de apercus/a00/ ni de" \
        "${FIGES[*]}"
-  rm -rf assets-3d/blend/textures assets-3d/blend/a05_tmp assets-3d/blend/a06_tmp assets-3d/blend/a07_tmp assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 assets-3d/blend/ao_a02 assets-3d/blend/ao_a03 assets-3d/blend/ao_a04 \
+  rm -rf assets-3d/blend/textures assets-3d/blend/a05_tmp assets-3d/blend/a06_tmp assets-3d/blend/a07_tmp assets-3d/blend/a08_tmp assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 assets-3d/blend/ao_a02 assets-3d/blend/ao_a03 assets-3d/blend/ao_a04 \
          "$JOURNAUX" \
          "${APERCUS[@]}"
   rm -f assets-3d/blend/a00b_*.blend assets-3d/blend/a00b_*.blend1 assets-3d/blend/a01_*.blend assets-3d/blend/a01_*.blend1 \
@@ -137,6 +141,7 @@ if [[ "${1:-}" == "--zero" ]]; then
         assets-3d/blend/a05_*.blend assets-3d/blend/a05_*.blend1 \
         assets-3d/blend/a06_*.blend assets-3d/blend/a06_*.blend1 \
         assets-3d/blend/a07_*.blend assets-3d/blend/a07_*.blend1 \
+        assets-3d/blend/a08_*.blend assets-3d/blend/a08_*.blend1 \
         assets-3d/blend/a00c_avant.png
   for piece in "${PIECES[@]}"; do rm -f "$BRUT/$piece.glb" "$EXPORT/$piece.glb"; done
 fi
@@ -155,7 +160,7 @@ lancer_blender() {  # $1 = nom du journal, la suite = arguments de Blender
   fi
 }
 
-LIGNES="^(CONTROLE|MEUBLES|OBJETS|VISIBILITE|MESURE|ASSISE|ZONE|CAMERA|ENTREE|WP|LAMES|APERCU|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PENETRATION|VERRES|FAUTEUIL|PORTEE|SALON|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|ARTICULATION|RELECTURE|SQUELETTE|POIDS|POSE|MANGA|\[uv\]|\[export\]|\[apercu\]|\[a00c\]|CONTRASTE)"
+LIGNES="^(CONTROLE|MEUBLES|OBJETS|VISIBILITE|MESURE|ASSISE|ZONE|CAMERA|ENTREE|WP|LAMES|APERCU|\[cache\]|\[cuisson\]|\[teinte\]|\[controle\]|\[raccord\]|COULEUR|IDEMPOTENCE|PENETRATION|VERRES|FAUTEUIL|PORTEE|SALON|PLAN|RACCORDS|TRIANGLES|MATERIAUX|NOEUDS|ARTICULATION|RELECTURE|SQUELETTE|POIDS|POSE|MANGA|ANIMATION|AMPLITUDES|ENCHAINEMENT|FONDU|APPROCHE|\[uv\]|\[export\]|\[apercu\]|\[a00c\]|CONTRASTE)"
 for s in "${SCRIPTS[@]}"; do
   echo "=== $s (Blender)"
   debut=$SECONDS
@@ -186,10 +191,10 @@ for piece in "${PIECES[@]}"; do
     "$JOURNAUX/verification_$piece.log"
 done
 
-echo "=== a07_personnage --relire (relecture de personnage.glb, aperçus depuis le GLB optimisé)"
-lancer_blender a07_relecture --python assets-3d/scripts/a07_personnage.py -- --relire
-grep -aE "$LIGNES" "$JOURNAUX/a07_relecture.log"
-{ cat "$JOURNAUX/a07_relecture.log"; grep -a "^MEMOIRE" "$JOURNAUX/verification_personnage.log"; } >> "$JOURNAUX/a07_personnage.log"
+echo "=== a08_personnage --relire (relecture de personnage.glb, aperçus depuis le GLB optimisé)"
+lancer_blender a08_relecture --python assets-3d/scripts/a08_personnage.py -- --relire
+grep -aE "$LIGNES" "$JOURNAUX/a08_relecture.log"
+{ cat "$JOURNAUX/a08_relecture.log"; grep -a "^MEMOIRE" "$JOURNAUX/verification_personnage.log"; } >> "$JOURNAUX/a08_personnage.log"
 
 echo "=== inspect"
 for piece in "${PIECES[@]}"; do

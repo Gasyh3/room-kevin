@@ -34,7 +34,7 @@ import os
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.kdtree import KDTree
 
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -159,12 +159,19 @@ def importer(chemin, collection):
     return [o for o in bpy.data.objects if o not in avant]
 
 
-def relire(chemin, pieces, etiquette):
+def relire(chemin, pieces, etiquette, autres=()):
     """Compare un GLB relu dans une scène vide à la géométrie construite : sommets (dans les deux sens), triangles et
-    matériaux par nœud, UV au centre des faces à relief, pixels de la carte de normales."""
+    matériaux par nœud, UV au centre des faces à relief, pixels de la carte de normales. autres : nœuds maillés en plus (A08 :
+    manga), non comparés ici ; une armature animée est ramenée au repos."""
     import numpy as np
     outils.nouvelle_scene()
-    objs = {o.name: o for o in importer(chemin, "RELU")}
+    objs = {o.name: o for o in importer(chemin, "RELU") if o.name not in autres}
+    for o in objs.values():
+        if o.type == "ARMATURE" and o.animation_data:
+            o.animation_data_clear()
+            for pb in o.pose.bones:
+                pb.matrix_basis = Matrix.Identity(4)
+    bpy.context.view_layer.update()
     lim = personnage.details()["budget"]["ecart_reimport_m"]
     attendus = {f"personnage__{k}": l for k, l in personnage.groupes(pieces).items()}
     if set(objs) != set(attendus) | {"personnage__racine"}:
@@ -386,8 +393,8 @@ def relecture_et_apercus():
 
 def main():
     # A07 : même usage que a03_salon.py, remplacé par a04_salon.py
-    print("ERREUR a06_personnage.py est retiré de la chaîne depuis A07 (module importé par a07_personnage.py) : "
-          "lancer a07_personnage.py")
+    print("ERREUR a06_personnage.py est retiré de la chaîne depuis A07 (module importé par a07_personnage.py et "
+          "a08_personnage.py) : lancer a08_personnage.py")
     raise SystemExit(1)
 
 

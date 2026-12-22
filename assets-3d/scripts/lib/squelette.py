@@ -377,6 +377,7 @@ def pose(*noms):
 def rotations(p):
     """{os: Matrix 3 × 3} dans les axes du personnage au repos, os intermédiaires compris (moitié de l'articulation)."""
     r = {k: Euler([math.radians(x) for x in a], "XYZ").to_quaternion() for k, a in p["angles"].items()}
+    r.update(p.get("quats", {}))                          # A08 : images d'animation (lib/animation.py)
     for k, suit in intermediaires().items():
         if suit in r:
             r[k] = Quaternion().slerp(r[suit], 0.5)

@@ -2,6 +2,26 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-22 — A08 : animations du personnage, manga tenu
+
+**Résumé** : `a08_personnage.py` remplace `a07_personnage.py` dans la chaîne. Sept clips à 30 images/s dans `personnage.glb` (`attente`,
+`marche`, `marche_manga`, `prendre_manga`, `asseoir`, `lire`, `se_lever`) et deux nœuds manga portés par `os_main_R`. Tout est décrit dans
+`maison.json` (`personnage.animations`, `manga`, `placements.approche`, neuf poses de passage). Nouveaux modules `lib/animation.py`,
+`lib/manga.py`, `lib/controles_animation.py`. `apercus/a07/` est figé. Vidéos hors dépôt : `videos_a08.sh`. CONVENTIONS §13.
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` puis sans option ; preuves dans `docs/rapports/A08.md`.
+
+**Mesures** : 12 362 triangles / 12 500, GLB 336 956 o (brut 918 876 o), 1,73 Mo / 3, scène 60,09 Mo / 64. Sur les 688 images : pénétration
+visible 4,54 mm au plus hors épaule, glissement 5,88 mm à 0,52 m/s, manga à 0,06 mm de la main. Relecture de l'optimisé : 0,37 mm.
+
+**Écarts** : `marche` et `attente` ne se raccordent que par un fondu de 0,25 s, marche tenue à 0 ou 0,4 s du cycle ; petit saut pour monter
+sur le fauteuil et en descendre (assise à 0,45 m, hanches à 0,50 m) ; à la caméra du salon, le corps cache presque toute la prise du manga.
+
+**Leçons** : (1) poser des clés une à une avec des pistes NLA présentes réévalue la première image avec les clips précédents : écrire les
+courbes d'un bloc ; (2) l'exporteur glTF retire les pistes constantes, et l'os revient alors au repos : les garder ; (3) comparer chaque
+image du GLB relu à la source a trouvé ces deux fautes, que les contrôles de la source ne voyaient pas ; (4) l'ouverture du pied se tourne
+autour de la cheville, pas du point d'appui, sinon le pied glisse de 10 mm quand l'appui passe du talon à la pointe.
+
 ## 2026-12-22 — A07b : point de passage devant la bibliothèque
 
 **Résumé** : nouveau wp `bibliotheque` du salon en (−2,309 ; 2,75) Blender, face aux mangas (`rotation_deg` −90), relié à
