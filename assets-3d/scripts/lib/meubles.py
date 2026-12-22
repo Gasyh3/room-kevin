@@ -329,7 +329,9 @@ def controler(nom):
             bon = d >= sm["passage_min"] - EPS
             lignes.append(f"passage {a} ↔ {b} : {d:.3f} m ({'OK' if bon else 'ERREUR'}, minimum {sm['passage_min']:g} m)")
         ok &= bon
-    # 4. devant une fenêtre : rien de plus haut que l'allège
+    # 4. devant une fenêtre : rien de plus haut que l'allège, sauf un meuble nommé dans `exceptions_fenetre` (A09) ;
+    #    l'exception doit servir
+    exc_fen = maison.exceptions_fenetre(nom)
     for o in maison.ouvertures(nom):
         if o["type"] != "fenetre":
             continue
@@ -343,13 +345,21 @@ def controler(nom):
                   if _distance_rect(m["emprise"], zone) == 0.0
                   and min(m["emprise"][1][0], zone[1][0]) - max(m["emprise"][0][0], zone[0][0]) > EPS
                   and min(m["emprise"][1][1], zone[1][1]) - max(m["emprise"][0][1], zone[0][1]) > EPS]
-        trop = [d for d in devant if d[1] > o["allege"] + EPS]
+        hauts = [d for d in devant if d[1] > o["allege"] + EPS]
+        trop = [d for d in hauts if (d[0], o["nom"]) not in exc_fen]
         proche = min((_distance_rect(m["emprise"], zone) if not any(m["nom"] == d[0] for d in devant) else 0.0,
                       m["nom"]) for m in maison.meubles(nom))
         lignes.append(f"devant {o['nom']} (zone de {prof:g} m) : {devant or 'aucun meuble'} · plus haut que l'allège "
-                      f"({o['allege']:g} m) : {trop or 'aucun'} -> {'OK' if not trop else 'ERREUR'} · meuble le plus "
+                      f"({o['allege']:g} m), hors exceptions : {trop or 'aucun'} -> {'OK' if not trop else 'ERREUR'} · meuble le plus "
                       f"proche de la zone : {proche[1]} à {proche[0]:.3f} m")
         ok &= not trop
+        for (nm, nf), e in exc_fen.items():
+            if nf != o["nom"]:
+                continue
+            h = next((d[1] for d in hauts if d[0] == nm), None)
+            lignes.append(f"devant {nf} : {nm} " + (f"dépasse l'allège de {h - o['allege']:.3f} m (EXCEPTION déclarée, {e['decision']}) -> OK"
+                                                    if h is not None else "ne dépasse pas l'allège, exception inutile : à retirer -> ERREUR"))
+            ok &= h is not None
     # 5. place de la guitare libre
     g = maison.place_guitare(nom)
     if g is not None:

@@ -330,6 +330,18 @@ def tailles_ao():
     return {k: v for k, v in style()["ao_px"].items() if k != "description"}
 
 
+def _position_wp(nom, w):
+    """Position d'un point de passage : `position`, ou (A09) `devant_m` : sur l'axe de la façade du siège `assise`, à
+    cette distance de son bord avant (le point suit le siège)."""
+    if "devant_m" not in w:
+        return w["position"]
+    if "position" in w:
+        raise ValueError(f"{nom} : point de passage {w['nom']} avec `position` et `devant_m` (un seul attendu)")
+    m = next(x for x in meubles(nom) if x["nom"] == w["assise"])
+    d = m["dimensions"][1] / 2 + w["devant_m"]
+    return tuple(round(m["position"][i] + m["facade"][i] * d, 6) for i in range(2))
+
+
 def points_de_passage(nom):
     """Points de passage d'une pièce : [{nom, position (x, y, sol), voisins, assise (nom du siège ou None, A02b),
     rotation_deg (A07b : rotation Blender autour de z du personnage à ce point, 0 = face à -y ; None = libre)}],
@@ -341,7 +353,7 @@ def points_de_passage(nom):
     for w in _brute(nom).get("points_de_passage", []):
         if w["nom"] in absents:
             continue
-        x, y = figes.get(w["nom"], w["position"])
+        x, y = figes[w["nom"]] if w["nom"] in figes else _position_wp(nom, w)
         res.append({"nom": w["nom"], "position": (x, y, p["sol_z"]),
                     "voisins": [v for v in w["voisins"] if v not in absents], "assise": w.get("assise"),
                     "rotation_deg": w.get("rotation_deg")})
@@ -586,6 +598,19 @@ def exceptions_passage(nom):
         if paire in res:
             raise ValueError(f"{nom} : exception de passage {e['entre']} en double")
         res[paire] = e
+    return res
+
+
+def exceptions_fenetre(nom):
+    """Meubles autorisés à dépasser l'allège devant une fenêtre (A09, `pieces[].exceptions_fenetre`) : {(meuble, fenêtre):
+    entrée de maison.json}. Contrôle : meuble et fenêtre existants, pas de doublon."""
+    noms, fenetres = {m["nom"] for m in meubles(nom)}, {o["nom"] for o in ouvertures(nom) if o["type"] == "fenetre"}
+    res = {}
+    for e in _brute(nom).get("exceptions_fenetre", []):
+        cle = (e["meuble"], e["fenetre"])
+        if cle[0] not in noms or cle[1] not in fenetres or cle in res:
+            raise ValueError(f"{nom} : exception de fenêtre {cle} (meuble et fenêtre de la pièce, une seule fois)")
+        res[cle] = e
     return res
 
 

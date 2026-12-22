@@ -296,20 +296,20 @@
           "note": "A04b (décision de Kévin, 2026-12-21) : fenêtre agrandie d'après une photo de diorama, haute et large, haut à 2,50 m, appui bas, petits carreaux (2 battants × 3 carreaux). Bord sud gardé à Y -1,0 (meuble vinyle, 0,70 m, plus haut que la nouvelle allège : il ne doit pas passer devant la vitre) ; elle ne grandit que vers le nord (bord nord Y +1,6). A01 à A04 : centre 0, 2,0 × 1,4 m, allège 0,9 (gardée dans figees_avant_a04b pour a00b_test et a01_salon)." }
       ],
       "figees_avant_a04b": {
-        "description": "A04b : valeurs du salon d'avant A04b, gardées pour les étapes archivées qui les lisent encore (a00b_test : maquette salon_test ; a01_salon : salon vide d'A01, aperçus apercus/a01 et blend/a01_salon.glb), pour que leurs sorties restent identiques au bit près. Ces scripts appellent maison.figer('salon', 'figees_avant_a04b') : ouvertures() rend `ouvertures` d'ici, points_de_passage() prend les positions de `points_de_passage` d'ici (null = point absent à l'époque, retiré du graphe ; ajouté en A07b pour `bibliotheque`). a04_salon (chaîne) lit les valeurs courantes. Ne pas modifier.",
+        "description": "A04b : valeurs du salon d'avant A04b, gardées pour les étapes archivées qui les lisent encore (a00b_test : maquette salon_test ; a01_salon : salon vide d'A01, aperçus apercus/a01 et blend/a01_salon.glb), pour que leurs sorties restent identiques au bit près. Ces scripts appellent maison.figer('salon', 'figees_avant_a04b') : ouvertures() rend `ouvertures` d'ici, points_de_passage() prend les positions de `points_de_passage` d'ici (null = point absent à l'époque, retiré du graphe ; ajouté en A07b pour `bibliotheque` ; `fauteuil` ajouté en A09, quand il a suivi le fauteuil). a04_salon (chaîne) lit les valeurs courantes. Ne pas modifier.",
         "ouvertures": [
           { "nom": "fenetre_salon", "type": "fenetre", "mur": "ouest", "centre": 0.0, "largeur": 2.0, "hauteur": 1.4, "allege": 0.9,
             "note": "Validée par Kévin (2026-12-14). Menuiserie et vitre modélisées en A01 (style_coupe.fenetre)." }
         ],
-        "points_de_passage": { "fenetre": [-2.2, 0.0], "bibliotheque": null }
+        "points_de_passage": { "fenetre": [-2.2, 0.0], "fauteuil": [-0.93, -1.7], "bibliotheque": null }
       },
       "points_de_passage": [
         { "nom": "apparition", "position": [0.0, 0.0], "voisins": ["fond", "fenetre", "fauteuil", "sud_fauteuil", "bibliotheque"] },
         { "nom": "fond", "position": [-0.5, 2.4], "voisins": ["apparition", "canape", "tele", "bibliotheque"] },
         { "nom": "fenetre", "position": [-2.2, 0.3], "voisins": ["apparition", "bibliotheque"],
           "note": "A04b : face au centre de la fenêtre agrandie (Y +0,3 ; Y 0 d'A01 à A04)" },
-        { "nom": "fauteuil", "position": [-0.93, -1.7], "voisins": ["apparition"], "assise": "fauteuil",
-          "note": "devant l'assise du fauteuil, sur l'axe de sa façade, à 0,4 m de lui (A02b : suit le fauteuil, −0,25 m en X)" },
+        { "nom": "fauteuil", "devant_m": 0.4, "voisins": ["apparition"], "assise": "fauteuil",
+          "note": "devant l'assise du fauteuil, sur l'axe de sa façade, à devant_m de lui : position calculée depuis le siège (A09), (−0,93 ; −0,95)" },
         { "nom": "canape", "position": [1.3, 1.85], "voisins": ["fond", "tele"], "assise": "canape",
           "note": "devant l'assise du canapé, sur l'axe de sa façade, sur le tapis" },
         { "nom": "sud_fauteuil", "position": [-1.0, -2.6], "voisins": ["apparition", "guitare"],
@@ -324,8 +324,8 @@
       "meubles": [
         { "nom": "canape", "type": "canape", "dimensions": [2.0, 0.9, 0.8], "assise": 0.45, "position": [1.3, 0.8], "rotation_deg": 180, "ao_px": 512,
           "note": "coin télé : face au meuble télé, dos vers le côté ouvert (sud) ; l'avant repose sur le tapis" },
-        { "nom": "fauteuil", "type": "fauteuil", "dimensions": [0.85, 0.85, 0.95], "assise": 0.45, "position": [-1.755, -1.7], "rotation_deg": 90, "ao_px": 256,
-          "note": "coin salon : à 0,35 m devant le meuble vinyle (A02b, décision de Kévin ; 0,6 m en A02), tourné vers la pièce (est) ; pas de passage entre les deux (exceptions_passage)" },
+        { "nom": "fauteuil", "type": "fauteuil", "dimensions": [0.85, 0.85, 0.95], "assise": 0.45, "position": [-1.755, -0.95], "rotation_deg": 90, "ao_px": 256,
+          "note": "coin salon, près de la fenêtre : glissé de 0,75 m vers le nord en A09 (décision de Kévin, 2026-12-22 ; Y −1,7 d'A02 à A08) pour ne plus cacher le meuble vinyle à la caméra ; même distance au mur ouest (0,35 m du plan avant du meuble vinyle, A02b), tourné vers la pièce (est) ; exceptions_passage et exceptions_fenetre" },
         { "nom": "tapis", "type": "tapis", "dimensions": [2.4, 1.7, 0.01], "position": [1.3, 1.8], "rotation_deg": 0, "ao_px": 256,
           "note": "sous l'avant du canapé (0,3 m), entre le canapé et le meuble télé" },
         { "nom": "bibliotheque", "type": "bibliotheque", "dimensions": [0.9, 0.35, 1.9], "position": [-2.805, 3.0], "rotation_deg": 90, "ao_px": 512, "contre": "ouest",
@@ -335,9 +335,16 @@
         { "nom": "meuble_tele", "type": "meuble_tele", "dimensions": [1.6, 0.45, 0.5], "position": [1.3, 3.255], "rotation_deg": 0, "ao_px": 256, "contre": "nord",
           "note": "mur nord, centré sur le canapé" }
       ],
+      "exceptions_fenetre": [
+        { "meuble": "fauteuil", "fenetre": "fenetre_salon", "decision": "Kévin, A09 (2026-12-22)",
+          "note": "dossier (0,95 m) plus haut que l'allège (0,6 m) devant le sud de la vitre (Y −1,0 … −0,525) : accepté pour ce fauteuil seulement ; la règle « rien de plus haut que l'allège » vaut toujours pour les autres meubles" }
+      ],
+      "masquage_siege": { "siege": "fauteuil", "facade": "meuble_vinyle", "cibles": ["meuble_vinyle", "vinyles", "platine", "pochettes", "guitare", "vitre"],
+        "max": 0.02, "pas_m": 0.004, "clip": "lire", "images": 12,
+        "description": "A09 : ce que le fauteuil cache à la caméra du salon (scripts/a09_masquage.py, sur les maillages des GLB bruts). facade : meuble dont le rectangle avant ne doit pas être caché à plus de `max` (fraction) ; cibles : nœuds mesurés pour information ; pas_m : côté d'un pixel ; clip, images : personnage assis, union de `images` images réparties sur le clip" },
       "exceptions_passage": [
         { "entre": ["fauteuil", "meuble_vinyle"], "decision": "Kévin, A02b (2026-12-15)",
-          "note": "fauteuil rapproché à 0,35 m du meuble vinyle : ce passage n'est plus exigé (le personnage n'y passe pas ; le vinyle s'atteint par le nord, la guitare par le sud). Seule cette paire déroge à style_meubles.passage_min ; aucun chevauchement toléré." }
+          "note": "A09 : toujours nécessaire, le coin sud du fauteuil reste à 0,35 m du bord nord du meuble vinyle (0,275 m de recouvrement en Y). A02b : fauteuil rapproché à 0,35 m du meuble vinyle : ce passage n'est plus exigé (le personnage n'y passe pas ; le vinyle s'atteint par le nord, la guitare par le sud). Seule cette paire déroge à style_meubles.passage_min ; aucun chevauchement toléré." }
       ],
       "place_guitare": { "position": [-2.73, -2.55], "dimensions": [0.5, 0.5], "note": "emprise réservée pour la guitare et son support (A03) : aucun meuble dedans ; atteignable (contrôle : une position libre du personnage touche la place et se relie à l'apparition)" },
       "petits_objets": [
@@ -661,7 +668,7 @@
     "manga_test": { "os": "os_main_L", "pose": ["debout", "lecture"], "centre": [0.0, -0.2455, 0.7365], "bascule_deg": 33.5, "ouverture_deg": 160,
       "description": "A07 : manga ouvert de test (deux moitiés de la taille d'un tome du salon), jamais exporté ; os qui le porte, centre du dos du livre (m) et bascule vers le visage dans le repère du personnage, pour la pose donnée" },
     "animations": {
-      "images_s": 30, "assise": "assis_allonge",
+      "images_s": 30, "assise": "assis_allonge", "repere_assise": [-1.59, -1.7],
       "controles": {"sol": 0.005, "meubles": 0.005, "ecrasement_assise": 0.015, "contact_assise": 0.005, "boucle": 1e-6, "enchainement": 0.001, "glissement": 0.01, "contact_sol": 0.003, "main_manga": 0.002, "manga_corps": 0.005},
       "clips": {
         "attente": {"type": "ondes", "boucle": true, "duree": 4.0, "poses": ["debout"], "appui": true,
@@ -706,7 +713,7 @@
       "enchainements": [["attente", "attente"], ["attente", "prendre_manga"], ["prendre_manga", "asseoir"], ["asseoir", "lire"], ["lire", "lire"], ["lire", "se_lever"], ["se_lever", "attente"], ["marche", "marche"], ["marche_manga", "marche_manga"]],
       "fondus": { "duree": 0.25, "marche_tenue_s": [0.0, 0.4], "arrivee_fauteuil_s": 0.4, "passages": [["attente", "marche"], ["marche", "attente"], ["prendre_manga", "marche_manga"], ["marche_manga", "asseoir"]] },
       "demi_tour": "gauche",
-      "description": "A08 : clips du personnage, images_s images par seconde, calculés par lib/animation.py ; assise = placement de la pose assise ; controles : seuils (m ; boucle : m) ; enchainements : fin d'un clip = début du suivant ; fondus : passages vers et depuis la marche, fondu de `duree` s par l'application, la marche tenue sur l'image de l'un des instants marche_tenue_s (début ou milieu du cycle : les pieds se croisent) ; arrivee_fauteuil_s : instant du cycle où elle s'arrête au point d'approche (pied et main libres du fauteuil) ; demi_tour : sens libre devant le fauteuil, manga en main (gauche = angle croissant autour de +y glTF)"
+      "description": "A09 : repere_assise = point d'assise (x, y Blender) qui sert de repère FIXE au calcul des clips, celui du fauteuil en A08 ; ce n'est pas sa place dans la pièce (pieces[salon].meubles) : le garder tel quel laisse les clips identiques au bit près quand le fauteuil bouge. A08 : clips du personnage, images_s images par seconde, calculés par lib/animation.py ; assise = placement de la pose assise ; controles : seuils (m ; boucle : m) ; enchainements : fin d'un clip = début du suivant ; fondus : passages vers et depuis la marche, fondu de `duree` s par l'application, la marche tenue sur l'image de l'un des instants marche_tenue_s (début ou milieu du cycle : les pieds se croisent) ; arrivee_fauteuil_s : instant du cycle où elle s'arrête au point d'approche (pied et main libres du fauteuil) ; demi_tour : sens libre devant le fauteuil, manga en main (gauche = angle croissant autour de +y glTF)"
     },
     "manga": { "os": "os_main_R", "triangles_max": 100, "centre": [0.0, -0.23495, 0.73432], "bascule_deg": 21.5, "piece": "salon", "serie": { "case": 3, "rang": 0 }, "carton": 0.0016, "retrait_pages": 0.004, "relief": 0.0004,
       "rugosite": 0.85, "encre": "#6B6660", "bandeau": { "x": [0.18, 0.82], "y": [0.16, 0.36] },

@@ -212,13 +212,16 @@ def point_de_passage(piece, cfg):
     return next(w for w in maison.points_de_passage(piece) if w["nom"] == cfg["point_de_passage"])
 
 
-def placement(piece, cfg):
+def placement(piece, cfg, point=None):
     """Place d'une pose dans la pièce (Blender) : matrice du nœud racine. cfg : {"assise": siège, "avance", "hauteur"}
     (décalage depuis le point de l'extra `assise`, le long du regard et vers le haut) ou {"point_de_passage": nom}
-    (A07b : position et rotation_deg du point de passage de la pièce, seule source)."""
+    (A07b : position et rotation_deg du point de passage de la pièce, seule source). `point` (x, y) : place d'assise
+    imposée à la place de celle du siège (A09, animation.decalage_assise)."""
     if "assise" in cfg:
         a = maison.pose_assise(piece, cfg["assise"])
         x, y, z = a["point_blender"]
+        if point is not None:
+            x, y = point
         rx, _, rz = a["regard"]
         reg = Vector((rx, -rz, 0.0))
         pos = Vector((x, y, z)) + reg * cfg["avance"]

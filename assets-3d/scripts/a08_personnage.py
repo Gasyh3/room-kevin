@@ -8,14 +8,15 @@ Passages :
   1. sans option (reconstruire.sh, après a05_personnage) : construit deux fois et compare (IDEMPOTENCE), refait les contrôles
      d'A06 et A07, contrôle chaque clip sur toutes ses images, puis écrit le GLB brut ;
   2. `-- --relire` (après l'optimisation) : relit les deux GLB dans une scène vide, joue toutes leurs animations et compare
-     chaque image à la source, puis rend une planche par clip DEPUIS le GLB optimisé ;
+     chaque image à la source, puis rend le personnage assis DEPUIS le GLB optimisé (A09 ; les planches d'A08, une par clip,
+     sont une archive figée : les clips n'ont pas changé) ;
   3. `-- --video <part> <parts>` puis `-- --assembler` (à la main, voir videos_a08.sh) : images puis vidéos HORS DÉPÔT.
 
 Produit (chemins relatifs à assets-3d/) :
   blend/a08_personnage.blend, blend/a08_tmp/          travail (non versionnés)
   blend/textures/personnage/                          cartes d'A07, identiques
   export/brut/personnage.glb                          optimisé par reconstruire.sh -> export/personnage.glb
-  apercus/a08/<clip>.png                              une planche par clip
+  apercus/a09/personnage_assis.png                    lecture dans le fauteuil, au salon
 
 Lancement (voir reconstruire.sh et CONVENTIONS §1), depuis la racine du dépôt :
   "/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup \
@@ -58,15 +59,14 @@ PIECE = "salon"
 ASSETS = os.path.dirname(ICI)
 BLEND = os.path.join(ASSETS, "blend", "a08_personnage.blend")
 TMP = os.path.join(ASSETS, "blend", "a08_tmp")
-APERCUS = os.path.join(ASSETS, "apercus", "a08")
+APERCUS = os.path.join(ASSETS, "apercus", "a09")
 VIDEOS = os.path.join(os.path.dirname(os.path.dirname(ASSETS)), "a08_apercus_animes")          # hors dépôt
 BRUT, OPTIMISE = a06.BRUT, a06.OPTIMISE
 
-# planches : 8 images à la caméra du salon (recentrée), 8 de 3/4 ; tailles en px, hauteurs cadrées en m
-NB_PLANCHE = 8
-TAILLE_PLANCHE = (205, 215)
-CADRE_SALON, CADRE_TROIS_QUARTS = 1.75, 1.55
-AZIMUTS = {"prendre_manga": -40.0, "marche_manga": -40.0}                          # 3/4 du côté du manga ; 40° sinon
+# personnage_assis.png : caméra du salon, puis 3/4 ; tailles en px, hauteur cadrée en m
+CLIP_ASSIS = "lire"
+TAILLES_ASSIS = ((960, 540), (400, 540))
+AZIMUT_ASSIS, CADRE_ASSIS = 12.0, 1.75
 # vidéos : taille, zoom des clips seuls, répétitions des boucles
 TAILLE_VIDEO, ZOOM_CLIP = (960, 540), 2.6
 REPETITIONS = {"attente": 2, "marche": 6, "marche_manga": 6, "lire": 1}
@@ -433,60 +433,33 @@ def camera_salon(cam, taille, cible=None, hauteur=None):
         bpy.context.view_layer.update()
 
 
-def planches(relu):
+def personnage_assis(relu):
+    """Personnage en train de lire dans le fauteuil : à la caméra du salon, puis de 3/4, de plus près."""
     arm, objs, actions = relu
     scene, col = bpy.context.scene, outils.collection("APERCU_A08")
     cam = apercu.camera("APERCU_camera", col)
-    a06.TMP = TMP
     os.makedirs(TMP, exist_ok=True)
     os.makedirs(APERCUS, exist_ok=True)
     arm.rotation_mode = "XYZ"
-    perso = [o for o in objs if "__manga_" not in o.name]
-    livre = {e: next(o for o in objs if o.name.endswith("__manga_" + e)) for e in mg.ETATS}
-    mi = Vector((0.0, 0.0, 0.62))
-    st, fps = a06.studio(scene, col), an.images_s()
-    vues = {}
-
-    def instants(nom):
-        c = clip(nom)
-        n = round(c["duree"] * fps)
-        return [round(k * n / (NB_PLANCHE if c.get("boucle") else NB_PLANCHE - 1)) for k in range(NB_PLANCHE)]
-
-    def montrer(nom, f, M):
-        jouer(arm, actions, nom, f)
-        arm.matrix_world = M
-        bpy.context.view_layer.update()
-        e = etat_manga(clip(nom), f / fps)
-        return perso + ([livre[e]] if e else [])
-    for nom in actions:                                     # 3/4, en studio ; les clips du fauteuil : au salon, plus bas
-        if clip(nom).get("lieu") != "approche":
-            vues[nom] = [a06.vue(scene, cam, montrer(nom, f, Matrix.Identity(4)) + st, AZIMUTS.get(nom, 40.0), mi, CADRE_TROIS_QUARTS,
-                                 TAILLE_PLANCHE, 10.0) for f in instants(nom)]
-    scene.view_settings.exposure = 0.0
-    for o in st:
-        o.hide_render = True
-    fond = preparer_salon(scene, col)
-    ch = os.path.join(TMP, "vue.png")
-    for nom in actions:
-        M = lieu(clip(nom)) or matrice_marche()
-        ims, bas = [], []
-        for f in instants(nom):
-            ex = montrer(nom, f, M)
-            c = M @ (Vector((0.0, 0.2, 0.62)) if clip(nom).get("lieu") == "approche" else mi)
-            apercu.regler_rendu(scene, taille=TAILLE_PLANCHE)
-            camera_salon(cam, TAILLE_PLANCHE, c, CADRE_SALON)
-            apercu.rendre(scene, cam, ch, fond + ex)
-            ims.append(a05.lire01(ch))
-            if clip(nom).get("lieu") == "approche":
-                a05.camera_vue(cam, 12.0, c, CADRE_TROIS_QUARTS, TAILLE_PLANCHE, elevation_deg=12.0)
-                cam.data.sensor_fit = "VERTICAL"
-                cam.data.ortho_scale = CADRE_TROIS_QUARTS
-                apercu.rendre(scene, cam, ch, fond + ex)
-                bas.append(a05.lire01(ch))
-        coupe.ecrire_png(os.path.join(APERCUS, f"{nom}.png"), a07.grille(ims + (bas or vues[nom]), NB_PLANCHE // 2, 4))
-        print(f"APERCU a08/{nom}.png : {NB_PLANCHE} images {instants(nom)}, caméra du salon puis 3/4")
-    for f in os.listdir(TMP):
-        os.remove(os.path.join(TMP, f))
+    c, M, t = clip(CLIP_ASSIS), lieu(clip(CLIP_ASSIS)), 0.0
+    jouer(arm, actions, CLIP_ASSIS, round(t * an.images_s()))
+    arm.matrix_world = M
+    bpy.context.view_layer.update()
+    visibles = [o for o in objs if "__manga_" not in o.name or o.name.endswith("__manga_" + etat_manga(c, t))]
+    visibles += preparer_salon(scene, col)
+    ch, ims = os.path.join(TMP, "vue.png"), []
+    for taille in TAILLES_ASSIS:
+        apercu.regler_rendu(scene, taille=taille)
+        if not ims:
+            camera_salon(cam, taille)
+        else:
+            a05.camera_vue(cam, AZIMUT_ASSIS, M @ Vector((0.0, 0.2, 0.62)), CADRE_ASSIS, taille, elevation_deg=12.0)
+            cam.data.sensor_fit = "VERTICAL"
+            cam.data.ortho_scale = CADRE_ASSIS
+        apercu.rendre(scene, cam, ch, visibles)
+        ims.append(a05.lire01(ch))
+    a05.coller(os.path.join(APERCUS, "personnage_assis.png"), ims)
+    print(f"APERCU a09/personnage_assis.png : clip {CLIP_ASSIS} à {t:g} s, caméra du salon puis 3/4")
     os.rmdir(TMP)
 
 
@@ -676,7 +649,7 @@ def main():
             if not erreurs:
                 relu = relire_animations(chemin, s, nom)
         if not erreurs:
-            planches(relu)                                  # la scène garde l'optimisé : c'est lui qu'on rend
+            personnage_assis(relu)                                  # la scène garde l'optimisé : c'est lui qu'on rend
     else:
         outils.nouvelle_scene()
         s1 = construire()["signature"]

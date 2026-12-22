@@ -18,15 +18,17 @@ A04b (correctif, même script) : fenêtre ouest agrandie (2,6 × 1,9 m, allège 
 suivent (tout vient de maison.json). Aperçus dans apercus/a04b/ ; apercus/a04 devient une archive figée (coin_tele.png
 et objets.png d'A04 n'ont pas d'équivalent en A04b : ni le coin télé ni les objets seuls ne changent).
 
+A09 (même script) : fauteuil glissé de 0,75 m vers le nord (maison.json) ; son point de passage et sa pose assise suivent.
+Aperçus dans apercus/a09/ ; apercus/a04b devient une archive figée (coin_bibliotheque.png n'a pas d'équivalent : rien n'y change).
+
 Produit (chemins relatifs à assets-3d/) :
   blend/a04_salon.blend                   scène de travail (non versionnée)
   blend/ao_a04/*.png                      AO cuites, atlas, images des affiches (non versionnés, embarqués dans le GLB)
   export/brut/salon.glb                   export brut ; optimisé par reconstruire.sh -> export/salon.glb
-  apercus/a04b/salon.png, salon_nuit.png, plan_salon.png, fenetre.png, coin_salon.png, coin_bibliotheque.png,
-               comparaison.png
+  apercus/a09/salon.png, salon_nuit.png, plan_salon.png, fenetre.png, coin_salon.png, comparaison.png
 
 Lancement (voir reconstruire.sh et CONVENTIONS §1), depuis la racine du dépôt, APRÈS a01_salon (comparaison.png
-reprend apercus/a04/salon.png, archive figée d'A04 depuis A04b) :
+reprend apercus/a04b/salon.png, archive figée d'A04b depuis A09) :
   "/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup \
       --python-exit-code 1 --python assets-3d/scripts/a04_salon.py
 
@@ -67,9 +69,8 @@ ASSETS = os.path.dirname(ICI)
 BLEND = os.path.join(ASSETS, "blend", "a04_salon.blend")
 AO_DOSSIER = os.path.join(ASSETS, "blend", "ao_a04")
 BRUT = os.path.join(ASSETS, "export", "brut", f"{NOM}.glb")
-APERCUS = os.path.join(ASSETS, "apercus", "a04b")
-APERCU_A04 = os.path.join(ASSETS, "apercus", "a04", "salon.png")     # salon d'A04 (archive), même caméra, jour
-HAUT_COIN_M = 0.5                                    # coin_bibliotheque.png : bord nord de la fenêtre (0,5 m de vitre)
+APERCUS = os.path.join(ASSETS, "apercus", "a09")
+APERCU_AVANT = os.path.join(ASSETS, "apercus", "a04b", "salon.png")  # salon d'A04b (archive), même caméra, jour
 
 BUDGET_STRUCTURE = a01_salon.BUDGET_STRUCTURE
 TAILLE_APERCU = a01_salon.TAILLE_APERCU
@@ -78,7 +79,8 @@ MARGE_COIN_M = a03_salon.MARGE_COIN_M
 COTE_MAX_M = a02_salon.COTE_MAX_M
 Z_PLAN = a02_salon.Z_PLAN
 COULEUR_EXCEPTION = a02_salon.COULEUR_EXCEPTION
-DECALAGE_EXCEPTION = a02_salon.DECALAGE_EXCEPTION
+DECALAGE_EXCEPTION = (0.6, -0.42)                    # plan : étiquette de l'exception, au sud du fauteuil (A09)
+DECALAGE_COTE = {("canape", "fauteuil"): (-0.69, -0.11)}   # plan : étiquette à part, loin du point `apparition` (A09)
 COULEURS_ZONES = a03_salon.COULEURS_ZONES
 COULEUR_WP_A03 = a03_salon.COULEUR_WP_A03
 COULEUR_FERME = "#B8860B"                            # plan : contour au sol des rideaux fermés
@@ -264,14 +266,15 @@ def elements_plan(col):
             res += etiquette(f"APERCU_txt_cote_{a}_{b}", f"{d:.2f} m (exception)", col,
                              (mx + DECALAGE_EXCEPTION[0], my + DECALAGE_EXCEPTION[1], Z_PLAN + 0.02), 0.17, couleur)
         else:
+            dx, dy = DECALAGE_COTE.get((a, b), (0.42 * nx, 0.2 * ny))
             res += etiquette(f"APERCU_txt_cote_{a}_{b}", f"{d:.2f} m", col,
-                             (mx + 0.42 * nx, my + 0.2 * ny, Z_PLAN + 0.02), 0.2, couleur)
+                             (mx + dx, my + dy, Z_PLAN + 0.02), 0.2, couleur)
     for c, z in sorted(petits_objets.zones(NOM).items()):
         (x0, y0, _), (x1, y1, _) = z["boite"]
         coul = COULEURS_ZONES.get(c, "#444444")
         for i, (a, b) in enumerate((((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0)))):
             res.append(barre(f"APERCU_zone_{c}_{i}", col, a, b, Z_PLAN + 0.005, coul, largeur=0.025))
-        pos = {"manga": (x1 + 0.55, (y0 + y1) / 2), "musique": (x1 + 0.75, y1 + 0.15),
+        pos = {"manga": (x1 + 0.55, (y0 + y1) / 2), "musique": (x1 + 0.6, y0 + 0.2),
                "guitare": ((x0 + x1) / 2 + 0.25, y0 - 0.5), "jeux_video": ((x0 + x1) / 2, y0 - 0.2)}[c]
         res += etiquette(f"APERCU_txt_zone_{c}", f"clic : {c}", col, (pos[0], pos[1], Z_PLAN + 0.03), 0.16, coul)
     for k, (a, b) in petits_objets.emprises_sol(NOM).items():
@@ -388,12 +391,7 @@ def apercus(parties, fin, mats):
     with coupe.LedAmbiance(mats["led"], lampes, facteurs["jour"]):
         apercu.rendre(scene, cam_iso, os.path.join(APERCUS, "salon.png"), objets + [humain, soleil_iso] + lampes)
         apercu.regler_rendu(scene, taille=TAILLE_GROS_PLAN)
-        gros_plan("coin_salon.png", ["meuble_vinyle"], ["affiche_ouest", "pochettes", "platine", "guitare"])
-        # Coin nord-ouest : bibliothèque, mangas, angle des murs (jusqu'au chapeau) et bord nord de la fenêtre.
-        fen = next(o for o in maison.ouvertures(NOM) if o["nom"] == "fenetre_salon")
-        nord_f = fen["centre"] + fen["largeur"] / 2
-        gros_plan("coin_bibliotheque.png", ["bibliotheque"], ["mangas"],
-                  autres=[((x0, nord_f - HAUT_COIN_M, p["sol_z"]), (x0, y1, p["haut_mur_z"]))])
+        gros_plan("coin_salon.png", ["meuble_vinyle", "fauteuil"], ["affiche_ouest", "pochettes", "platine", "guitare"])
         # Fenêtre : rideaux ouverts et fermés, même cadrage, côte à côte (jour : la couleur du lin se lit).
         ouvert = os.path.join(AO_DOSSIER, "fenetre_ouvert.png")
         ferme = os.path.join(AO_DOSSIER, "fenetre_ferme.png")
@@ -432,10 +430,10 @@ def apercus(parties, fin, mats):
         apercu.rendre(scene, cam_iso, os.path.join(APERCUS, "salon_nuit.png"), objets + [humain] + lampes)
     apercu.monde(scene)
 
-    # Comparaison : salon d'A04 (archive figée, même caméra, même jour) et salon d'A04b.
-    if not os.path.exists(APERCU_A04):
-        erreur(f"{APERCU_A04} absent : archive des aperçus d'A04 (versionnée)")
-    coupe.cote_a_cote(os.path.join(APERCUS, "comparaison.png"), APERCU_A04, os.path.join(APERCUS, "salon.png"))
+    # Comparaison : salon d'A04b (archive figée, même caméra, même jour) et salon d'A09.
+    if not os.path.exists(APERCU_AVANT):
+        erreur(f"{APERCU_AVANT} absent : archive des aperçus d'A04b (versionnée)")
+    coupe.cote_a_cote(os.path.join(APERCUS, "comparaison.png"), APERCU_AVANT, os.path.join(APERCUS, "salon.png"))
 
     mesurer("salon.png", "jour", fin["camera"], "guitare", ["corps"])
     mesurer("salon_nuit.png", "nuit", fin["camera"], "guitare", ["corps"], MORPH)

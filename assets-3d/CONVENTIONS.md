@@ -14,7 +14,8 @@ salon agrandie à 2,6 × 1,9 m, allège 0,6, 6 carreaux ; bibliothèque poussée
 **A06** (2026-12-22) : modèle fini et matériaux de V2 (`a06_personnage.py`, §13), une carte de normales, premier
 `export/personnage.glb` (sans squelette). **A07** (2026-12-22) : squelette, poids et poses (`a07_personnage.py`,
 `lib/squelette.py`, `lib/controles_pose.py`, §13), short à entrejambe corrigé, `personnage.glb` skinné, sans animation. **A08** (2026-12-22) : sept animations et le manga tenu
-(`a08_personnage.py`, `lib/animation.py`, `lib/manga.py`, `lib/controles_animation.py`, §13).
+(`a08_personnage.py`, `lib/animation.py`, `lib/manga.py`, `lib/controles_animation.py`, §13). **A09** (2026-12-22) : fauteuil glissé de 0,75 m vers le nord, pour ne plus
+cacher le meuble vinyle à la caméra (mêmes scripts `a04_salon.py` et `a08_personnage.py`, `a09_masquage.py`).
 Elles s'appliquent à chaque script `aXX` et à
 l'application (§12). Toute exception est écrite ici et dans `JOURNAL.md`. Les valeurs « à valider à l'œil »
 sont signalées ; Kévin tranche.
@@ -49,6 +50,9 @@ depuis `export/personnage.glb` ; **depuis A07, remplacé par `a07_personnage`**,
 `apercus/a07/` ; `a06_personnage.py` reste un module importé et son `main()` s'arrête en erreur ; `apercus/a06/` est une
 archive figée ; **depuis A08, remplacé par `a08_personnage`**, même place et même `--relire`, aperçus dans `apercus/a08/` ;
 `a07_personnage.py` devient à son tour un module importé et `apercus/a07/` une archive figée), puis `a00c_apercus`.
+**Depuis A09**, `a04_salon` et `a08_personnage -- --relire` écrivent dans `apercus/a09/` ; `apercus/a04b/`, `apercus/a05/` et `apercus/a08/`,
+qui montrent le fauteuil à son ancienne place, sont des archives figées ; `a05_personnage`, qui n'exportait rien, sort de la chaîne (module
+importé, `main()` en erreur). À la fin, `python3 scripts/a09_masquage.py` (Python pur, sans Blender) mesure ce que le fauteuil cache.
 **Valeurs figées (A04b)** : `a00b_test` et `a01_salon` sont des étapes archivées qui lisent encore la fenêtre du
 salon (et `a01_salon` son wp `fenetre`) ; pour que leurs sorties restent identiques au bit près, leur `main()`
 appelle `maison.figer("salon", "figees_avant_a04b")` : `maison.ouvertures` et `maison.points_de_passage` lisent alors
@@ -60,7 +64,7 @@ une valeur changée qu'une étape archivée lit encore passe sous une clé figé
 clé absente avant A06). Ses aperçus et ses empreintes restent identiques au bit près. **A07** : `personnage.figees_avant_a07`
 reconstruit le modèle d'A06 (empreinte `bf0d881442c6aca0`) pour `short_avant_apres.png`. **A07b** : dans
 `salon.figees_avant_a04b.points_de_passage`, `null` = point absent à l'époque (`bibliotheque`) : `maison.points_de_passage` le
-retire de la liste et des voisins, `a01_salon` garde son graphe.
+retire de la liste et des voisins, `a01_salon` garde son graphe. **A09** : le même bloc garde le wp `fauteuil` en (−0,93 ; −1,7).
 
 - `--factory-startup` : aucun réglage ni add-on de l'utilisateur ; **aucun add-on** n'est utilisé (les sources
   BlendKit sont lues par `bpy.data.libraries.load`).
@@ -209,9 +213,9 @@ sans menuiserie) ou `"construite"` (A01 et suivantes : `<pièce>.glb`, sol en la
 `"maquette"`. Les points de passage d'une pièce construite sont dans `maison.json` (`points_de_passage` : nom,
 position (x, y) dans le repère de la pièce, voisins réciproques ; `apparition` obligatoire). Salon (A02) :
 `apparition` (0 ; 0, inchangé), `fond` (−0,5 ; 2,4 : déplacé depuis −2,0 ; 2,5 pour desservir le coin télé),
-`fenetre` (−2,2 ; 0 ; **A04b : (−2,2 ; 0,3)**, face au centre de la fenêtre agrandie), `fauteuil` (−0,93 ; −1,7 depuis A02b, −0,68 en A02 : devant l'assise du fauteuil,
-qu'il suit), `canape` (1,3 ; 1,85 : devant le canapé, sur le tapis) ; A03 : `sud_fauteuil` (−1,0 ; −2,6 :
-contourne le fauteuil par le sud), `guitare` (−2,28 ; −3,02 : en face de la guitare, 0,322 m de son emprise),
+`fenetre` (−2,2 ; 0 ; **A04b : (−2,2 ; 0,3)**, face au centre de la fenêtre agrandie), `fauteuil` (**A09 : (−0,93 ; −0,95)**, calculé : `devant_m` = 0,4 m
+devant le bord avant du siège `assise`, sur l'axe de sa façade ; il suit donc le fauteuil ; Y −1,7 d'A02b à A08), `canape` (1,3 ; 1,85 : devant le canapé, sur le tapis) ; A03 : `sud_fauteuil` (−1,0 ; −2,6 :
+contourne le fauteuil par le sud ; inchangé en A09 : le trajet droit passerait encore à moins de 0,3 m du fauteuil), `guitare` (−2,28 ; −3,02 : en face de la guitare, 0,322 m de son emprise),
 `tele` (1,3 ; 2,6 : devant le meuble télé) ; A07b : `bibliotheque` (−2,309 ; 2,75 : face aux mangas, 0,321 m du
 meuble) ; graphe apparition–{fond, fenetre, fauteuil, sud_fauteuil, bibliotheque}, fond–{canape, tele, bibliotheque},
 fenetre–bibliotheque, canape–tele, sud_fauteuil–guitare. Un point de passage peut imposer un regard (A07b) :
@@ -233,17 +237,20 @@ pose assise (§5) ; salon : `fauteuil` → fauteuil, `canape` → canapé.
   meubles (tapis exclus : on marche dessus), **sauf exception nommée** (A02b, `pieces[].exceptions_passage` :
   paire de meubles, décision, note ; le seuil ne baisse pas pour les autres ; l'exception doit servir, distance
   < `passage_min`, et sans contact) ; devant une fenêtre (bande de `profondeur_devant_fenetre` = 1 m),
-  **rien de plus haut que l'allège** ; `place_guitare` libre **et atteignable** (A02b : grille des positions du
+  **rien de plus haut que l'allège, sauf exception nommée** (A09, `pieces[].exceptions_fenetre` : meuble, fenêtre, décision, note ;
+  la règle ne baisse pas pour les autres ; l'exception doit servir) ; `place_guitare` libre **et atteignable** (A02b : grille des positions du
   personnage au pas `pas_controle_acces` = 5 cm, centres à `rayon_personnage` des meubles et de la place, dans
   l'emprise réduite du rayon ; positions reliées à `apparition` de proche en proche ; l'une d'elles à rayon + pas
   au plus de la place ; même calcul, pour information, vers les meubles cliquables) ; chaque point de passage et
   chaque trajet entre voisins à **`rayon_personnage` = 0,3 m** au moins de tout meuble (tapis exclus) ; point de
   passage assis devant son siège (côté façade, dans sa largeur).
 - Salon (A02 ; A02b : fauteuil à 0,35 m du meuble vinyle, X −1,755, exception de passage fauteuil ↔ meuble
-  vinyle, décision de Kévin, 2026-12-15) :
+  vinyle, décision de Kévin, 2026-12-15 ; **A09 : fauteuil en (−1,755 ; −0,95)**, 0,75 m plus au nord, même écart au mur ouest,
+  décision de Kévin, 2026-12-22 ; l'exception de passage sert toujours : il reste 0,35 m entre les deux, sur 0,275 m de long ;
+  exception de fenêtre pour son dossier, 0,95 m contre 0,6 m d'allège) :
 
 ```
-SALON meublé (X -3..+3, Y -3.5..+3.5 ; schéma d'A02, pas à l'échelle ; A04b : B et ] décalés au nord)     T = meuble télé, C = canapé (dos au sud),
+SALON meublé (X -3..+3, Y -3.5..+3.5 ; schéma d'A02, pas à l'échelle ; A04b : B et ] décalés au nord ; A09 : F et son wp 0,75 m au nord)     T = meuble télé, C = canapé (dos au sud),
      ##########################                                         t = tapis, B = bibliothèque,
      #                TTTTTTT   Y=+3.5                                  V = meuble vinyle, F = fauteuil,
      #            tttttttttt                                            g = place de la guitare (A03),
@@ -254,7 +261,7 @@ SALON meublé (X -3..+3, Y -3.5..+3.5 ; schéma d'A02, pas à l'échelle ; A04b 
   ]  #  o           o
   ]  #
      #V
-     #VFFF  o                                                         fauteuil (-0.93 ; -1.7) ; V-F : 0.35 m
+     #VFFF  o                                                         fauteuil (-0.93 ; -0.95) ; V-F : 0.35 m
      #VFFF                                                              (exception de passage)
      #g
      #. . . . . . . . . . . . .  Y=-3.5
@@ -384,7 +391,7 @@ rotation du meuble, `dossier_ep` et `coussin_dossier_ep` de son modèle), rien n
 "assise": {
   "meuble": "fauteuil",          nom du siège (nœud <pièce>__fauteuil)
   "hauteur_m": 0.45,             dessus des coussins d'assise (= `assise` du meuble)
-  "point": [-1.59, 0.45, 1.7],   point d'assise, repère glTF de la scène (la racine est l'identité) : milieu de la
+  "point": [-1.59, 0.45, 0.95],  point d'assise, repère glTF de la scène (la racine est l'identité) : milieu de la
                                  largeur du siège, milieu de l'assise libre (de l'avant du siège aux coussins de
                                  dossier), à hauteur_m ; le bassin du personnage s'y pose
   "regard": [1, 0, 0],           direction du regard assis (glTF, horizontale, unitaire) = façade du siège
@@ -393,7 +400,7 @@ rotation du meuble, `dossier_ep` et `coussin_dossier_ep` de son modèle), rien n
 }
 ```
 
-Salon : `__wp_fauteuil` → point (−1,59 ; 0,45 ; 1,7), regard +x glTF (est), 90° ; `__wp_canape` → point (1,3 ; 0,45 ;
+Salon : `__wp_fauteuil` → point (−1,59 ; 0,45 ; 0,95) (z 1,7 avant A09), regard +x glTF (est), 90° ; `__wp_canape` → point (1,3 ; 0,45 ;
 −0,98), regard −z glTF (nord), 180°. Contrôles : extras = calcul de `maison.json` (1e-4), regard horizontal unitaire
 et cohérent avec `rotation_y_deg`, point dans l'emprise du siège à sa hauteur d'assise, point de passage devant le
 siège (côté regard) ; aucun autre nœud ne porte `assise`. Le canapé n'a qu'**un** point d'assise (au milieu) ;
@@ -626,7 +633,16 @@ soit 20 px/m de densité médiane au lieu de 79 : suffisant pour un ombrage auss
 - A08 (`apercus/a08/`, `scripts/a08_personnage.py -- --relire`, §13) : une planche par clip, jouée par les animations du GLB
   optimisé : 8 images à la caméra du salon (recentrée), puis les 8 mêmes de 3/4 (studio, ou au salon plus bas pour le fauteuil).
   Vidéos HORS DÉPÔT (`~/kevin/a08_apercus_animes/`) : `bash assets-3d/videos_a08.sh`, à part de `reconstruire.sh`.
+  Archive figée depuis A09.
+- A09 (`apercus/a09/`) : `salon.png`, `salon_nuit.png`, `plan_salon.png`, `fenetre.png`, `coin_salon.png` (fauteuil compris) et
+  `comparaison.png` (A04b à gauche, A09 à droite) par `a04_salon.py` ; `personnage_assis.png` (clip `lire`, GLB optimisé : caméra
+  du salon, puis 3/4) par `a08_personnage.py -- --relire`. `apercus/a04b/` et `apercus/a05/` : archives figées.
 - Les aperçus sont **ouverts et décrits** dans le rapport de chaque étape.
+
+**Masquage par le siège** (A09, `pieces[].masquage_siege`, `scripts/a09_masquage.py`, lignes `MASQUAGE`) : maillages des GLB bruts
+projetés à la caméra de la pièce, pixels de 4 mm ; part de chaque cible cachée par le fauteuil seul, puis avec le personnage assis
+(union de 12 images de `lire`). La façade du meuble vinyle ne doit pas être cachée à plus de `max` = 2 %, sinon `reconstruire.sh` s'arrête.
+Autre place à l'essai, sans rien construire : `--fauteuil <x> <z>` (glTF).
 
 ## §9 Export, optimisation, compression
 
@@ -802,6 +818,8 @@ graphique, écarts, leçons. Le détail et les preuves vont dans `docs/rapports/
   (−2,2 ; 0 ; −0,3) : le personnage qui « va à la fenêtre » s'arrête face à son centre. `salon__zone_clic_manga`
   (et `salon__bibliotheque`, `salon__mangas`) sont 1,45 m plus au nord qu'en A04 (glTF z −1,45), dans l'angle nord-ouest. Rien d'autre ne
   bouge ; ne rien recalculer côté application.
+- **Fauteuil** (A09) : `salon__fauteuil`, `salon__wp_fauteuil`, son extra `assise` et `approche_fauteuil` (dans `personnage.glb`) sont
+  0,75 m plus au nord (glTF z 0,95). Tout se lit dans les GLB : rien à recalculer côté application. Zones de clic inchangées.
 - **Pochettes et jeux** (A04) : `salon__pochettes` (`zone_clic` `musique`) et `salon__jeux` (`zone_clic`
   `jeux_video`) sont dans les `userData.objets` de leur zone (survol). `salon__plante` : décor, aucune zone.
 - **Objets animés** : animer le nœud `__anim_*` lui-même, autour de son origine, axe `userData.axe_gltf` ;
@@ -999,8 +1017,10 @@ squelette` (toutes les poses appliquées au squelette des GLB relus, ≤ 1 mm de
 | `se_lever` | 4,2 s | non | point d'approche | ouvert de 0 à 0,6 s, fermé de 0,6 à 3,6 s |
 
 **Racine** : aucun clip ne la bouge. `asseoir`, `lire` et `se_lever` gardent `personnage__racine` au **point d'approche**, glTF
-(−1,13 ; 0 ; 1,70), rotation y 90° (extra `approche_fauteuil`) ; `os_bassin` porte le déplacement jusqu'à la place d'`assis_allonge`. Le petit saut pour monter sur le
+(−1,13 ; 0 ; 0,95) depuis A09 (z 1,70 en A08), rotation y 90° (extra `approche_fauteuil`) ; `os_bassin` porte le déplacement jusqu'à la place d'`assis_allonge`. Le petit saut pour monter sur le
 fauteuil et en descendre est voulu (accord de Kévin, 2026-12-22).
+**Repère fixe des clips** (A09) : `animations.repere_assise` est la place du siège en A08, gardée comme repère de calcul. Ce n'est pas la place du
+fauteuil. Sans lui, déplacer le fauteuil changeait l'arrondi 32 bits de 81 pistes (0,0001 mm) ; avec lui, les clips restent identiques au bit près.
 
 **Marche** : la cadence et la vitesse se changent ensemble (même facteur), sinon les pieds glissent. `marche` et `attente` n'ont pas la même
 pose : **fondu de 0,25 s**, marche tenue à 0 ou 0,4 s du cycle (`marche_tenue_s`), les deux clips à l'arrêt et le personnage immobile. Un fondu à un autre

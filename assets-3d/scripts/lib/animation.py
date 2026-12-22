@@ -155,10 +155,13 @@ def _cle(cle):
 
 
 def decalage_assise(piece="salon"):
-    """Place de la pose assise retenue vue du point d'approche : déplacement du bassin (axes du personnage, m)."""
+    """Place de la pose assise retenue vue du point d'approche : déplacement du bassin (axes du personnage, m).
+    A09 : calculé avec le siège au `repere_assise` de maison.json, pas à sa place du moment : l'arrondi en 32 bits dépend de la
+    place, et les clips doivent rester identiques au bit près quand le siège bouge dans la pièce."""
     import controles_pose as cp
     pl = personnage.config()["placements"]
-    m = cp.placement(piece, pl["approche"]).inverted() @ cp.placement(piece, pl[config()["assise"]])
+    ici = config()["repere_assise"]
+    m = cp.placement(piece, pl["approche"], ici).inverted() @ cp.placement(piece, pl[config()["assise"]], ici)
     return m.translation.copy()
 
 

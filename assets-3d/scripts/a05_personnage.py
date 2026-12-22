@@ -581,6 +581,13 @@ def references(res):
 # ====================================================================== principal
 
 def main():
+    # A09 : même usage que a06_personnage.py ; son aperçu salon.png montre le salon d'avant A09 (archive)
+    print("ERREUR a05_personnage.py est retiré de la chaîne depuis A09 (module importé par a06, a07 et a08_personnage.py) : "
+          "lancer a08_personnage.py")
+    raise SystemExit(1)
+
+
+def main_a05():
     personnage.figer("figees_avant_a06")          # A06 : valeurs d'A05 (maison.json), sorties inchangées
     outils.nouvelle_scene()
     print(f"[a05] Blender {bpy.app.version_string} · maison.json version {maison.version()} · variantes "

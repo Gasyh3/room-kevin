@@ -42,6 +42,10 @@
 # Depuis A08 (animations, manga tenu, CONVENTIONS §13) : a08_personnage REMPLACE a07_personnage (importé comme module, avec
 # a06_personnage) ; il écrit export/brut/personnage.glb animé, puis « a08_personnage --relire » joue les animations des GLB brut
 # et optimisé et rend apercus/a08/ ; apercus/a07/ est une archive figée. Vidéos hors dépôt : videos_a08.sh, à part.
+# Depuis A09 (fauteuil glissé vers le nord) : a04_salon et a08_personnage écrivent leurs aperçus dans apercus/a09/ ;
+# apercus/a04b/, a05/ et a08/ deviennent des archives figées (elles montrent le fauteuil à son ancienne place) et
+# a05_personnage, qui n'exportait rien, sort de la chaîne (module importé). a09_masquage.py (Python pur) mesure à la fin ce que
+# le fauteuil cache à la caméra du salon.
 # Blender : variable BLENDER si l'emplacement par défaut ne convient pas.
 # Journaux : assets-3d/controle/journaux/ (non versionnés).
 
@@ -76,7 +80,6 @@ SCRIPTS=(
   a00b_test
   a01_salon
   a04_salon
-  a05_personnage
   a08_personnage
   a00c_apercus
 )
@@ -103,9 +106,7 @@ declare -A ATTENTES=(
 APERCUS=(
   assets-3d/apercus/a00b
   assets-3d/apercus/a01
-  assets-3d/apercus/a04b
-  assets-3d/apercus/a05
-  assets-3d/apercus/a08
+  assets-3d/apercus/a09
   assets-3d/apercus/a00c
 )
 # Aperçus d'étapes dont le code a changé depuis (archives versionnées) : contrôlés, jamais effacés ni refaits.
@@ -114,8 +115,11 @@ FIGES=(
   assets-3d/apercus/a02b
   assets-3d/apercus/a03
   assets-3d/apercus/a04
+  assets-3d/apercus/a04b
+  assets-3d/apercus/a05
   assets-3d/apercus/a06
   assets-3d/apercus/a07
+  assets-3d/apercus/a08
 )
 # GLB bruts hérités d'étapes retirées de la chaîne (gardés, ni optimisés ni vérifiés) : piece_test (a00_test, v1).
 HERITES=(
@@ -128,17 +132,16 @@ declare -A OPTIONS_PIECE=( [personnage]="--sans-perte" )
 
 if [[ "${1:-}" == "--zero" ]]; then
   echo "=== --zero : suppression des produits de la chaîne (blend/a00b_*.blend, blend/a01_*.blend, blend/a01_salon.glb," \
-       "blend/a02_*.blend, blend/a03_*.blend, blend/a04_*.blend, blend/a05_*.blend, blend/a05_tmp/, blend/a06_*.blend, blend/a06_tmp/, blend/a07_*.blend, blend/a07_tmp/, blend/a08_*.blend, blend/a08_tmp/, blend/textures/, blend/ao_a00b/, blend/ao_a01/, blend/ao_a02/," \
+       "blend/a02_*.blend, blend/a03_*.blend, blend/a04_*.blend, blend/a06_*.blend, blend/a06_tmp/, blend/a07_*.blend, blend/a07_tmp/, blend/a08_*.blend, blend/a08_tmp/, blend/textures/, blend/ao_a00b/, blend/ao_a01/, blend/ao_a02/," \
        "blend/ao_a03/, blend/ao_a04/, blend/a00c_avant.png," \
        "export/brut/<scènes>, export/<scènes>, ${APERCUS[*]}, $JOURNAUX/) ; rien de C04, de C09, de apercus/a00/ ni de" \
        "${FIGES[*]}"
-  rm -rf assets-3d/blend/textures assets-3d/blend/a05_tmp assets-3d/blend/a06_tmp assets-3d/blend/a07_tmp assets-3d/blend/a08_tmp assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 assets-3d/blend/ao_a02 assets-3d/blend/ao_a03 assets-3d/blend/ao_a04 \
+  rm -rf assets-3d/blend/textures assets-3d/blend/a06_tmp assets-3d/blend/a07_tmp assets-3d/blend/a08_tmp assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 assets-3d/blend/ao_a02 assets-3d/blend/ao_a03 assets-3d/blend/ao_a04 \
          "$JOURNAUX" \
          "${APERCUS[@]}"
   rm -f assets-3d/blend/a00b_*.blend assets-3d/blend/a00b_*.blend1 assets-3d/blend/a01_*.blend assets-3d/blend/a01_*.blend1 \
         assets-3d/blend/a01_salon.glb assets-3d/blend/a02_*.blend assets-3d/blend/a02_*.blend1 \
         assets-3d/blend/a03_*.blend assets-3d/blend/a03_*.blend1 assets-3d/blend/a04_*.blend assets-3d/blend/a04_*.blend1 \
-        assets-3d/blend/a05_*.blend assets-3d/blend/a05_*.blend1 \
         assets-3d/blend/a06_*.blend assets-3d/blend/a06_*.blend1 \
         assets-3d/blend/a07_*.blend assets-3d/blend/a07_*.blend1 \
         assets-3d/blend/a08_*.blend assets-3d/blend/a08_*.blend1 \
@@ -195,6 +198,9 @@ echo "=== a08_personnage --relire (relecture de personnage.glb, aperçus depuis 
 lancer_blender a08_relecture --python assets-3d/scripts/a08_personnage.py -- --relire
 grep -aE "$LIGNES" "$JOURNAUX/a08_relecture.log"
 { cat "$JOURNAUX/a08_relecture.log"; grep -a "^MEMOIRE" "$JOURNAUX/verification_personnage.log"; } >> "$JOURNAUX/a08_personnage.log"
+
+echo "=== a09_masquage (Python pur : ce que le fauteuil cache à la caméra du salon)"
+python3 assets-3d/scripts/a09_masquage.py | tee "$JOURNAUX/a09_masquage.log"
 
 echo "=== inspect"
 for piece in "${PIECES[@]}"; do

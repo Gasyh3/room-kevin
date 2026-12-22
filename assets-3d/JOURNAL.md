@@ -2,6 +2,25 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-22 — A09 : fauteuil glissé vers le nord, meuble vinyle dégagé
+
+**Résumé** : fauteuil de (−1,755 ; −1,7) à **(−1,755 ; −0,95)** Blender, soit glTF z 1,70 → 0,95 (décision de Kévin). Son wp est maintenant calculé
+depuis le siège (`devant_m`), l'extra `assise` et `approche_fauteuil` suivent. Exception nommée `exceptions_fenetre` pour son dossier (0,95 m devant une
+allège de 0,6 m) ; l'exception de passage avec le meuble vinyle reste, il y a toujours 0,35 m entre eux. Nouveau `a09_masquage.py`
+(Python pur), en fin de chaîne. `apercus/a04b/`, `a05/` et `a08/` sont figés, `a05_personnage.py` sort de la chaîne. CONVENTIONS §2, §5, §8, §12, §13.
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` puis sans option (codes 0, mêmes SHA) ; preuves dans `docs/rapports/A09.md`.
+
+**Mesures** : façade du meuble vinyle cachée à **44,09 % avant, 0,00 % après**, personnage assis compris. `salon.glb` 814 356 o (+944), géométrie
+identique ; cinq AO recuites changent (fauteuil, fenêtre, meuble vinyle, petits objets, structure). `personnage.glb` 336 960 o : seul
+`approche_fauteuil.position` change. Scène 60,09 Mo / 64. Contrôles des sept clips : mêmes lignes qu'en A08.
+
+**Écarts** : `sud_fauteuil` ne bouge pas : le trajet droit de l'apparition à la guitare passerait à 0,23 m du fauteuil.
+
+**Leçons** : (1) un déplacement calculé par différence de deux places dans la pièce change d'arrondi 32 bits quand la place change : 81 pistes
+d'animation différaient de 0,0001 mm ; le calculer dans un repère fixe (`animations.repere_assise`) ; (2) comparer le contenu
+décodé, piste par piste, et pas seulement les contrôles, qui affichaient les mêmes chiffres.
+
 ## 2026-12-22 — A08 : animations du personnage, manga tenu
 
 **Résumé** : `a08_personnage.py` remplace `a07_personnage.py` dans la chaîne. Sept clips à 30 images/s dans `personnage.glb` (`attente`,
