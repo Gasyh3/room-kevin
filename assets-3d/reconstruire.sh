@@ -28,7 +28,7 @@
 # Depuis A04b (fenêtre du salon agrandie, bibliothèque décalée) : a04_salon reste le script de la chaîne, ses aperçus
 # vont dans apercus/a04b/ ; apercus/a04/ devient une archive figée (comparaison.png d'A04b en reprend salon.png).
 # a00b_test et a01_salon lisent la fenêtre et le wp `fenetre` d'avant A04b (maison.json, salon.figees_avant_a04b) :
-# leurs sorties ne changent pas.
+# leurs sorties ne changent pas ; le wp `bibliotheque` d'A07b y est absent (null dans le même bloc).
 # Depuis A05 (personnage, trois variantes de proportions, CONVENTIONS §13) : a05_personnage après a04_salon (il importe
 # export/brut/salon.glb tel quel pour apercus/a05/salon.png) ; aucun export (ni GLB, ni AO) ; aperçus dans apercus/a05/ ;
 # references.png écrit HORS DÉPÔT (../a05_hors_depot/), seulement si ../references_personnage/ existe.
@@ -93,7 +93,7 @@ declare -A ATTENTES=(
   [bureau_test]="--piece bureau --wp 2 --lumieres 2 --zones 1 --anims 0 $BUDGETS"
   [chambre_test]="--piece chambre --wp 2 --lumieres 2 --zones 1 --anims 0 $BUDGETS"
   [exterieur_test]="--piece exterieur --wp 0 --lumieres 0 --zones 0 --anims 0 $BUDGETS"
-  [salon]="--piece salon --wp 8 --lumieres 2 --zones 4 --anims 0 --fenetres 1 --vitres 1 --meubles 6 --assises 2 --petits-objets 19 --morphs 1 --budget-petits 3000 $BUDGETS"
+  [salon]="--piece salon --wp 9 --lumieres 2 --zones 4 --anims 0 --fenetres 1 --vitres 1 --meubles 6 --assises 2 --petits-objets 19 --morphs 1 --budget-petits 3000 $BUDGETS"
   [personnage]="--piece personnage --taille-max 1500000 --memoire-max-mo 64"   # budgets propres : personnage.details.budget
 )
 # Produits de la chaîne (supprimés par --zero) : aperçus, AO, .blend.

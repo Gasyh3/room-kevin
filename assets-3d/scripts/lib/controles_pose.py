@@ -207,9 +207,15 @@ def verres(posees, info, m_tete, azimut_deg, grille=7):
 
 # ====================================================================== salon
 
+def point_de_passage(piece, cfg):
+    """Point de passage de la pièce auquel renvoie un placement {"point_de_passage": nom} (A07b)."""
+    return next(w for w in maison.points_de_passage(piece) if w["nom"] == cfg["point_de_passage"])
+
+
 def placement(piece, cfg):
     """Place d'une pose dans la pièce (Blender) : matrice du nœud racine. cfg : {"assise": siège, "avance", "hauteur"}
-    (décalage depuis le point de l'extra `assise`, le long du regard et vers le haut) ou {"position", "rotation_deg"}."""
+    (décalage depuis le point de l'extra `assise`, le long du regard et vers le haut) ou {"point_de_passage": nom}
+    (A07b : position et rotation_deg du point de passage de la pièce, seule source)."""
     if "assise" in cfg:
         a = maison.pose_assise(piece, cfg["assise"])
         x, y, z = a["point_blender"]
@@ -219,7 +225,8 @@ def placement(piece, cfg):
         pos.z = cfg["hauteur"] + z
         rot = math.atan2(reg.x, -reg.y)
     else:
-        pos, rot = Vector((*cfg["position"], 0.0)), math.radians(cfg["rotation_deg"])
+        wp = point_de_passage(piece, cfg)
+        pos, rot = Vector(wp["position"]), math.radians(wp["rotation_deg"])
     return Matrix.Translation(pos) @ Matrix.Rotation(rot, 4, "Z")
 
 

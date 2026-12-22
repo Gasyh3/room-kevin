@@ -56,7 +56,9 @@ une valeur changée qu'une étape archivée lit encore passe sous une clé figé
 **Valeurs figées (A06)** : même règle pour `a05_personnage`, dont le `main()` appelle
 `personnage.figer("figees_avant_a06")` (bloc `personnage.figees_avant_a06` : seules les valeurs changées ; `null` =
 clé absente avant A06). Ses aperçus et ses empreintes restent identiques au bit près. **A07** : `personnage.figees_avant_a07`
-reconstruit le modèle d'A06 (empreinte `bf0d881442c6aca0`) pour `short_avant_apres.png`.
+reconstruit le modèle d'A06 (empreinte `bf0d881442c6aca0`) pour `short_avant_apres.png`. **A07b** : dans
+`salon.figees_avant_a04b.points_de_passage`, `null` = point absent à l'époque (`bibliotheque`) : `maison.points_de_passage` le
+retire de la liste et des voisins, `a01_salon` garde son graphe.
 
 - `--factory-startup` : aucun réglage ni add-on de l'utilisateur ; **aucun add-on** n'est utilisé (les sources
   BlendKit sont lues par `bpy.data.libraries.load`).
@@ -204,8 +206,10 @@ position (x, y) dans le repère de la pièce, voisins réciproques ; `apparition
 `fenetre` (−2,2 ; 0 ; **A04b : (−2,2 ; 0,3)**, face au centre de la fenêtre agrandie), `fauteuil` (−0,93 ; −1,7 depuis A02b, −0,68 en A02 : devant l'assise du fauteuil,
 qu'il suit), `canape` (1,3 ; 1,85 : devant le canapé, sur le tapis) ; A03 : `sud_fauteuil` (−1,0 ; −2,6 :
 contourne le fauteuil par le sud), `guitare` (−2,28 ; −3,02 : en face de la guitare, 0,322 m de son emprise),
-`tele` (1,3 ; 2,6 : devant le meuble télé) ; graphe apparition–{fond, fenetre, fauteuil, sud_fauteuil},
-fond–{canape, tele}, canape–tele, sud_fauteuil–guitare. Un point de passage peut déclarer `assise` (nom d'un siège de la pièce, A02b) : il porte alors la
+`tele` (1,3 ; 2,6 : devant le meuble télé) ; A07b : `bibliotheque` (−2,309 ; 2,75 : face aux mangas, 0,321 m du
+meuble) ; graphe apparition–{fond, fenetre, fauteuil, sud_fauteuil, bibliotheque}, fond–{canape, tele, bibliotheque},
+fenetre–bibliotheque, canape–tele, sud_fauteuil–guitare. Un point de passage peut imposer un regard (A07b) :
+`rotation_deg`, rotation Blender autour de z, 0 = face à −y (`bibliotheque` : −90, vers −X). Un point de passage peut déclarer `assise` (nom d'un siège de la pièce, A02b) : il porte alors la
 pose assise (§5) ; salon : `fauteuil` → fauteuil, `canape` → canapé.
 
 **Gros meubles** (A02, `maison.json` : `style_meubles` commun aux pièces, `pieces[].meubles` par pièce ; code
@@ -357,7 +361,7 @@ target (`salon__rideaux`) ; mêmes wp, mêmes 4 zones de clic. A04b : mêmes nœ
 | `<pièce>__led` | maillage | `led` = true, `led_intensite` (`{"jour": 0.1, "crepuscule": 0.6, "nuit": 1.0}` : facteur par ambiance, dans [0, 1]), `couleur`, `temperature_k`, `intensite` (force émissive de base) | bande LED, matériau **émissif** (`emissiveFactor`, `KHR_materials_emissive_strength` = `intensite`) ; l'application règle `emissiveIntensity` = `intensite` × `led_intensite[ambiance]` |
 | `<scène>__camera_cible` | empty | `azimut_deg`, `elevation_deg`, `ortho_hauteur`, `vers_camera` (glTF, information) | point visé ; caméra orthographique (§3, §4) |
 | `<pièce>__wp_apparition` | empty | `wp` = `apparition`, `voisins` | **obligatoire** : le personnage apparaît ici dans la pièce affichée |
-| `<pièce>__wp_<nom>` | empty | `wp` = `<nom>`, `voisins` (liste de `wp`) ; A02b : `assise` si le point sert à s'asseoir | autres points de passage, au sol ; avec `assise`, le personnage marche jusqu'au point puis prend la **pose assise** (schéma ci-dessous) |
+| `<pièce>__wp_<nom>` | empty | `wp` = `<nom>`, `voisins` (liste de `wp`) ; A02b : `assise` si le point sert à s'asseoir ; A07b : `regard` (direction glTF unitaire) et `rotation_y_deg` (même convention que dans `assise`) si le point impose un regard (`salon__wp_bibliotheque` : [−1, 0, 0], 270°) | autres points de passage, au sol ; avec `assise`, le personnage marche jusqu'au point puis prend la **pose assise** (schéma ci-dessous) |
 | `<pièce>__lumiere_<nom>` | empty | `type` (`point` / `spot` / `zone`), `couleur` (#RRGGBB), `puissance`, `unite` (`cd`, ou `nit` pour `zone`), `portee_m`, `ombres` ; zone : `largeur_m`, `hauteur_m` ; LED : `led` = true, `led_intensite` (même facteur par ambiance que `__led`) | **l'application crée la lumière** (LED : `intensity` = `puissance` × `led_intensite[ambiance]`) ; spot et zone éclairent selon +Z local glTF. `__lumiere_led_nord`, `__lumiere_led_ouest` : une par mur, au milieu de la bande, tournées vers le bas (60°) et l'intérieur |
 | `<pièce>__zone_clic[_<nom>]` | maillage simple, **sans matériau** | `cliquable` = true, `cible` (A02 : + `meuble`) | volume de clic ; jamais dessiné, jamais cuit. A02 : boîte englobante du meuble agrandie de `marge_zone_clic` (3 cm) : `salon__zone_clic_manga` (bibliothèque, `cible` = `manga`) et `salon__zone_clic_musique` (meuble vinyle, `cible` = `musique`) ; **valeurs de `cible` validées par Kévin (A02b, 2026-12-15)**. A03 : extra `objets` (nœuds englobés) ; boîte = union du meuble et des petits objets qui déclarent la même cible, + 3 cm : `manga` (bibliothèque + mangas), `musique` (meuble vinyle + platine, couvercle, vinyles), **`guitare`** (`salon__zone_clic_guitare` : guitare + support) et **`jeux_video`** (`salon__zone_clic_jeux_video` : téléviseur, dalle, console, manette ; le meuble télé n'en fait pas partie) ; aucune ne chevauche une autre |
 | `<scène>__ancre_<nom>` | empty | `ancre` = `<nom>` (+ `texte` facultatif) | point d'accroche ; **aucun texte 3D** ; +Z local glTF = sens de lecture |
@@ -950,10 +954,11 @@ vers l'arrière, z vers le haut), ordre x, y, z. Clé sans côté = miroir. Cuis
 buste vers l'avant : x positif. **La torsion d'un bras se met sur `os_bras`** : coude et poignet restent des charnières, sinon le
 tissu s'essore. `lecture` ne décrit que cou, tête et bras : elle se compose avec `debout` ou une assise.
 
-**Placements** : `assis_*` = décalage depuis l'extra `assise` (avance le long du regard, hauteur) ; `manga` = position au sol.
+**Placements** : `assis_*` = décalage depuis l'extra `assise` (avance le long du regard, hauteur) ; `manga` = nom d'un point de passage du salon (A07b).
 L'extra du salon ne change pas. **Assise retenue : `assis_allonge`** (Kévin, 2026-12-22) ; `assis_bord` reste une pose de passage.
 **Manga pris dans la série haute : `manga_haut`** (Kévin, 2026-12-22) ; `manga_bas` reste une pose de test.
-**Point devant la bibliothèque : (−2,309 ; 2,75)** Blender, rotation −90° (accord de Kévin, 2026-12-22) ; pas encore dans les wp du salon.
+**Point devant la bibliothèque : (−2,309 ; 2,75)** Blender, rotation −90° (accord de Kévin, 2026-12-22) : wp
+`bibliotheque` du salon depuis A07b. `placements.manga` y renvoie (`point_de_passage`) : position et rotation ne sont écrites que là.
 
 **Short** : une seule culotte de la taille aux ourlets, moitiés soudées sur x = 0, sans `bassin` à part
 (`details.short.entrejambe`).

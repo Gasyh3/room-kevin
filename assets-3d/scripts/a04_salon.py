@@ -161,6 +161,10 @@ def finaliser(parties, petits, zones):
         if wp.get("assise"):
             extras["assise"] = maison.extras_assise(NOM, wp["assise"])
             print(f"ASSISE {NOM} : wp {wp['nom']} · {extras['assise']}")
+        regard = maison.extras_regard(wp)                        # A07b : point qui impose un regard
+        if regard:
+            extras.update(regard)
+            print(f"WP {NOM} : {wp['nom']} · position (glTF) {tuple(round(v, 6) + 0.0 for v in maison.vers_gltf(*wp['position']))} · {regard}")
         vides.append(outils.empty(f"{NOM}__wp_{wp['nom']}", col, wp["position"], proprietes=extras,
                                   affichage="SINGLE_ARROW"))
     vides += coupe.lumieres_led(NOM, col)

@@ -2,6 +2,23 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-22 — A07b : point de passage devant la bibliothèque
+
+**Résumé** : nouveau wp `bibliotheque` du salon en (−2,309 ; 2,75) Blender, face aux mangas (`rotation_deg` −90), relié à
+`apparition`, `fond` et `fenetre`. Dans le GLB : `salon__wp_bibliotheque`, avec les extras `regard` et `rotation_y_deg`, contrôlés par
+`verification.py`. `personnage.placements.manga` renvoie à ce point : une seule source. CONVENTIONS §2, §5 et §13.
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` puis sans option (codes 0) ; preuves dans `docs/rapports/A07b.md`.
+
+**Mesures** : 0,321 m de la bibliothèque, au point et sur les trois trajets (0,3 exigé). `salon.glb` 813 412 o (+236), 47 nœuds ;
+géométrie, textures et AO identiques. `personnage.glb` inchangé. Seul aperçu modifié par l'étape : `a04b/plan_salon.png`.
+
+**Écarts** : `a07/fauteuil_choix.png`, `a07/short_avant_apres.png` et `a07/salon_debout.png` ont chacun deux rendus possibles (5 à
+10 pixels, 1/255), déjà avec le code d'A07 ; même genre d'instabilité que `a04b/salon_nuit.png`.
+
+**Leçons** : (1) dans un bloc figé, `null` retire un point ajouté après l'étape archivée ; (2) avant d'accuser une modification
+d'un SHA qui bouge, rejouer le rendu avec le code commité, dans une copie hors dépôt.
+
 ## 2026-12-22 — A07 : squelette, poids et poses du personnage, entrejambe du short
 
 **Résumé** : `a07_personnage.py` remplace `a06_personnage.py` dans la chaîne. Short d'un seul tenant (plus de V du bassin),

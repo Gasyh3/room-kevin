@@ -356,6 +356,16 @@ def controler_contrat(g, a):
         for v in exw.get("voisins", []):
             if v not in noms_wp:
                 erreur(f"{noeuds[i]['name']} : voisin {v} inconnu")
+    if not exterieur:                                            # A07b : regard des points qui en imposent un
+        prevus = {w["nom"]: maison.extras_regard(w) for w in maison.points_de_passage(piece)}
+        for i in wps:
+            exw = noeuds[i].get("extras", {})
+            lu, prevu = {k: exw[k] for k in ("regard", "rotation_y_deg") if k in exw}, prevus.get(exw.get("wp"), {})
+            if lu != prevu:
+                erreur(f"{noeuds[i]['name']} : regard {lu} (maison.json : {prevu})")
+            elif prevu:
+                ok(f"regard {noeuds[i]['name']} : {json.dumps(lu)} · position glTF "
+                   f"{[round(x, 3) for x in noeuds[i].get('translation', [0, 0, 0])]} = maison.json")
     ok(f"points de passage : {sorted(noms_wp)}")
     lums = un("lumiere", False)
     if len(lums) < a["lumieres"]:

@@ -331,15 +331,20 @@ def tailles_ao():
 
 
 def points_de_passage(nom):
-    """Points de passage d'une pièce : [{nom, position (x, y, sol), voisins, assise (nom du siège ou None, A02b)}],
+    """Points de passage d'une pièce : [{nom, position (x, y, sol), voisins, assise (nom du siège ou None, A02b),
+    rotation_deg (A07b : rotation Blender autour de z du personnage à ce point, 0 = face à -y ; None = libre)}],
     positions dans le repère de la pièce ; contrôle : `apparition` présent, voisins existants et réciproques, points dans l'emprise utile."""
     p = piece(nom)
     res = []
     figes = _bloc_fige(nom).get("points_de_passage", {})          # A04b : positions figées (figer)
+    absents = {k for k, v in figes.items() if v is None}          # A07b : points ajoutés après l'étape archivée
     for w in _brute(nom).get("points_de_passage", []):
+        if w["nom"] in absents:
+            continue
         x, y = figes.get(w["nom"], w["position"])
         res.append({"nom": w["nom"], "position": (x, y, p["sol_z"]),
-                    "voisins": list(w["voisins"]), "assise": w.get("assise")})
+                    "voisins": [v for v in w["voisins"] if v not in absents], "assise": w.get("assise"),
+                    "rotation_deg": w.get("rotation_deg")})
     noms = {w["nom"] for w in res}
     if res and "apparition" not in noms:
         raise ValueError(f"{nom} : point de passage « apparition » absent")
@@ -351,6 +356,17 @@ def points_de_passage(nom):
             if v not in noms or w["nom"] not in next(z for z in res if z["nom"] == v)["voisins"]:
                 raise ValueError(f"{nom} : voisin {v} de {w['nom']} inconnu ou non réciproque")
     return res
+
+
+def extras_regard(wp):
+    """A07b : extras `regard` (direction glTF unitaire) et `rotation_y_deg` (autour de +y glTF, amène +z local sur
+    `regard`, dans [0, 360[) d'un point de passage qui a une `rotation_deg` ; {} sinon. Même convention que `assise`."""
+    if wp.get("rotation_deg") is None:
+        return {}
+    a = math.radians(wp["rotation_deg"])
+    g = vers_gltf(math.sin(a), -math.cos(a), 0.0)                 # personnage au repos : regard vers -y Blender
+    return {"regard": [round(float(v), 6) + 0.0 for v in g],
+            "rotation_y_deg": round(math.degrees(math.atan2(g[0], g[2])) % 360.0, 6)}
 
 
 def plinthes(nom):

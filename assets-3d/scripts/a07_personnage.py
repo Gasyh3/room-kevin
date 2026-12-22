@@ -210,6 +210,8 @@ def controler_fauteuil(nom, posees, m):
 def controler_manga(nom, posees):
     cf, cfg = cp.seuils(), personnage.config()["placements"]["manga"]
     M = cp.placement(PIECE, cfg)
+    lieu = cp.point_de_passage(PIECE, cfg)               # A07b : la place vient du point de passage du salon
+    pos = lieu["position"][:2]
     monde = placer(posees, M)
     main = [p for pc in monde if pc.nom in ("main.R", "pouce.R") for p in pc.v]
     serie = "bas" if nom == "manga_bas" else "haut"
@@ -219,20 +221,18 @@ def controler_manga(nom, posees):
                          if round(b[0][2], 3) == zs[0 if serie == "bas" else -1]), key=lambda x: x[0])
     pav = {f"{n}/{p['cle']}": p["monde"] for n, (mb, ps) in meubles.parties_monde(PIECE).items() if mb["type"] != "tapis" for p in ps}
     pire = max(((cp.pire_boite([q for pc in monde for q in pc.v], bb), n) for n, bb in pav.items()), key=lambda x: x[0])
-    ds, proche = min((cp.distance_boite(Vector((*cfg["position"], 0.0)), ((bb[0][0], bb[0][1], 0.0), (bb[1][0], bb[1][1], 0.0))), n)
+    ds, proche = min((cp.distance_boite(Vector((*pos, 0.0)), ((bb[0][0], bb[0][1], 0.0), (bb[1][0], bb[1][1], 0.0))), n)
                      for n, bb in pav.items())
     pas, libres, relies = meubles.positions_libres(PIECE)
-    voisin = min(relies, key=lambda c: math.dist(libres[c], cfg["position"]))
-    dv = math.dist(libres[voisin], cfg["position"])
-    wp = min(maison.points_de_passage(PIECE), key=lambda w: math.dist(w["position"][:2], cfg["position"]))
+    voisin = min(relies, key=lambda c: math.dist(libres[c], pos))
+    dv = math.dist(libres[voisin], pos)
     pen_tome = max(cp.pire_boite(main, bb) for _, _, bb in tomes)
     ok = d <= cf["main_tome"] and ds >= cf["distance_meubles"] - 1e-9 and pire[0] <= cf["penetration_siege"] and dv <= pas
     g = maison.vers_gltf(*M.translation)
     print(f"MANGA {nom} : main à {mm(d)} du tome {bloc} n° {k + 1} (z {b[0][2]:.3f} … {b[1][2]:.3f}) · main dans un tome "
-          f"{mm(pen_tome)} · corps dans un meuble {mm(pire[0])} · position (Blender) {tuple(cfg['position'])}, glTF ({g[0]:.3f} ; "
-          f"{g[1]:.3f} ; {g[2]:.3f}), rotation {cfg['rotation_deg']}° · meuble le plus proche {proche} à {ds:.3f} m · case libre reliée à "
-          f"apparition à {dv:.3f} m (pas {pas}) · wp existant le plus proche {wp['nom']} à "
-          f"{math.dist(wp['position'][:2], cfg['position']):.2f} m -> {'OK' if ok else 'ERREUR'}")
+          f"{mm(pen_tome)} · corps dans un meuble {mm(pire[0])} · position (Blender) {tuple(pos)}, glTF ({g[0]:.3f} ; "
+          f"{g[1]:.3f} ; {g[2]:.3f}), rotation {lieu['rotation_deg']}° · meuble le plus proche {proche} à {ds:.3f} m · case libre reliée à "
+          f"apparition à {dv:.3f} m (pas {pas}) · wp {lieu['nom']}, voisins {', '.join(lieu['voisins'])} -> {'OK' if ok else 'ERREUR'}")
     if not ok:
         erreur(f"manga {nom}")
 
