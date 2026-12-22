@@ -21,14 +21,19 @@ et objets.png d'A04 n'ont pas d'équivalent en A04b : ni le coin télé ni les o
 A09 (même script) : fauteuil glissé de 0,75 m vers le nord (maison.json) ; son point de passage et sa pose assise suivent.
 Aperçus dans apercus/a09/ ; apercus/a04b devient une archive figée (coin_bibliotheque.png n'a pas d'équivalent : rien n'y change).
 
+A10 (même script) : deux cases de vinyles de plus (colonne nord du meuble vinyle, maison.json), tranches relues dans l'atlas
+existant. Aperçus dans apercus/a10/ ; apercus/a09 devient une archive figée (comparaison.png et comparaison_coin.png en reprennent
+salon.png et coin_salon.png).
+
 Produit (chemins relatifs à assets-3d/) :
   blend/a04_salon.blend                   scène de travail (non versionnée)
   blend/ao_a04/*.png                      AO cuites, atlas, images des affiches (non versionnés, embarqués dans le GLB)
   export/brut/salon.glb                   export brut ; optimisé par reconstruire.sh -> export/salon.glb
-  apercus/a09/salon.png, salon_nuit.png, plan_salon.png, fenetre.png, coin_salon.png, comparaison.png
+  apercus/a10/salon.png, salon_nuit.png, plan_salon.png, fenetre.png, coin_salon.png, meuble_vinyle.png, comparaison.png,
+  comparaison_coin.png
 
 Lancement (voir reconstruire.sh et CONVENTIONS §1), depuis la racine du dépôt, APRÈS a01_salon (comparaison.png
-reprend apercus/a04b/salon.png, archive figée d'A04b depuis A09) :
+reprend apercus/a09/salon.png, archive figée d'A09 depuis A10) :
   "/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup \
       --python-exit-code 1 --python assets-3d/scripts/a04_salon.py
 
@@ -69,8 +74,8 @@ ASSETS = os.path.dirname(ICI)
 BLEND = os.path.join(ASSETS, "blend", "a04_salon.blend")
 AO_DOSSIER = os.path.join(ASSETS, "blend", "ao_a04")
 BRUT = os.path.join(ASSETS, "export", "brut", f"{NOM}.glb")
-APERCUS = os.path.join(ASSETS, "apercus", "a09")
-APERCU_AVANT = os.path.join(ASSETS, "apercus", "a04b", "salon.png")  # salon d'A04b (archive), même caméra, jour
+APERCUS = os.path.join(ASSETS, "apercus", "a10")
+AVANT = os.path.join(ASSETS, "apercus", "a09")       # aperçus d'A09 (archive) : mêmes caméras, jour
 
 BUDGET_STRUCTURE = a01_salon.BUDGET_STRUCTURE
 TAILLE_APERCU = a01_salon.TAILLE_APERCU
@@ -392,6 +397,7 @@ def apercus(parties, fin, mats):
         apercu.rendre(scene, cam_iso, os.path.join(APERCUS, "salon.png"), objets + [humain, soleil_iso] + lampes)
         apercu.regler_rendu(scene, taille=TAILLE_GROS_PLAN)
         gros_plan("coin_salon.png", ["meuble_vinyle", "fauteuil"], ["affiche_ouest", "pochettes", "platine", "guitare"])
+        gros_plan("meuble_vinyle.png", ["meuble_vinyle"], ["vinyles", "platine", "pochettes"])
         # Fenêtre : rideaux ouverts et fermés, même cadrage, côte à côte (jour : la couleur du lin se lit).
         ouvert = os.path.join(AO_DOSSIER, "fenetre_ouvert.png")
         ferme = os.path.join(AO_DOSSIER, "fenetre_ferme.png")
@@ -430,10 +436,12 @@ def apercus(parties, fin, mats):
         apercu.rendre(scene, cam_iso, os.path.join(APERCUS, "salon_nuit.png"), objets + [humain] + lampes)
     apercu.monde(scene)
 
-    # Comparaison : salon d'A04b (archive figée, même caméra, même jour) et salon d'A09.
-    if not os.path.exists(APERCU_AVANT):
-        erreur(f"{APERCU_AVANT} absent : archive des aperçus d'A04b (versionnée)")
-    coupe.cote_a_cote(os.path.join(APERCUS, "comparaison.png"), APERCU_AVANT, os.path.join(APERCUS, "salon.png"))
+    # Comparaisons : aperçus d'A09 (archive figée, mêmes caméras, même jour) à gauche, d'A10 à droite.
+    for sortie, vue in (("comparaison.png", "salon.png"), ("comparaison_coin.png", "coin_salon.png")):
+        avant = os.path.join(AVANT, vue)
+        if not os.path.exists(avant):
+            erreur(f"{avant} absent : archive des aperçus d'A09 (versionnée)")
+        coupe.cote_a_cote(os.path.join(APERCUS, sortie), avant, os.path.join(APERCUS, vue))
 
     mesurer("salon.png", "jour", fin["camera"], "guitare", ["corps"])
     mesurer("salon_nuit.png", "nuit", fin["camera"], "guitare", ["corps"], MORPH)

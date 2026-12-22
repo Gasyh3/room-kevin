@@ -297,7 +297,8 @@ def _meuble(nom, nm):
 def _rangement(nom, o):
     """Objets rangés dans des cases (vinyles, mangas ; A04 : boîtiers de jeux, rangés comme les mangas) : [(case,
     case_boite, [(clé, x0, x1, recul, couleur, données)])]
-    en mètres, repère du meuble. Contrôle : tout tient dans la largeur de la case."""
+    en mètres, repère du meuble. Contrôle : tout tient dans la largeur de la case. A10 : `vide_avant_bloc` (vinyles) met
+    la place libre de la case avant ce bloc (sans lui, elle reste au bout) : les blocs suivants calent sur l'autre côté."""
     md = style()["modeles"][o["type"]]
     m = _meuble(nom, o["support"]["meuble"])
     cs = meubles.cases(m)
@@ -310,8 +311,12 @@ def _rangement(nom, o):
         x = a[0] + md["jeu_cote"]
         elems = []
         if o["type"] == "vinyles":
+            libre = (b[0] - a[0] - 2 * md["jeu_cote"] - (len(c["blocs"]) - 1) * md["ecart_blocs"]
+                     - sum(bl["pochettes"] for bl in c["blocs"]) * md["epaisseur"])
             for i, bl in enumerate(c["blocs"]):
                 w = bl["pochettes"] * md["epaisseur"]
+                if i == c.get("vide_avant_bloc"):
+                    x += max(libre, 0.0)
                 elems.append((f"bloc_{i}", x, x + w, bl["recul"], None, bl))
                 x += w + md["ecart_blocs"]
             x -= md["ecart_blocs"]
@@ -328,12 +333,38 @@ def _rangement(nom, o):
     return res
 
 
+def _region_propre(c):
+    """Vrai si la case a sa propre région dans l'atlas ; faux (A10) si ses blocs relisent les tranches d'une autre case
+    (`tranches`). Une case ne mélange pas les deux."""
+    relus = ["tranches" in bl for bl in c.get("blocs", [])]
+    if any(relus) and not all(relus):
+        raise ValueError(f"case {c['case']} : `tranches` sur tous les blocs ou sur aucun")
+    return not any(relus)
+
+
+def _region_bloc(nom, o, md, at, bl):
+    """A10 : (u0, u1, y, hauteur) en px d'un bloc qui relit `pochettes` tranches d'un bloc d'une autre case, à partir de la
+    tranche `debut` ; `miroir` = de droite à gauche."""
+    s = bl["tranches"]
+    case, _, elems = next(r for r in _rangement(nom, o) if r[0] == tuple(s["case"]))
+    if (o["nom"], case) not in at["regions"]:
+        raise ValueError(f"{nom} : {o['nom']} : la case {s['case']} n'a pas de région dans l'atlas")
+    _, xs, _, _, _, source = elems[s["bloc"]]
+    if s["debut"] < 0 or s["debut"] + bl["pochettes"] > source["pochettes"]:
+        raise ValueError(f"{nom} : {o['nom']} : tranches {s} hors du bloc source ({source['pochettes']} pochettes)")
+    rx, ry, _, rh = at["regions"][(o["nom"], case)]
+    u0 = rx + (xs - elems[0][1] + s["debut"] * md["epaisseur"]) * at["densite"]
+    u1 = u0 + bl["pochettes"] * md["epaisseur"] * at["densite"]
+    return (u1, u0, ry, rh) if s["miroir"] else (u0, u1, ry, rh)
+
+
 def atlas(nom):
     """Disposition du petit atlas commun des petits objets d'une pièce : {"taille": (w, h), "regions": {clé:
     (x, y, w, h) px, y depuis le haut}, "pastilles": {clé: (x, y, w, h)}, "densite": px/m}. Une région par case
     rangée (largeur occupée × hauteur de l'objet, à `densite_px_m`), une pastille par couleur annexe et par couleur
     de série ; rangement en lignes, `marge_px` autour de chaque rectangle. A04 : boîtiers de jeux (région par case,
-    comme les mangas) et une région carrée par face de pochette posée de face (`densite_faces_px_m`)."""
+    comme les mangas) et une région carrée par face de pochette posée de face (`densite_faces_px_m`). A10 : pas de
+    région pour une case dont les blocs relisent les tranches d'une autre (`tranches`)."""
     sa = style()["atlas"]
     W, H = sa["taille_px"]
     d, mg, ps = sa["densite_px_m"], sa["marge_px"], sa["pastille_px"]
@@ -347,7 +378,9 @@ def atlas(nom):
             rects += [((o["nom"], f"face_{k}"), cote, cote) for k in range(len(o["faces"]))]
         else:
             haut = md["pochette"] if o["type"] == "vinyles" else md["tome"][2]
-            for case, (a, b), elems in _rangement(nom, o):
+            for c, (case, (a, b), elems) in zip(o["cases"], _rangement(nom, o)):
+                if not _region_propre(c):
+                    continue
                 larg = elems[-1][2] - elems[0][1]
                 rects.append(((o["nom"], case), math.ceil(larg * d), math.ceil(haut * d)))
         for k in sorted(o.get("couleurs_annexes", {})):
@@ -377,6 +410,12 @@ def _uv_rect(at, x0, y0, x1, y1):
     W, H = at["taille"]
     u0, u1, v0, v1 = x0 / W, x1 / W, 1 - y1 / H, 1 - y0 / H
     return [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+
+
+def _uv_texel(at, u, vers, y):
+    """A10 : centre du premier texel entier à partir du bord `u`, en allant vers `vers` : une couleur unie de l'atlas."""
+    x = math.ceil(u - EPS) if vers > u else math.floor(u + EPS) - 1
+    return _uv_rect(at, x + 0.25, math.floor(y) + 0.25, x + 0.75, math.floor(y) + 0.75)
 
 
 def _uv_pastille(at, cle):
@@ -576,11 +615,14 @@ def _ranges(nom, o, md, hauteur, profondeur, retrait):
     at = atlas(nom)
     p = []
     for case, (a, b), elems in _rangement(nom, o):
-        rx, ry, rw, rh = at["regions"][(o["nom"], case)]
         x_case = elems[0][1]
-        for cle, x0, x1, recul, couleur, _ in elems:
-            u0 = rx + (x0 - x_case) * at["densite"]
-            u1 = rx + (x1 - x_case) * at["densite"]
+        for cle, x0, x1, recul, couleur, donnees in elems:
+            if "tranches" in donnees:
+                u0, u1, ry, rh = _region_bloc(nom, o, md, at, donnees)
+            else:
+                rx, ry, _, rh = at["regions"][(o["nom"], case)]
+                u0 = rx + (x0 - x_case) * at["densite"]
+                u1 = rx + (x1 - x_case) * at["densite"]
             y0 = a[1] + retrait + recul
             if o["type"] == "vinyles":
                 dessus, cote = _uv_pastille(at, (o["nom"], "carton")), _uv_pastille(at, (o["nom"], "couverture"))
@@ -590,6 +632,8 @@ def _ranges(nom, o, md, hauteur, profondeur, retrait):
                 dessus, cote = _uv_pastille(at, (o["nom"], "pages")), _uv_pastille(at, (o["nom"], couleur))
             uv = {"cote_0": _uv_rect(at, u0, ry, u1, ry + rh), "haut": dessus, "bas": dessus, "cote_2": dessus,
                   "cote_1": cote, "cote_3": cote}
+            if "tranches" in donnees:                    # A10 : flanc de la couleur de la tranche du bord (visible côté vide)
+                uv["cote_3"], uv["cote_1"] = _uv_texel(at, u0, u1, ry + rh / 2), _uv_texel(at, u1, u0, ry + rh / 2)
             nom_case = "_".join(map(str, case)) if isinstance(case, tuple) else str(case)
             p.append(_boite(f"{cle}_case_{nom_case}", (x0, y0, a[2]), (x1, y0 + profondeur, a[2] + hauteur), "atlas", uv=uv))
     return p
@@ -1460,6 +1504,20 @@ def controler(nom):
                           f"posés sur le fond de leur case à {max(ecarts) * 1000:.3f} mm au plus (± {tol * 1000:g} mm) · "
                           f"hors de leur case : {hors or 'aucun'} -> {'OK' if bon else 'ERREUR'}")
             ok &= bon
+            if o["type"] == "vinyles":         # A10 : par case, place libre et retrait sur la façade du meuble
+                md = sp["modeles"]["vinyles"]
+                for case, (ca, cb), elems in _rangement(nom, o):
+                    bords = [ca[0]] + [x for e in elems for x in (e[1], e[2])] + [cb[0]]
+                    vides = [bords[i + 1] - bords[i] for i in range(0, len(bords), 2)]
+                    k = vides.index(max(vides))
+                    ou = "à gauche" if k == 0 else "à droite" if k == len(elems) else f"entre les blocs {k - 1} et {k}"
+                    avant = md["retrait"] + min(e[3] for e in elems)
+                    fond = cb[1] - ca[1] - md["retrait"] - md["pochette"] - max(e[3] for e in elems)
+                    bon = min(vides) >= 0 and avant >= 0 and fond >= 0
+                    lignes.append(f"{nn} case {case} : {len(elems)} blocs, {sum(e[5]['pochettes'] for e in elems)} pochettes · plus "
+                                  f"grand vide {vides[k] * 100:.1f} cm {ou}, sur {(cb[0] - ca[0]) * 100:.1f} · façade à {avant * 1000:.0f} mm "
+                                  f"au moins, fond à {fond * 1000:.0f} mm au moins -> {'OK' if bon else 'ERREUR'}")
+                    ok &= bon
             continue
         ecart = a[2] - bas
         bon = abs(ecart) <= tol and dedans
@@ -1764,6 +1822,8 @@ def pixels_atlas(nom):
         md = style()["modeles"][o["type"]]
         rng = random.Random(o["graine"])
         for case, _, elems in _rangement(nom, o):
+            if (o["nom"], case) not in at["regions"]:      # A10 : tranches relues dans une autre case, rien à dessiner
+                continue
             x0, y0, w, h = at["regions"][(o["nom"], case)]
             x_case = elems[0][1]
             reg = np.zeros((h, w, 3))

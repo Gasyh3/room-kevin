@@ -2,6 +2,25 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-22 — A10 : vinyles dans les deux cases de droite
+
+**Résumé** : la colonne nord du meuble vinyle, vide et bien visible depuis A09, reçoit 7 blocs (200 pochettes) dans l'objet `vinyles` : case
+du haut (1, 1), 4 blocs et un vide au milieu ; case du bas (1, 0), 3 blocs calés à droite et un vide à gauche. Les cases de gauche ne changent pas. Trois
+clés nouvelles dans `maison.json` : `vide_avant_bloc`, `tranches` (morceau d'un bloc existant relu dans l'atlas), `miroir`. Aperçus dans
+`apercus/a10/`, `apercus/a09/` est figé. CONVENTIONS §1, §4, §6, §7, §8.
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` puis sans option ; preuves dans `docs/rapports/A10.md`.
+
+**Mesures** : petits objets **2 164 triangles** / 3 000 (+84), `salon.glb` 816 048 o (+1 692), scène 60,10 Mo / 64, 56 primitives comme avant.
+Atlas identique au bit près ; une seule AO change, la commune des petits objets, redépliée en entier : densité médiane 76 → **66 px/m**. Hors du
+meuble vinyle, les aperçus du salon bougent de 9 niveaux au plus de jour, 11 de nuit. `personnage.glb` inchangé.
+
+**Écarts** : l'atlas n'avait plus la place pour deux régions de plus : les tranches relisent en miroir celles de la case opposée en
+diagonale. Le flanc des blocs relus prend la couleur de leur tranche du bord, et non la couleur `couverture` des blocs de gauche.
+
+**Leçons** : un vide à gauche d'un bloc montre tout son flanc à la caméra, un vide à droite montre le fond de la case : au premier essai, les deux
+flancs du même violet attiraient plus l'œil que les tranches.
+
 ## 2026-12-22 — A09 : fauteuil glissé vers le nord, meuble vinyle dégagé
 
 **Résumé** : fauteuil de (−1,755 ; −1,7) à **(−1,755 ; −0,95)** Blender, soit glTF z 1,70 → 0,95 (décision de Kévin). Son wp est maintenant calculé

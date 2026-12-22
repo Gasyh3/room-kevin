@@ -243,7 +243,7 @@
       },
       "vinyles": {
         "pochette": 0.315, "epaisseur": 0.003, "jeu_cote": 0.01, "retrait": 0.03, "ecart_blocs": 0.002,
-        "description": "pochettes de 31,5 × 31,5 cm debout, en blocs le long de la case (largeur selon X local du meuble) ; chaque bloc avance ou recule de `recul` ; tranches dessinées dans l'atlas (rayures de 1 à 3 pochettes par couleur)"
+        "description": "pochettes de 31,5 × 31,5 cm debout, en blocs le long de la case (largeur selon X local du meuble) ; chaque bloc avance ou recule de `recul` ; tranches dessinées dans l'atlas (rayures de 1 à 3 pochettes par couleur), ou relues dans la région d'une autre case (A10, `tranches`)"
       },
       "mangas": {
         "tome": [0.016, 0.115, 0.175], "jeu_cote": 0.01, "retrait": 0.02, "ecart_series": 0.004,
@@ -365,11 +365,20 @@
         { "nom": "vinyles", "type": "vinyles", "support": { "type": "cases", "meuble": "meuble_vinyle" }, "zone_clic": "musique",
           "cases": [
             { "case": [0, 0], "blocs": [{ "pochettes": 36, "recul": 0.0 }, { "pochettes": 28, "recul": 0.012 }, { "pochettes": 41, "recul": 0.004 }, { "pochettes": 22, "recul": 0.016 }] },
-            { "case": [0, 1], "blocs": [{ "pochettes": 30, "recul": 0.008 }, { "pochettes": 44, "recul": 0.0 }, { "pochettes": 26, "recul": 0.014 }] }
+            { "case": [0, 1], "blocs": [{ "pochettes": 30, "recul": 0.008 }, { "pochettes": 44, "recul": 0.0 }, { "pochettes": 26, "recul": 0.014 }] },
+            { "case": [1, 0], "vide_avant_bloc": 0, "blocs": [
+              { "pochettes": 23, "recul": 0.017, "tranches": { "case": [0, 1], "bloc": 2, "debut": 2, "miroir": true } },
+              { "pochettes": 39, "recul": 0.003, "tranches": { "case": [0, 1], "bloc": 1, "debut": 4, "miroir": true } },
+              { "pochettes": 27, "recul": 0.01, "tranches": { "case": [0, 1], "bloc": 0, "debut": 1, "miroir": true } }] },
+            { "case": [1, 1], "vide_avant_bloc": 2, "blocs": [
+              { "pochettes": 37, "recul": 0.006, "tranches": { "case": [0, 0], "bloc": 2, "debut": 2, "miroir": true } },
+              { "pochettes": 20, "recul": 0.018, "tranches": { "case": [0, 0], "bloc": 3, "debut": 1, "miroir": true } },
+              { "pochettes": 24, "recul": 0.0, "tranches": { "case": [0, 0], "bloc": 1, "debut": 1, "miroir": true } },
+              { "pochettes": 30, "recul": 0.012, "tranches": { "case": [0, 0], "bloc": 0, "debut": 4, "miroir": true } }] }
           ],
           "couleurs": ["#8C6A5D", "#5E6E82", "#B8A27A", "#7A5C7E", "#3C3C40", "#C9C2B6", "#9A4F3E", "#4F5B6B", "#A88F86"],
           "couleurs_annexes": { "carton": "#B9AE98", "couverture": "#6E5A6E" }, "graine": 401,
-          "note": "cases de la colonne sud (les plus visibles depuis la caméra, au-dessus et au sud du fauteuil) ; tranches de couleurs désaturées, rien de vert sauge" },
+          "note": "les quatre cases ([colonne, rangée] : colonne 0 = sud, à gauche depuis la caméra ; rangée 0 = en bas) ; tranches de couleurs désaturées, rien de vert sauge. A10 : colonne nord ajoutée (dégagée par A09), sans région de plus dans l'atlas : chaque bloc relit en miroir (`tranches` : case, bloc, première tranche) un morceau d'un bloc de la case opposée en diagonale ; `vide_avant_bloc` : la place libre de la case se met avant ce bloc" },
         { "nom": "mangas", "type": "mangas", "support": { "type": "cases", "meuble": "bibliotheque" }, "zone_clic": "manga",
           "cases": [
             { "case": 2, "series": [{ "tomes": 18, "couleur": "#B23A3A", "tranche": "blanche" }, { "tomes": 9, "couleur": "#2F5D8C", "tranche": "blanche" },

@@ -15,7 +15,8 @@ salon agrandie à 2,6 × 1,9 m, allège 0,6, 6 carreaux ; bibliothèque poussée
 `export/personnage.glb` (sans squelette). **A07** (2026-12-22) : squelette, poids et poses (`a07_personnage.py`,
 `lib/squelette.py`, `lib/controles_pose.py`, §13), short à entrejambe corrigé, `personnage.glb` skinné, sans animation. **A08** (2026-12-22) : sept animations et le manga tenu
 (`a08_personnage.py`, `lib/animation.py`, `lib/manga.py`, `lib/controles_animation.py`, §13). **A09** (2026-12-22) : fauteuil glissé de 0,75 m vers le nord, pour ne plus
-cacher le meuble vinyle à la caméra (mêmes scripts `a04_salon.py` et `a08_personnage.py`, `a09_masquage.py`).
+cacher le meuble vinyle à la caméra (mêmes scripts `a04_salon.py` et `a08_personnage.py`, `a09_masquage.py`). **A10** (2026-12-22) : vinyles dans les deux cases de
+la colonne nord du meuble vinyle (mêmes scripts, atlas inchangé).
 Elles s'appliquent à chaque script `aXX` et à
 l'application (§12). Toute exception est écrite ici et dans `JOURNAL.md`. Les valeurs « à valider à l'œil »
 sont signalées ; Kévin tranche.
@@ -53,6 +54,7 @@ archive figée ; **depuis A08, remplacé par `a08_personnage`**, même place et 
 **Depuis A09**, `a04_salon` et `a08_personnage -- --relire` écrivent dans `apercus/a09/` ; `apercus/a04b/`, `apercus/a05/` et `apercus/a08/`,
 qui montrent le fauteuil à son ancienne place, sont des archives figées ; `a05_personnage`, qui n'exportait rien, sort de la chaîne (module
 importé, `main()` en erreur). À la fin, `python3 scripts/a09_masquage.py` (Python pur, sans Blender) mesure ce que le fauteuil cache.
+**Depuis A10**, les deux mêmes scripts écrivent dans `apercus/a10/` ; `apercus/a09/`, où ces deux cases sont vides, est une archive figée.
 **Valeurs figées (A04b)** : `a00b_test` et `a01_salon` sont des étapes archivées qui lisent encore la fenêtre du
 salon (et `a01_salon` son wp `fenetre`) ; pour que leurs sorties restent identiques au bit près, leur `main()`
 appelle `maison.figer("salon", "figees_avant_a04b")` : `maison.ouvertures` et `maison.points_de_passage` lisent alors
@@ -282,9 +284,16 @@ pièce ; code `lib/petits_objets.py`) :
 - Salon : guitare électrique (1,0 m, corps #9B2335) sur support en A au sol, à 45°, inclinée de 15° en
   arrière, dans `place_guitare` ; téléviseur 1,12 × 0,65 m sur pied au centre du meuble télé, console **debout**
   (0,08 × 0,26 × 0,30 : à plat, 0,30 m ne tient pas à côté du pied), manette ; platine 0,45 × 0,36 × 0,12 sur
-  le meuble vinyle, couvercle fermé ; vinyles en 7 blocs dans les cases (0, 0) et (0, 1) du meuble vinyle ;
+  le meuble vinyle, couvercle fermé ; vinyles en 14 blocs dans les quatre cases du meuble vinyle (7 blocs en colonne 0 jusqu'à A09) ;
   mangas en 8 séries dans les cases 2 et 3 de la bibliothèque (tranches blanches à bande de couleur, sans texte).
   Le quart sud-est reste vide.
+- **Cases du meuble vinyle** : `[colonne, rangée]`, colonne 0 = sud (à gauche depuis la caméra), rangée 0 = en bas.
+  **A10** : la colonne 1 (nord) n'a pas de région dans l'atlas, qui n'a plus la place pour les deux cases (il reste 138 px de
+  large sur la première ligne ; il en faut 136 et, même sans le vide, 170). Chaque bloc relit les tranches d'un bloc de la case opposée en diagonale : `tranches` = `case`, `bloc`, `debut` (première
+  pochette lue), `miroir` (de droite à gauche). ERREUR si le morceau sort du bloc source, ou si une case mélange blocs relus et
+  blocs dessinés. Le flanc d'un bloc relu prend la couleur de sa tranche du bord (un texel de l'atlas), car un flanc est visible quand le vide est
+  à sa gauche. `vide_avant_bloc` = place libre de la case mise avant ce bloc (sans lui, au bout). Une ligne `OBJETS` par case : blocs,
+  pochettes, plus grand vide, retrait sur la façade et sur le fond.
 - A04 : supports **`mur`** (`mur` = `ouest` ou `nord` ; `position` = [t le long du mur, z du bas] ; dos contre la
   face intérieure du mur à `decalage_mur` = 0,5 mm, façade −y local vers la pièce) et **`tringle`** (rideaux :
   repère de leur tringle) ; `etats` d'une pièce = autre forme des mêmes sommets (morph target) ; `convexes` = pièce
@@ -452,7 +461,7 @@ Décor **réaliste** : Principled BSDF standard exporté en PBR glTF métal / ru
 | `bois_meuble` | **procédural maison** (A02, numpy, aucune source) | même dessin que `sol_lames` (fil, veines, taches : bruits FFT périodiques) **sans joints** ; répétition **1,5 m en 512 px** (341,3 px/m, même densité) ; **couleur seule** (rugosité 0,5 constante, pas de normale : le relief du fil est invisible à la distance de jeu et coûterait 1,4 Mo) | **#5E3F2B** noyer moyen, famille du sol (#A8754A) en plus foncé (clarté OKLab 0,40 contre 0,61) |
 | `tissu` | **procédural maison** (A02) | chiné fin, fils irréguliers de chaîne et de trame, nuages doux, bouclettes de 5 mm en relief (0,6 mm) ; 1,5 m en 512 px ; **couleur + normale OpenGL**, rugosité 0,9 constante | **#5F7A55** vert sauge (canapé, fauteuil ; A02b, décision de Kévin, palette sauge et crème : #556B4D « Olive Sage » au 1er passage, éclairci pour garder sa couleur la nuit sous la LED ; #A9563A terre cuite en A02) |
 | `tapis_<pièce>` | **procédural maison** (A02), `materiaux.reglage_tapis` | **image unique** couvrant le dessus du tapis (UV propres, pas de répétition), 341,3 px/m arrondis au multiple de 4 px (salon : 820 × 580 px pour 2,4 × 1,7 m) : bord 12 cm **#3F5039** (olive foncé, suite d'A02b ; #556B4D au 1er passage, confondu avec le tissu), filet 2,5 cm à 4 cm du bord et treillis de 4 × 2 losanges **#6F8464** (Moss Sage), champ **#E6D7B9** (Warm Cream) (A02b, décision de Kévin ; A02 : bord #2C4152, champ #3F5F73, motif #E3D5BA) (traits de 2,5 cm, en creux de 1,5 mm), laine chinée, abrash ; **couleur + normale OpenGL**, rugosité 0,95 constante ; pas de teinte calée (couleurs dessinées directement en OKLab) | moyenne #C5BEA2 (linéaire, après WebP ; A02 : #4E6674 en sRGB) |
-| `petits_objets_atlas` | **procédural maison** (A03, numpy, `pixels_atlas`) | atlas 512² des tranches : mangas (un tome par bande, fond blanc #EEEAE2 ou couleur de la série, bande et pastille de la couleur de la série, trait de séparation, sans texte), pochettes de vinyles (groupes de 1 à 3 pochettes désaturées), pastilles unies (pages, couvertures, carton) ; graines de `maison.json` ; rugosité 0,7 | couleurs de `pieces[].petits_objets` |
+| `petits_objets_atlas` | **procédural maison** (A03, numpy, `pixels_atlas`) | atlas 512² des tranches : mangas (un tome par bande, fond blanc #EEEAE2 ou couleur de la série, bande et pastille de la couleur de la série, trait de séparation, sans texte), pochettes de vinyles (groupes de 1 à 3 pochettes désaturées), pastilles unies (pages, couvertures, carton) ; A10 : régions des vinyles relues par les cases de la colonne nord, image inchangée ; graines de `maison.json` ; rugosité 0,7 | couleurs de `pieces[].petits_objets` |
 | `petits_objets_atlas` (A04) | **procédural maison** (`pixels_atlas`, `composition`) | toujours 512² (occupé 502 px) : + tranches des boîtiers de jeux (couleur unie par boîtier, bandeau #EEEAE2 en haut, trait), + 3 faces de pochettes posées de face (120 px chacune, `densite_faces_px_m` 380 : à 500 px/m il aurait fallu 512 × 1024, + 1,4 Mo), compositions abstraites sans texte | couleurs de `pieces[].petits_objets` |
 | `salon_affiche_ouest`, `salon_affiche_nord` (A04) | **procédural maison** (`petits_objets.composition`, numpy, sur-échantillonnage 4 × 4) | 360 × 504 (5:7), une par affiche, styles « cercles » et « bandes », graines 411 et 412 ; **provisoires**, remplacées par l'application (P04) ; rugosité 0,7, sans AO | `pieces[].petits_objets[].composition`, `style_petits_objets.composition` |
 | aplats A04 | couleurs de `style_petits_objets.materiaux` | lin #BFAE8E (rugosité 0,92, sans AO), terre cuite #B8553A, terreau #3B2B22, feuille #3E8A3A, feuille claire #5AA048 | — |
@@ -498,7 +507,7 @@ Budgets **par scène** (inchangés depuis A00 ; une scène = une pièce ou l'ext
 | Gros meubles (A02) | **≤ 4 000 triangles** par pièce (`style_meubles.budget_triangles`, proposé en A02, **validé par Kévin en A02b, 2026-12-15**) | **3 316** (inchangé en A02b) (canapé 1 192, fauteuil 760, bibliothèque 504, meuble télé 496, meuble vinyle 320, tapis 44) | — | — | — |
 | GLB optimisé | ≤ 1,5 Mo | **A04b : 813 176 o** (brut 7 520 108 o) ; A04 : 807 444 o (brut 7 502 052 o) ; A03 : 755 388 o (brut 7 364 928 o) ; A02b : 677 076 o ; 1er passage d'A02b : 673 600 o (brut 7 115 100 o ; A02 : 658 996 o, la nouvelle palette se compresse un peu moins) | 282 600 o (brut 3 884 684 o) | 185 616 / 187 016 / 186 664 o | 367 364 o (8 × 6 m ; 365 460 o avant A00c) |
 | Mémoire graphique des textures | **calculée et notée**, cible ≤ 64 Mo en WebP | **A04b : 58,0 Mo** (inchangée : mêmes images, mêmes tailles) ; A04 : 58,0 Mo (+ 2 images d'affiches 360 × 504, 0,97 Mo chacune ; atlas toujours 512²) ; A03 : 56,1 Mo (+ AO commune et atlas des petits objets, 512² chacun, 2 × 1,40 Mo) ; A02b : 53,3 Mo (structure 39,8 + meubles 13,5 ; inchangée en A02b) | 39,8 Mo (7 images 1024² + 2 AO 256²) | 28,0 Mo chacune (5 images 1024²) | 39,1 Mo (7 images, inchangée en A00c) |
-| Petits objets (A03) | **≤ 3 000 triangles** par pièce (`style_petits_objets.budget_triangles`) | **2 080** en A04b (rideaux 288 → 352 : 11 plis par pan) ; 2 016 en A04 (+ plante 372, rideaux 288, tringle 64, cadres 2 × 40, pochettes 36, jeux 12, images 2 × 2 ; sous-budgets A04 : rideaux ≤ 600, plante ≤ 400, le reste ≤ 200) ; 1 160 en A03 (guitare 380, platine 244, manette 140, support 132, mangas 96, vinyles 84, téléviseur 48, console 24, couvercle 10, dalle 2) | — | — | — |
+| Petits objets (A03) | **≤ 3 000 triangles** par pièce (`style_petits_objets.budget_triangles`) | **2 164** en A10 (vinyles 84 → 168) ; 2 080 en A04b (rideaux 288 → 352 : 11 plis par pan) ; 2 016 en A04 (+ plante 372, rideaux 288, tringle 64, cadres 2 × 40, pochettes 36, jeux 12, images 2 × 2 ; sous-budgets A04 : rideaux ≤ 600, plante ≤ 400, le reste ≤ 200) ; 1 160 en A03 (guitare 380, platine 244, manette 140, support 132, mangas 96, vinyles 84, téléviseur 48, console 24, couvercle 10, dalle 2) | — | — | — |
 | Objets | fixés à leur étape | A04 : 30 maillages (6 meubles, 19 nœuds de petits objets dont 1 à morph target), 4 zones de clic, 2 lumières, racine, cible, 8 wp ; A03 : 21 maillages (6 meubles, 10 nœuds de petits objets), 4 zones de clic, 2 lumières, racine, cible, 8 wp ; A02b : 11 maillages (dont 6 meubles), 2 zones de clic, 2 lumières, racine, cible, 5 wp | 5 maillages, 2 lumières, racine, cible, 3 wp | — | — |
 
 Détail du salon A01 : couleur, normale et ORM du sol (3 × 1024²), couleur et normale du mur, ORM des briques
@@ -536,6 +545,8 @@ bibliothèque (déplacée dans l'angle : plus sombre, moyenne 134,6 → 125,8), 
 (1,5 % des pixels, ≤ 21 niveaux), du meuble vinyle (6,9 %, ≤ 9 niveaux) et du fauteuil (0,8 %, ≤ 2 niveaux) :
 à moins de `distance` (1 m) de l'AO du mur qui s'ouvre maintenant de 0,6 à 2,5 m. Canapé, tapis et meuble télé :
 identiques au bit près.
+**A10** : seule l'AO commune change ; elle est redépliée pour les 7 blocs de vinyles de plus, densité médiane 76 → **66 px/m**. Chaque ajout de
+petits objets la baisse pour toute la pièce : la mesurer avant d'en ajouter d'autres.
 
 **Total des trois pièces à surveiller** : 559 296 o de GLB et 84 Mo de mémoire graphique si les trois sont
 résidentes en même temps (les textures communes, couleur et normale du mur, sont dupliquées d'un GLB à l'autre :
@@ -637,6 +648,9 @@ soit 20 px/m de densité médiane au lieu de 79 : suffisant pour un ombrage auss
 - A09 (`apercus/a09/`) : `salon.png`, `salon_nuit.png`, `plan_salon.png`, `fenetre.png`, `coin_salon.png` (fauteuil compris) et
   `comparaison.png` (A04b à gauche, A09 à droite) par `a04_salon.py` ; `personnage_assis.png` (clip `lire`, GLB optimisé : caméra
   du salon, puis 3/4) par `a08_personnage.py -- --relire`. `apercus/a04b/` et `apercus/a05/` : archives figées.
+  Archive figée depuis A10.
+- A10 (`apercus/a10/`) : mêmes vues qu'A09, plus `meuble_vinyle.png` (gros plan) et `comparaison_coin.png` ; les deux comparaisons
+  montrent A09 à gauche et A10 à droite.
 - Les aperçus sont **ouverts et décrits** dans le rapport de chaque étape.
 
 **Masquage par le siège** (A09, `pieces[].masquage_siege`, `scripts/a09_masquage.py`, lignes `MASQUAGE`) : maillages des GLB bruts

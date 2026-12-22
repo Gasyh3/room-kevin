@@ -46,6 +46,8 @@
 # apercus/a04b/, a05/ et a08/ deviennent des archives figées (elles montrent le fauteuil à son ancienne place) et
 # a05_personnage, qui n'exportait rien, sort de la chaîne (module importé). a09_masquage.py (Python pur) mesure à la fin ce que
 # le fauteuil cache à la caméra du salon.
+# Depuis A10 (vinyles dans la colonne nord du meuble vinyle) : a04_salon et a08_personnage écrivent leurs aperçus dans
+# apercus/a10/ ; apercus/a09/ devient une archive figée (comparaison.png et comparaison_coin.png en reprennent les images).
 # Blender : variable BLENDER si l'emplacement par défaut ne convient pas.
 # Journaux : assets-3d/controle/journaux/ (non versionnés).
 
@@ -106,7 +108,7 @@ declare -A ATTENTES=(
 APERCUS=(
   assets-3d/apercus/a00b
   assets-3d/apercus/a01
-  assets-3d/apercus/a09
+  assets-3d/apercus/a10
   assets-3d/apercus/a00c
 )
 # Aperçus d'étapes dont le code a changé depuis (archives versionnées) : contrôlés, jamais effacés ni refaits.
@@ -120,6 +122,7 @@ FIGES=(
   assets-3d/apercus/a06
   assets-3d/apercus/a07
   assets-3d/apercus/a08
+  assets-3d/apercus/a09
 )
 # GLB bruts hérités d'étapes retirées de la chaîne (gardés, ni optimisés ni vérifiés) : piece_test (a00_test, v1).
 HERITES=(
