@@ -35,9 +35,22 @@ Puis ouvrir http://localhost:3010. Pour la version construite : `npm run build`,
 
 - **Vues** : `ensemble`, `guitare`, `jeux_video`, `manga`, `musique`. Elles viennent des zones de clic du modèle.
 - **Survol** : la zone sous la souris s'éclaire. Réglages : `GAIN` et `FORCE_LUEUR` dans `src/lib/eclairage.ts`.
-- **Panneau** : à droite à partir de 768 px de large, en bas en dessous. Son contenu vient de `src/lib/contenus.tsx`.
+- **Panneau** : à droite à partir de 768 px de large, en bas en dessous. Son contenu vient de `src/lib/hobbys.ts`.
 - **Clips** : `attente`, `marche`, `marche_manga`, `prendre_manga`, `asseoir`, `lire`, `se_lever`.
 - **Marche** : 1,3 fois la vitesse du modèle par défaut, réglée par `FACTEUR_MARCHE` dans `src/lib/clips.ts`.
+
+## Changer le contenu des panneaux
+
+Tout est dans `src/lib/hobbys.ts` : une liste de titres par zone, dans l'ordre d'affichage.
+
+- **Changer un titre** : modifier `titre` ou `detail`. Recopier le changement dans `tests/outils/textes.ts`, qui
+  vérifie les textes exacts.
+- **Ajouter un mot de Kévin** : ajouter une ligne `mot: "…",` au titre, sans guillemets français : ils s'affichent tout
+  seuls.
+- **Retirer une image** : supprimer son fichier dans `public/images/hobbys/` et sa ligne `image`. La fiche reste
+  correcte, rien d'autre n'est à changer.
+
+La mise en page des fiches est dans `src/lib/contenus.tsx`.
 
 ## Tester
 
@@ -47,7 +60,7 @@ Puis ouvrir http://localhost:3010. Pour la version construite : `npm run build`,
 | `npm run typecheck`    | TypeScript strict                                         |
 | `npm run lint`         | ESLint                                                    |
 | `npm run format:check` | Prettier (`npm run format` pour corriger)                 |
-| `npm run captures`     | images dans `docs/captures/p03/` (non versionné)          |
+| `npm run captures`     | images dans `docs/captures/p04/` (non versionné)          |
 
 Playwright a besoin de Chromium : `npx playwright install chromium`, une seule fois.
 

@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { coinsDesZones } from "../outils/reference";
 import { ouvrir } from "../outils/page";
+import { lignes } from "../outils/textes";
 import { type Pixel, relever } from "../outils/visibles";
 
 test.use({ viewport: { width: 960, height: 540 } });
@@ -54,7 +55,8 @@ test("clic sur les quatre zones : vue et panneau ensemble, avant la fin du mouve
     await page.mouse.click(x, y);
     await expect(titre(page, cible)).toBeFocused();
     expect(await etat(page)).toEqual({ vue: cible, panneau: cible });
-    await expect(page.getByRole("dialog")).toContainText("Contenu à venir.");
+    for (const ligne of lignes(cible))
+      await expect(page.getByRole("dialog").getByText(ligne, { exact: true })).toHaveCount(1);
     const suivi = await page.waitForFunction(() => {
       const { suivi } = window as unknown as {
         suivi: { clic: number; ouvert: number; enTransition: boolean; arrivee: number };

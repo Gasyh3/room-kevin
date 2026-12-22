@@ -1,9 +1,9 @@
-// Lancé par `npm run captures` : images de docs/captures/p03/ (non versionné).
+// Lancé par `npm run captures` : images de docs/captures/p04/ (non versionné).
 import { expect, type Page, test } from "@playwright/test";
 import { ouvrir } from "../outils/page";
 import { relever } from "../outils/visibles";
 
-const DOSSIER = "docs/captures/p03";
+const DOSSIER = "docs/captures/p04";
 const ZONES = ["guitare", "jeux_video", "manga", "musique"];
 const GRAND = [1920, 1080] as const;
 
@@ -14,7 +14,7 @@ async function preparer(page: Page, [width, height]: readonly [number, number], 
   return problemes;
 }
 
-for (const format of [GRAND, [390, 844]] as const) {
+for (const format of [GRAND, [1024, 768], [390, 844]] as const) {
   const taille = format.join("x");
   test(`ensemble ${taille}`, async ({ page }) => {
     const problemes = await preparer(page, format);
@@ -27,6 +27,9 @@ for (const format of [GRAND, [390, 844]] as const) {
       const problemes = await preparer(page, format, `/?vue=${vue}`);
       await page.getByRole("button", { name: "Découvrir" }).click();
       await page.waitForFunction(() => !window.__room!.enTransition);
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll("img")].every((i) => i.complete && i.naturalWidth > 0),
+      );
       await page.waitForTimeout(500);
       await page.screenshot({ path: `${DOSSIER}/${vue}_panneau_${taille}.png` });
       expect(problemes).toEqual([]);

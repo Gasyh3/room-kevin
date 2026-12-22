@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { CONTENUS } from "@/lib/contenus";
+import { Contenu } from "@/lib/contenus";
 import { ID_DECOUVRIR, ID_ENSEMBLE, ID_PANNEAU, ID_TITRE_PANNEAU } from "@/lib/identifiants";
 import { useNavigation } from "@/lib/navigation";
 import { type Cible, estCible, nomZone } from "@/lib/vues";
@@ -20,9 +20,10 @@ export function Panneau() {
   const fermer = useNavigation((s) => s.fermerPanneau);
   const mesurerPanneau = useNavigation((s) => s.mesurerPanneau);
 
-  // Garde la dernière zone pendant que le panneau s'efface vers la vue d'ensemble.
+  // Zone de la dernière ouverture : le contenu reste pendant que le panneau s'efface, et aucune image ne se charge
+  // tant qu'on n'a pas ouvert sa zone (caché, le panneau est toujours dans la page).
   const [zone, setZone] = useState<Cible | null>(null);
-  if (estCible(vue) && vue !== zone) setZone(vue);
+  if (ouvert && estCible(vue) && vue !== zone) setZone(vue);
 
   useLayoutEffect(() => {
     const element = panneau.current;
@@ -58,7 +59,12 @@ export function Panneau() {
     (document.getElementById(ID_DECOUVRIR) ?? document.getElementById(ID_ENSEMBLE))?.focus();
   }, [ouvert]);
 
-  const Contenu = zone && CONTENUS[zone];
+  // Remettre `scrollTop` à zéro plutôt que recréer la zone de défilement : elle peut avoir le focus.
+  const defilement = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (defilement.current) defilement.current.scrollTop = 0;
+  }, [zone]);
+
   return (
     <section
       ref={panneau}
@@ -90,9 +96,15 @@ export function Panneau() {
           Fermer
         </button>
       </header>
-      {/* `key` : une nouvelle zone repart du haut. */}
-      <div key={zone} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1 pb-5">
-        {Contenu && <Contenu />}
+      {/* `tabIndex` : sans lui, Safari ne fait pas défiler la liste au clavier. */}
+      <div
+        ref={defilement}
+        role="group"
+        aria-labelledby={ID_TITRE_PANNEAU}
+        tabIndex={0}
+        className="[container-type:size] min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-2xl px-5 pt-1 pb-5 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-sky-700"
+      >
+        {zone && <Contenu cible={zone} />}
       </div>
     </section>
   );
