@@ -23,3 +23,10 @@ def hex_vers_lineaire(hex_couleur, alpha=1.0):
     """'#RRGGBB' (sRGB) -> (r, g, b, a) linéaire pour Blender (repris de school_gestion)."""
     r, g, b = hex_vers_srgb(hex_couleur)
     return (_srgb_vers_lineaire(r), _srgb_vers_lineaire(g), _srgb_vers_lineaire(b), alpha)
+
+# A00 (ajouts) : décor réaliste. Les teintes du mur et du toit sont des MOYENNES visées pour les textures cuites
+# (calage par materiaux.teinter, méthode de C09), pas des aplats.
+MUR_BLANC_CASSE = "#E3DED6"     # briques peintes teintées (Kévin valide à l'œil)
+INTERIEUR_GRIS = "#C8C8C8"      # faces intérieures des murs de la maquette (gris clair neutre)
+SABLE_COMPARAISON = "#E8D5A8"   # sable de comparaison (aperçu maison.png), pas une couleur du décor final
+SILHOUETTE = "#3A3F4B"          # silhouette d'échelle de 1,75 m (aperçus seulement)

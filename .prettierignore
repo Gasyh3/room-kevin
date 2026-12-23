@@ -1,0 +1,7 @@
+# Hors de l'application (les fichiers de .gitignore sont déjà ignorés)
+assets-3d/
+labs/
+docs/
+.claude/
+CLAUDE.md
+package-lock.json

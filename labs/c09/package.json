@@ -1,0 +1,34 @@
+{
+  "name": "c09-test-cuisson-pbr",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Page de test jetable C09 (Kevin's Room) : matériaux PBR cuits, WebP / KTX2, ambiances, AO.",
+  "type": "module",
+  "scripts": {
+    "glb": "cp ../../assets-3d/export/c09_webp.glb public/ && (cp ../../assets-3d/export/c09_ktx2.glb public/ 2>/dev/null || echo 'c09_ktx2.glb absent : version KTX2 indisponible')",
+    "transcodeur": "mkdir -p public/basis && cp node_modules/three/examples/jsm/libs/basis/basis_transcoder.js node_modules/three/examples/jsm/libs/basis/basis_transcoder.wasm public/basis/",
+    "predev": "npm run transcodeur",
+    "prebuild": "npm run transcodeur",
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --port 4174 --strictPort",
+    "captures": "node scripts/captures.mjs"
+  },
+  "dependencies": {
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "playwright": "1.64.1",
+    "sharp": "0.35.6",
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
+  }
+}

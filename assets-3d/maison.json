@@ -1,0 +1,755 @@
+{
+  "version": 2,
+  "description": "Plan de Kevin's Room, version 2 (A00b, 2026-12-14) : trois pièces indépendantes en diorama « mur coupé » (salon, bureau, chambre), chacune dans sa propre scène, avec son propre GLB et son propre repère ; plus une scène extérieure à part (volume simple de maison, l'île viendra en phase 3). Chaque pièce n'a que deux murs de fond (nord et ouest), épais, avec un dessus sombre (chapeau) et une bande LED chaude dessous ; pas de mur côté caméra, rien au-dessus ; sol en bois sur une dalle dont on voit l'épaisseur sur les bords coupés (sud et est). Coordonnées de Blender (X vers l'est, Y vers le nord, Z vers le haut), en mètres. Lire CONVENTIONS.md §3, §4 et §5.",
+  "unite": "m",
+  "axes": {
+    "blender": "X est, Y nord, Z haut",
+    "gltf": "x = X, y = Z, z = -Y (export +Y up)",
+    "nord": "+Y Blender = -z glTF"
+  },
+  "origine_piece": "centre de l'emprise utile, sol fini (Z = 0) ; chaque pièce a son propre repère, il n'y a pas de repère commun",
+  "camera_interieure": {
+    "description": "Caméra orthographique au sud-est (+X, -Y), au-dessus. Azimut et élévation au sens de THREE.Spherical, comme dans le projet 3D gestion : azimut mesuré autour de l'axe vertical, depuis +z glTF (sud) vers +x glTF (est) ; élévation au-dessus de l'horizontale (angle polaire = 90 - élévation). ortho_hauteur = hauteur visible du cadre, en mètres.",
+    "azimut_deg": 45.0,
+    "elevation_deg": 30.0,
+    "format": [16, 9],
+    "marge": 0.08,
+    "murs_de_fond": ["nord", "ouest"]
+  },
+  "style_coupe": {
+    "description": "Diorama « mur coupé » (maison de poupée) commun aux trois pièces.",
+    "mur": {
+      "epaisseur": 0.3,
+      "hauteur": 2.8,
+      "chanfrein": 0.01,
+      "pose": "à l'extérieur de l'emprise utile (l'emprise reste la surface utile) ; le mur nord prend l'angle nord-ouest"
+    },
+    "chapeau": {
+      "epaisseur": 0.04,
+      "couleur": "#3B2A22",
+      "rugosite": 0.9,
+      "chanfrein": 0.01,
+      "description": "dessus des murs, nœud séparé, compris dans la hauteur de 2,8 m"
+    },
+    "led": {
+      "hauteur": 0.03,
+      "saillie": 0.012,
+      "couleur": "#FFA957",
+      "temperature_k": 2700,
+      "intensite": 4.0,
+      "lumiere": { "type": "zone", "puissance": 6.0, "unite": "nit", "portee_m": 6.0, "inclinaison_deg": 60.0,
+                   "description": "une lumière temps réel par mur (__lumiere_led_<mur>), au milieu de la bande, tournée vers le bas et l'intérieur ; créée par l'application" },
+      "description": "bande émissive sous le chapeau, côté intérieur, sur les deux murs ; `intensite` = force émissive de base ; l'application la multiplie, ainsi que la puissance de la lumière temps réel, par le facteur `led_intensite` de la pièce pour l'ambiance courante"
+    },
+    "dalle": {
+      "epaisseur": 0.2,
+      "debord_sous_murs": 0.3,
+      "chanfrein": 0.01,
+      "couleur_tranche": "#5E5048",
+      "rugosite": 0.9,
+      "description": "sous le sol fini, débordant sous les murs, coupée net côtés sud et est"
+    },
+    "sol": {
+      "couleur": "#A8754A",
+      "rugosite": 0.55,
+      "materiau": "sol_lames",
+      "lames": {
+        "largeur": 0.15,
+        "longueur_min": 1.2,
+        "longueur_max": 2.4,
+        "sens": "est-ouest",
+        "variation_clarte": 0.08,
+        "joint": 0.003,
+        "profondeur_joint": 0.001,
+        "decalage_min": 0.3,
+        "description": "Lames de bois procédurales (A01, matériau sol_lames de lib/materiaux.py, « procédural maison », aucune source téléchargée), posées dans le sens est-ouest, joints décalés. `couleur` = teinte moyenne visée (calage OKLab de C09), `rugosite` = rugosité de base. La texture se répète tous les 3 m (materiaux.REPETITION_M) avec un nombre entier de rangs et de lames : 3 / 0,15 = 20 rangs exacts (décision de Kévin, 2026-12-14 : 15 cm au lieu de 14 cm, qui donnait 21 rangs de 14,29 cm) et la longueur d'une lame est bornée par la répétition (deux lames par rang : 1,2 à 1,8 m). decalage_min = écart minimal entre les joints de deux rangs voisins."
+      },
+      "description": "dessus de la dalle : lames de bois cuites en A01 (bois chaud uni #A8754A dans les maquettes A00b)"
+    },
+    "plinthe": {
+      "hauteur": 0.08,
+      "epaisseur": 0.015,
+      "chanfrein": 0.01,
+      "couleur": "#EEE9E0",
+      "rugosite": 0.6,
+      "description": "bois peint blanc cassé, au pied des deux murs de fond (A01), fusionnée dans __statique ; seule l'arête haute côté pièce est chanfreinée"
+    },
+    "fenetre": {
+      "profil": 0.06,
+      "profondeur_dormant": 0.07,
+      "profondeur_battant": 0.05,
+      "retrait_battant": 0.01,
+      "battants": 2,
+      "chanfrein": 0.01,
+      "couleur": "#3B2A22",
+      "rugosite": 0.6,
+      "appui": { "debord": 0.04, "epaisseur": 0.03 },
+      "profil_traverse": 0.06,
+      "vitre": { "couleur": "#D6ECE8", "alpha": 0.25, "rugosite": 0.05 },
+      "description": "Menuiserie des fenêtres (A01) : dormant et battants en bois peint brun foncé, profils de 6 cm, posés dans l'épaisseur du mur côté intérieur (dormant affleurant la face intérieure, battants en retrait de 1 cm), appui intérieur en bois sous le dormant, débordant de 4 cm dans la pièce. Nœud <pièce>__fenetre (opaque, fusionné, AO propre) ; vitre à part, <pièce>__vitre (alpha blend, sans AO, jamais cuite) : un quadrilatère par battant, au milieu de l'épaisseur du battant, tourné vers la pièce. A04b : une ouverture peut avoir `traverses` (0 par défaut) : chaque battant est alors coupé par autant de traverses horizontales de profil_traverse (même profondeur que le battant), en traverses + 1 carreaux égaux ; la vitre devient un quadrilatère par carreau."
+    },
+    "ao_px": {
+      "statique": 1024,
+      "chapeau": 256,
+      "fenetre": 256,
+      "description": "taille des AO cuites des pièces construites (A01) : __statique en 1024, __chapeau en 256 (décision de Kévin, CONVENTIONS §7), __fenetre en 256 (petit objet) ; ni la vitre ni la LED n'ont d'AO. Les maquettes A00b restent en 1024."
+    }
+  },
+  "style_meubles": {
+    "description": "Gros meubles des pièces (A02), communs au salon, au bureau et à la chambre : matériaux, modèles (proportions de chaque type de meuble) et règles d'implantation. Les meubles d'une pièce sont dans pieces[].meubles (type, dimensions, position, rotation, taille d'AO). Repère local d'un meuble : origine au sol au centre de son emprise, largeur selon X, profondeur selon Y, façade (côté assise, portes, cases) vers -Y local ; rotation_deg autour de Z : 0 = façade au sud (-Y), 90 = à l'est (+X), 180 = au nord (+Y), 270 = à l'ouest. Rotations multiples de 90° seulement (emprises alignées sur les axes, contrôles exacts).",
+    "jeu_mur": 0.02,
+    "passage_min": 0.6,
+    "rayon_personnage": 0.3,
+    "pas_controle_acces": 0.05,
+    "profondeur_devant_fenetre": 1.0,
+    "marge_zone_clic": 0.03,
+    "budget_triangles": 4000,
+    "repetition_m": 1.5,
+    "taille_texture": 512,
+    "materiaux": {
+      "bois_meuble": { "couleur": "#5E3F2B", "rugosite": 0.5,
+                       "description": "bois des meubles, « procédural maison » (A02, numpy, aucune source) : même dessin que sol_lames (fil, veines, taches) sans joints, plus foncé que le sol (#A8754A) pour s'en détacher ; couleur seule (rugosité constante, pas de normale : relief du fil invisible à la distance de jeu)" },
+      "tissu": { "couleur": "#5F7A55", "rugosite": 0.9,
+                 "description": "tissu uni vert sauge (A02b : décision de Kévin, palette sauge et crème ; #556B4D Olive Sage au 1er passage d'A02b, éclairci en #5F7A55 pour rester coloré la nuit sous la LED ; terre cuite #A9563A en A02) du canapé et du fauteuil, « procédural maison » (A02) : chiné fin, fils irréguliers, bouclettes en relief (normale OpenGL), rugosité constante" },
+      "tapis": { "fond": "#E6D7B9", "motif": "#6F8464", "bord": "#3F5039", "rugosite": 0.95,
+                 "bord_largeur": 0.12, "filet_largeur": 0.025, "filet_retrait": 0.04, "trait_largeur": 0.025, "losanges": [4, 2],
+                 "description": "tapis à motif simple, « procédural maison » (A02 ; couleurs A02b, décision de Kévin : fond crème chaud Warm Cream, losanges et filet vert mousse Moss Sage, bord vert olive foncé #3F5039 (suite d'A02b : #556B4D au 1er passage, même vert que le tissu, il se confondait avec l'accoudoir) ; en A02 : #3F5F73, #E3D5BA, #2C4152) : bord, filet (couleur du motif), champ à treillis de losanges (losanges = nombre de losanges entiers en longueur et en largeur du champ), laine chinée et relief des fibres (normale OpenGL) ; une seule image par tapis (UV propres au tapis, 341,3 px/m)" },
+      "livres": { "couleurs": ["#7A2E2E", "#2F4F6F", "#C9A227", "#3D5A3D", "#D8CFC0", "#5A4A6A"], "rugosite": 0.7,
+                  "description": "livres en blocs unis de la bibliothèque (pas de mangas détaillés : A03)" }
+    },
+    "modeles": {
+      "canape": { "pieds_h": 0.08, "pied_cote": 0.04, "pied_retrait": 0.06, "socle_h": 0.22, "accoudoir_l": 0.18, "accoudoir_h": 0.32,
+                  "dossier_ep": 0.2, "coussins": 3, "coussin_dossier_ep": 0.16, "coussin_dossier_h": 0.31, "jeu_coussins": 0.004,
+                  "chanfrein": 0.01, "chanfrein_coussin": 0.035, "segments_coussin": 2,
+                  "description": "pieds en bois ; socle, accoudoirs et dossier en tissu ; coussins d'assise (dessus à `assise`) et de dossier arrondis" },
+      "fauteuil": { "pieds_h": 0.08, "pied_cote": 0.04, "pied_retrait": 0.05, "socle_h": 0.22, "accoudoir_l": 0.15, "accoudoir_h": 0.32,
+                    "dossier_ep": 0.18, "coussins": 1, "coussin_dossier_ep": 0.15, "coussin_dossier_h": 0.43, "jeu_coussins": 0.004,
+                    "chanfrein": 0.01, "chanfrein_coussin": 0.035, "segments_coussin": 2,
+                    "description": "même construction que le canapé, un seul coussin, dossier plus haut" },
+      "bibliotheque": { "panneau": 0.02, "fond": 0.008, "socle_h": 0.06, "compartiments": 5, "chanfrein": 0.003,
+                        "livres": { "compartiments": [0, 1, 4], "remplissage": 0.72, "largeur_bloc": [0.08, 0.24], "hauteur": [0.2, 0.3],
+                                    "profondeur": [0.2, 0.24], "retrait": 0.02, "ecart": 0.003, "graine": 301 },
+                        "description": "côtés, dessus, socle, étagères et fond en bois ; livres en blocs unis dans les compartiments listés (0 = en bas) ; les compartiments 2 et 3 (hauteur des yeux) restent vides pour les mangas d'A03" },
+      "meuble_vinyle": { "panneau": 0.02, "fond": 0.008, "colonnes": 2, "rangees": 2, "chanfrein": 0.003,
+                         "description": "caisson à cases ouvertes (2 × 2 = 4 cases de 0,57 × 0,32 m : un vinyle de 31,5 cm y tient debout), sans vinyle (A03)" },
+      "meuble_tele": { "panneau": 0.02, "fond": 0.008, "pieds_h": 0.1, "pied_cote": 0.035, "pied_retrait": 0.08, "niche_l": 0.58,
+                       "portes": 2, "jeu_porte": 0.004, "ep_porte": 0.02, "chanfrein": 0.003,
+                       "description": "meuble bas sur pieds : niche ouverte à gauche (console d'A03), deux portes à droite" },
+      "tapis": { "chanfrein": 0.003, "description": "plaque de l'épaisseur du tapis, motif sur le dessus (UV propres)" },
+      "lissage": { "chanfrein_deg": 30, "coussin_deg": 50, "limite_biseau_deg": 30,
+                   "description": "Lissage des chanfreins (A02b, sortis du code d'A02 sans changer le rendu) : chanfrein_deg = angle de lissage des pavés à chanfrein droit d'un segment (bois des meubles, socle des sièges, tapis : 30°, les faces du chanfrein à 45° restent vives) ; coussin_deg = angle de lissage des pavés arrondis en tissu (coussins, accoudoirs, dossier : 50°, les segments du Bevel sont lissés) ; limite_biseau_deg = limite d'angle du Bevel (toutes les arêtes d'un pavé sont à 90°)." }
+    },
+    "ao_petits_objets": { "taille_px": 512, "par": "piece",
+                          "description": "Règle préparée pour A03 (décision A00 Q8, pas encore appliquée en A02) : les petits objets d'une pièce partagent UNE AO commune de 512 px (un seul atlas par pièce, nœud par objet, couche AO commune), au lieu d'une AO par objet comme les gros meubles. Appliquée depuis A03 (style_petits_objets)." }
+  },
+  "style_petits_objets": {
+    "description": "Petits objets des pièces (A03), ceux qu'on clique : modèles paramétrés communs aux trois pièces (lib/petits_objets.py), matériaux en aplats, petit atlas commun (tranches des mangas et des pochettes), AO commune de la pièce (style_meubles.ao_petits_objets). Les objets d'une pièce sont dans pieces[].petits_objets (type, position, rotation, support, teintes). Repère local d'un objet : origine au centre de sa base, posée sur son support, largeur selon X, façade vers -Y local ; rotation_deg autour de Z, quelconque (0 = façade au sud). Objets rangés dans des cases (support « cases ») : repère du meuble porteur. Aucun objet générique ne porte de marque, de logo, de titre ni de texte (dépôt public).",
+    "budget_triangles": 3000,
+    "tolerance_pose": 0.001,
+    "decalage_mur": 0.0005,
+    "decalage_mur_description": "A04 : objet posé contre un mur de fond (support « mur », affiches, platines de la tringle ; pochettes adossées) : face arrière à decalage_mur de la face intérieure du mur (contact franc sans volume commun, ≤ tolerance_pose)",
+    "lissage_deg": 40,
+    "controle": { "pas_visibilite": 0.02, "pas_mesure": 0.005, "face_camera_min": 0.2, "masquage_max": 0.05,
+                  "description": "contrôle de visibilité depuis la caméra de la pièce (A03, information) : points tirés tous les pas_visibilite m sur les faces d'un nœud tournées vers la caméra (cosinus > face_camera_min), rayon vers la caméra (orthographique) arrêté par un pavé de meuble ou un autre objet opaque ; A04 : masquage_max = part au plus des points visibles d'un gros meuble ou d'un objet cliquable que la déco posée au sol (plante) peut cacher (contrôle bloquant) ; pas_mesure = pas des points des lignes MESURE (teintes mesurées dans les aperçus : plusieurs points par pixel) ; échantillonnage en rangées parallèles au plus long côté de chaque triangle (≈ aire / pas² points)" },
+    "materiaux": {
+      "noir_mat": { "couleur": "#1C1C1F", "rugosite": 0.7, "description": "boîtier de la console, socle de la platine" },
+      "noir_satine": { "couleur": "#222226", "rugosite": 0.45, "description": "support de guitare (métal noir, métal 0 : règle du décor)" },
+      "noir_cadre": { "couleur": "#141416", "rugosite": 0.3, "description": "cadre, dos et pied de l'écran" },
+      "plastique": { "couleur": "#2B2D33", "rugosite": 0.5, "description": "manette, micros, boutons" },
+      "gris_clair": { "couleur": "#5A5D64", "rugosite": 0.5, "description": "bande de façade de la console, croix et sticks de la manette" },
+      "alu": { "couleur": "#BFC2C6", "rugosite": 0.35, "description": "plaque et bras de la platine, chevalet et mécaniques de la guitare (aspect aluminium sans métal : métal 0)" },
+      "rouge_guitare": { "couleur": "#9B2335", "rugosite": 0.35, "description": "corps de la guitare, laque rouge profond" },
+      "blanc_casse": { "couleur": "#EDE6D6", "rugosite": 0.4, "description": "plaque de protection de la guitare" },
+      "erable": { "couleur": "#E2C290", "rugosite": 0.5, "description": "manche et tête de la guitare, érable clair" },
+      "touche": { "couleur": "#3A2A22", "rugosite": 0.6, "description": "touche de la guitare, bois foncé" },
+      "disque": { "couleur": "#0E0E10", "rugosite": 0.25, "description": "disque vinyle sur le plateau" },
+      "etiquette": { "couleur": "#C9A24A", "rugosite": 0.6, "description": "étiquette centrale du disque (unie, sans texte)" },
+      "ecran": { "couleur": "#060608", "rugosite": 0.06, "description": "dalle de l'écran éteint, noir brillant, sans émission (nœud à part, UV 0-1, sans AO : l'application y pose une image en P03)" },
+      "couvercle": { "couleur": "#2A2C30", "alpha": 0.35, "rugosite": 0.08, "description": "couvercle fumé de la platine, alpha blend comme une vitre (extra vitre = true, sans AO)" },
+      "atlas": { "rugosite": 0.7, "description": "tranches des mangas, des pochettes et des boîtiers de jeux : atlas « procédural maison » (numpy), couleurs de pieces[].petits_objets" },
+      "lin": { "couleur": "#BFAE8E", "rugosite": 0.92, "description": "A04 : rideaux en lin naturel, opaques (sans alpha), sans AO (forme qui change : morph target `ferme`)" },
+      "terre_cuite": { "couleur": "#B8553A", "rugosite": 0.85, "description": "A04 : pot de la plante basse, terre cuite plus rouge que le parquet (ΔE OKLab 0,075 avec #A8754A)" },
+      "terre": { "couleur": "#3B2B22", "rugosite": 0.95, "description": "A04 : terreau du pot" },
+      "feuille": { "couleur": "#3E8A3A", "rugosite": 0.55, "description": "A04 : feuilles de la plante, vert franc (chroma OKLab 0,138 contre 0,07 pour le tissu #5F7A55, ΔE 0,077)" },
+      "feuille_claire": { "couleur": "#5AA048", "rugosite": 0.55, "description": "A04 : jeunes feuilles de la plante, vert franc plus clair (ΔE 0,120 avec le tissu)" }
+    },
+    "atlas": {
+      "taille_px": [512, 512],
+      "densite_px_m": 500,
+      "marge_px": 4,
+      "pastille_px": 8,
+      "trait_tome": 0.78,
+      "variation_pochettes": 0.06,
+      "bord_bloc": 0.7,
+      "description": "petit atlas commun des petits objets d'une pièce (A03) : une région par case rangée (tranches dessinées à densite_px_m), une pastille unie par couleur annexe (pages, couvertures, carton) ; régions rangées en lignes avec marge_px de bord étendu (pas de fuite de couleur dans les mipmaps) ; trait_tome : facteur de clarté du trait d'un pixel entre deux tomes, variation_pochettes : variation de clarté (±) d'un groupe de pochettes, bord_bloc : facteur de clarté du pixel de bord d'un bloc de pochettes ; A04 : régions des tranches des boîtiers de jeux à densite_px_m ; A11 : les faces des pochettes posées de face n'y sont plus (un nœud et un matériau par face)"
+    },
+    "composition": {
+      "sur_echantillonnage": 4,
+      "cercles": { "rayon": [0.08, 0.3], "rayon_accent": [0.05, 0.1] },
+      "bandes": { "angle_deg": [-30, 30], "largeur": [0.05, 0.18], "largeur_accent": [0.02, 0.04] },
+      "blocs": { "cote": [0.15, 0.5], "cote_accent": [0.06, 0.14], "debord": 0.25 },
+      "arcs": { "rayon": [0.2, 0.75], "epaisseur": [0.04, 0.12], "ouverture_deg": [90, 240], "epaisseur_accent": [0.02, 0.04] },
+      "description": "A04 : compositions abstraites générées (images des affiches ; jusqu'à A10, faces des pochettes ; sans texte, sans œuvre réelle) : fond uni, `formes` formes tirées (graine) dans `couleurs`, puis une forme d'accent ; tailles en fraction du petit côté de l'image (cercles : rayon ; bandes : largeur d'une bande qui traverse l'image, angle autour de l'horizontale ; blocs : côtés d'un rectangle, qui peut dépasser du bord de l'image de `debord` fois son côté ; arcs : anneau partiel centré sur un bord, rayon, épaisseur, ouverture) ; anticrénelage par sur_echantillonnage × sur_echantillonnage points par pixel"
+    },
+    "modeles": {
+      "guitare": {
+        "longueur": 1.0,
+        "corps": { "hauteur": 0.45, "largeur": 0.33, "epaisseur": 0.045,
+                   "contour": [[0.0, 0.0], [0.4, 0.02], [0.7, 0.08], [0.9, 0.2], [1.0, 0.36], [0.96, 0.5], [0.84, 0.58], [0.8, 0.66],
+                               [0.86, 0.78], [0.88, 0.9], [0.8, 0.99], [0.66, 0.98], [0.5, 0.88], [0.34, 0.82], [0.18, 0.84], [0.0, 0.86]],
+                   "description": "moitié droite du contour (u de 0 à 1 = demi-largeur, v de 0 à 1 = hauteur), de bas en haut ; la moitié gauche est son miroir : double pan coupé symétrique générique" },
+        "plaque": { "epaisseur": 0.002,
+                    "contour": [[-0.15, 0.8], [0.15, 0.8], [0.45, 0.7], [0.7, 0.5], [0.72, 0.3], [0.55, 0.16], [0.3, 0.18], [0.1, 0.34], [-0.2, 0.42], [-0.3, 0.6]],
+                    "description": "contour de la plaque de protection, mêmes coordonnées normalisées que le corps (u de -1 à 1)" },
+        "manche": { "largeur": 0.045, "epaisseur": 0.022, "debut_v": 0.8, "avance": 0.0075 },
+        "touche": { "largeur": 0.044, "epaisseur": 0.006 },
+        "tete": { "largeur": 0.085, "epaisseur": 0.015, "hauteur": 0.17 },
+        "mecaniques": { "par_cote": 3, "taille": [0.018, 0.012, 0.012], "premiere": 0.05, "pas": 0.045 },
+        "micros": { "taille": [0.075, 0.008, 0.04], "v": [0.45, 0.7] },
+        "chevalet": { "taille": [0.08, 0.008, 0.02], "v": 0.3 },
+        "boutons": { "rayon": 0.009, "hauteur": 0.012, "segments": 8, "positions": [[0.55, 0.24], [0.62, 0.38], [0.4, 0.14]] },
+        "inclinaison_deg": 15,
+        "support": { "largeur": 0.3, "profondeur": 0.3, "section": 0.018, "berceau_h": 0.1, "berceau_largeur": 0.3,
+                     "berceau_profondeur": 0.08, "levre_h": 0.03, "levre_ep": 0.012, "levre_l": 0.03, "jeu_dos": 0.003, "fourche": [0.07, 0.03], "jambe_v": 0.75,
+                     "hauteur_fourche": 0.55,
+                     "description": "support en A simplifié, métal noir : deux pieds au sol, traverse arrière, berceau à lèvres (posé sur les pieds par deux poteaux) où repose le bas du corps, montant incliné comme la guitare (à jeu_dos de son dos), fourche (largeur, hauteur ; profondeur : du dos du manche, à jeu_dos, jusqu'au montant) à hauteur_fourche le long de la guitare, jambe arrière de la traverse au montant (à jambe_v de hauteur_fourche) : le A vu de profil" },
+        "description": "guitare électrique générique à double pan coupé (sans marque), debout sur son support au sol ; origine des deux nœuds au sol, au centre du support ; la guitare est inclinée en arrière de inclinaison_deg et repose sur le berceau (point le plus bas à ± tolerance_pose)"
+      },
+      "tele": {
+        "largeur": 1.12, "hauteur": 0.65, "epaisseur": 0.03, "cadre_cote": 0.01, "ratio": [16, 9], "decalage_dalle": 0.0005,
+        "dos": [0.7, 0.03, 0.4], "socle": [0.36, 0.22, 0.012], "col": [0.08, 0.03], "hauteur_bas": 0.09, "recul": 0.02,
+        "description": "écran plat générique sur pied : cadre noir fin (dalle 16:9 de la largeur moins deux cadre_cote, centrée en hauteur), dos plus épais, col et socle ; la dalle est un nœud à part (`<pièce>__ecran`) posée à decalage_dalle devant le cadre ; recul = décalage du cadre vers l'arrière du socle"
+      },
+      "console": {
+        "bande": [0.06, 0.002, 0.25],
+        "description": "boîtier générique posé debout (dimensions = largeur, profondeur, hauteur debout), bande de façade plus claire, sans marque"
+      },
+      "manette": {
+        "corps": [0.11, 0.05, 0.022], "poignee": [0.035, 0.06, 0.025], "poignee_ecart": 0.045, "poignee_angle_deg": 20,
+        "stick": { "rayon": 0.009, "hauteur": 0.01, "segments": 6, "positions": [[-0.025, -0.008], [0.018, 0.012]] },
+        "croix": [0.02, 0.006, 0.004], "croix_position": [-0.03, 0.012], "bouton": { "rayon": 0.005, "hauteur": 0.004, "segments": 6, "positions": [[0.03, -0.006], [0.04, 0.004]] },
+        "description": "manette générique : corps, deux poignées inclinées vers l'arrière, deux sticks, une croix et deux boutons"
+      },
+      "platine": {
+        "socle_h": 0.06, "plaque_ep": 0.004, "plaque_retrait": 0.005,
+        "plateau": { "rayon": 0.15, "hauteur": 0.012, "segments": 16, "centre": [-0.06, 0.0] },
+        "disque": { "rayon": 0.1495, "hauteur": 0.002 },
+        "etiquette": { "rayon": 0.045, "hauteur": 0.0005, "segments": 10 },
+        "pivot": { "rayon": 0.02, "hauteur": 0.02, "segments": 8, "centre": [0.165, 0.11] },
+        "bras": { "taille": [0.008, 0.2, 0.008], "angle_deg": -18 },
+        "boutons": { "taille": [0.03, 0.004, 0.012], "x": [0.12, 0.165] },
+        "description": "platine générique, couvercle fermé : socle noir, plaque aspect alu, plateau, disque et étiquette, pivot et bras ; couvercle fumé (nœud à part `<pièce>__platine_couvercle`, cinq faces, extra vitre) de la hauteur restante"
+      },
+      "vinyles": {
+        "pochette": 0.315, "epaisseur": 0.003, "jeu_cote": 0.01, "retrait": 0.03, "ecart_blocs": 0.002,
+        "description": "pochettes de 31,5 × 31,5 cm debout, en blocs le long de la case (largeur selon X local du meuble) ; chaque bloc avance ou recule de `recul` ; tranches dessinées dans l'atlas (rayures de 1 à 3 pochettes par couleur), ou relues dans la région d'une autre case (A10, `tranches`)"
+      },
+      "mangas": {
+        "tome": [0.016, 0.115, 0.175], "jeu_cote": 0.01, "retrait": 0.02, "ecart_series": 0.004,
+        "bande": [0.08, 0.22], "pastille": [0.8, 0.88], "variation_clarte": 0.03,
+        "description": "tomes de 11,5 × 17,5 cm, 1,6 cm d'épaisseur ([épaisseur, profondeur, hauteur]), en séries côte à côte dans la case ; une série = un pavé dont la façade (tranches) est dessinée dans l'atlas : un tome par bande verticale, trait de séparation, bande de couleur (bande = début et fin en fraction de la hauteur depuis le haut) et pastille près du bas (pastille, idem), sans texte ; tranche blanche à bande de couleur, ou tranche de couleur à bande blanche"
+      },
+      "tringle": {
+        "diametre": 0.02, "segments": 6, "au_dessus_fenetre": 0.15, "decollement": 0.12, "depassement": 0.07,
+        "supports": { "t": [-1.25, 1.25], "platine": [0.04, 0.008, 0.06], "bras": 0.012 },
+        "description": "A04 : tringle à rideaux noire satinée (diamètre, prisme à `segments` côtés), axe à au_dessus_fenetre du haut de la fenêtre et à decollement de la face intérieure du mur (devant les plinthes et l'appui), de la largeur de la fenêtre plus depassement de chaque côté ; deux supports (platine murale [largeur le long du mur, épaisseur, hauteur] et bras de section carrée `bras` jusqu'à l'axe) à t (m, le long du mur, depuis le centre de la fenêtre). Origine du nœud : sur le mur, au centre de la fenêtre, à la hauteur de l'axe. A04b : supports à ±1,25 (A04 : ±0,95), toujours à 0,12 m des bouts de la barre allongée (2,74 m)"
+      },
+      "rideaux": {
+        "plis": 11, "points_par_pli": 8, "amplitude_ferme": 0.025, "debord_fenetre": 0.08, "largeur_ouvert": 0.36,
+        "recouvrement": 0.05, "ecart_recouvrement": 0.004, "rampe_recouvrement": 0.1, "jeu_tringle": 0.0005, "bas_sol": 0.01,
+        "jeu_meubles_min": 0.01, "lissage_deg": 180, "ao": false, "morph": "ferme",
+        "etats": { "defaut": "ouvert", "jour": "ouvert", "nuit": "ferme" },
+        "description": "A04 : deux pans de lin pendus devant la tringle (face arrière à jeu_tringle de l'avant de la tringle), du haut de la tringle à bas_sol du sol ; plis verticaux en volume : profil ondulé (plis ondulations par pan, points_par_pli segments par ondulation, creux contre la tringle) extrudé verticalement, lissé (lissage_deg). Fermés (morph target `morph`) : chaque pan va du bord de la fenêtre + debord_fenetre au centre + recouvrement / 2, amplitude amplitude_ferme ; le pan nord passe devant le pan sud sur le recouvrement (avancé de 2 × amplitude + ecart_recouvrement, rampe de rampe_recouvrement m). Ouverts (forme de base du maillage) : chaque pan s'empile sur largeur_ouvert depuis son bord extérieur, même longueur de tissu (amplitude recalculée). Pas d'AO (ao = false : la forme change, AO commune trop diluée), jeu ≥ jeu_meubles_min avec les meubles, ouverts et fermés. A04b (pans de 1,405 m au lieu de 1,105) : 11 plis au lieu de 9 et largeur_ouvert 0,36 au lieu de 0,30 pour garder la densité d'A04 (pli fermé 12,8 cm contre 12,3 ; pli ouvert 3,3 cm comme en A04 ; profondeur ouverte 81 mm contre 79), 352 triangles"
+      },
+      "affiche": {
+        "image": [0.5, 0.7], "ratio": [5, 7], "cadre_face": 0.02, "cadre_ep": 0.02, "retrait_image": 0.005, "image_px": [360, 504],
+        "rugosite_image": 0.7,
+        "description": "A04 : affiche de 50 × 70 cm (image, 5:7) dans un cadre noir fin (cadre_face de face, cadre_ep d'épaisseur ; extérieur 54 × 74 cm), collée au mur (support « mur ») ; l'image est un nœud à part (`<pièce>__<affiche>_image`), quadrilatère en retrait de retrait_image derrière la face du cadre, UV 0-1, sans AO, image image_px (côté long ≤ 512 px) : composition abstraite provisoire générée par script (pieces[].petits_objets[].composition), remplacée par l'application (P04). Origine du nœud : sur le mur, au milieu du bas du cadre"
+      },
+      "plante": {
+        "pot": { "rayon_bas": 0.105, "rayon_haut": 0.135, "hauteur": 0.22, "segments": 10 },
+        "bord": { "rayon": 0.14, "hauteur": 0.03 },
+        "terre": { "retrait": 0.016, "epaisseur": 0.003 },
+        "feuilles": { "nombre": 18, "longueur": [0.27, 0.37], "largeur": [0.05, 0.075], "epaisseur": 0.006, "elevation_deg": [52, 80],
+                      "courbure_deg": [30, 60], "rayon_base": 0.05, "sections": [0.3, 0.65], "largeurs_sections": [0.9, 0.75], "claires": 0.35,
+                      "dispersion_azimut": 0.35 },
+        "hauteur_max": 0.56,
+        "description": "A04 : plante basse en pot de terre cuite (tronc de cône à `segments` côtés, bord plus large, terreau), feuillage en volumes opaques low-poly (pas de cartes en alpha) : `nombre` feuilles arquées partant du terreau (base à rayon_base du centre au plus), longueur, largeur, élévation au départ et courbure tirées au hasard (graine de l'objet) entre les bornes ; chaque feuille : section en losange (largeur × epaisseur) à `sections` de sa longueur, pointe et base en pointe (16 triangles) ; `claires` = part des feuilles en vert clair ; dispersion_azimut = écart au hasard de la direction de chaque feuille, en fraction de l'écart régulier entre deux feuilles ; hauteur totale ≤ hauteur_max"
+      },
+      "pochettes": {
+        "taille": 0.315, "epaisseur": 0.004, "inclinaison_deg": 8, "ecart": 0.01, "rugosite_face": 0.7,
+        "description": "A11 : pochettes de vinyle posées de face, debout sur le dessus d'un meuble, côte à côte, chacune adossée au mur (`contre`) par son arête haute (à decalage_mur) et inclinée de inclinaison_deg ; `ecart` libre entre deux voisines (m) ; rangée centrée sur la position de l'objet, rang 1 à gauche vu de face. Le nœud principal porte les corps (tranches et dos, sans face avant) ; chaque face avant est un nœud à part (`noeuds.image_<rang>`), quadrilatère taille × taille, UV 0-1, sans AO, matériau propre d'une couleur neutre (`couleurs_faces` de l'objet, rugosite_face), que l'application remplace par une image (P04b). Jusqu'à A10 : décalées l'une derrière l'autre, faces dans l'atlas"
+      },
+      "jeux": {
+        "tome": [0.014, 0.135, 0.19], "jeu_cote": 0.01, "retrait": 0.02, "ecart_series": 0.0, "bandeau": [0.0, 0.13],
+        "description": "A04 : boîtiers de jeux génériques de 13,5 × 19 cm, 1,4 cm d'épaisseur ([épaisseur, profondeur, hauteur]), debout côte à côte dans une case (rangés comme les mangas) ; tranches dessinées dans l'atlas : couleur unie par boîtier, bandeau en haut (début et fin en fraction de la hauteur depuis le haut, couleur annexe `bandeau`), trait de séparation, sans texte"
+      }
+    }
+  },
+  "pieces": [
+    {
+      "nom": "salon", "glb": "salon.glb", "etape": "A01", "etat": "construite",
+      "emprise": { "x": [-3.0, 3.0], "y": [-3.5, 3.5] },
+      "ouvertures": [
+        { "nom": "fenetre_salon", "type": "fenetre", "mur": "ouest", "centre": 0.3, "largeur": 2.6, "hauteur": 1.9, "allege": 0.6, "traverses": 2,
+          "note": "A04b (décision de Kévin, 2026-12-21) : fenêtre agrandie d'après une photo de diorama, haute et large, haut à 2,50 m, appui bas, petits carreaux (2 battants × 3 carreaux). Bord sud gardé à Y -1,0 (meuble vinyle, 0,70 m, plus haut que la nouvelle allège : il ne doit pas passer devant la vitre) ; elle ne grandit que vers le nord (bord nord Y +1,6). A01 à A04 : centre 0, 2,0 × 1,4 m, allège 0,9 (gardée dans figees_avant_a04b pour a00b_test et a01_salon)." }
+      ],
+      "figees_avant_a04b": {
+        "description": "A04b : valeurs du salon d'avant A04b, gardées pour les étapes archivées qui les lisent encore (a00b_test : maquette salon_test ; a01_salon : salon vide d'A01, aperçus apercus/a01 et blend/a01_salon.glb), pour que leurs sorties restent identiques au bit près. Ces scripts appellent maison.figer('salon', 'figees_avant_a04b') : ouvertures() rend `ouvertures` d'ici, points_de_passage() prend les positions de `points_de_passage` d'ici (null = point absent à l'époque, retiré du graphe ; ajouté en A07b pour `bibliotheque` ; `fauteuil` ajouté en A09, quand il a suivi le fauteuil). a04_salon (chaîne) lit les valeurs courantes. Ne pas modifier.",
+        "ouvertures": [
+          { "nom": "fenetre_salon", "type": "fenetre", "mur": "ouest", "centre": 0.0, "largeur": 2.0, "hauteur": 1.4, "allege": 0.9,
+            "note": "Validée par Kévin (2026-12-14). Menuiserie et vitre modélisées en A01 (style_coupe.fenetre)." }
+        ],
+        "points_de_passage": { "fenetre": [-2.2, 0.0], "fauteuil": [-0.93, -1.7], "bibliotheque": null }
+      },
+      "points_de_passage": [
+        { "nom": "apparition", "position": [0.0, 0.0], "voisins": ["fond", "fenetre", "fauteuil", "sud_fauteuil", "bibliotheque"] },
+        { "nom": "fond", "position": [-0.5, 2.4], "voisins": ["apparition", "canape", "tele", "bibliotheque"] },
+        { "nom": "fenetre", "position": [-2.2, 0.3], "voisins": ["apparition", "bibliotheque"],
+          "note": "A04b : face au centre de la fenêtre agrandie (Y +0,3 ; Y 0 d'A01 à A04)" },
+        { "nom": "fauteuil", "devant_m": 0.4, "voisins": ["apparition"], "assise": "fauteuil",
+          "note": "devant l'assise du fauteuil, sur l'axe de sa façade, à devant_m de lui : position calculée depuis le siège (A09), (−0,93 ; −0,95)" },
+        { "nom": "canape", "position": [1.3, 1.85], "voisins": ["fond", "tele"], "assise": "canape",
+          "note": "devant l'assise du canapé, sur l'axe de sa façade, sur le tapis" },
+        { "nom": "sud_fauteuil", "position": [-1.0, -2.6], "voisins": ["apparition", "guitare"],
+          "note": "A03 : contournement du fauteuil par le sud (le trajet droit de l'apparition à la guitare traverse le fauteuil)" },
+        { "nom": "guitare", "position": [-2.28, -3.02], "voisins": ["sud_fauteuil"],
+          "note": "A03 : endroit libre le plus proche de la guitare (contrôle d'accès : position de la grille la plus proche, (-2,275 ; -3,025)), en face d'elle (au sud-est, côté façade), à rayon_personnage au moins de la guitare, de son support et des meubles" },
+        { "nom": "tele", "position": [1.3, 2.6], "voisins": ["fond", "canape"],
+          "note": "A03 : devant l'écran et la console, sur le tapis, entre le canapé et le meuble télé" },
+        { "nom": "bibliotheque", "position": [-2.309, 2.75], "rotation_deg": -90, "voisins": ["apparition", "fond", "fenetre"],
+          "note": "A07b (accord de Kévin, 2026-12-22) : devant la bibliothèque, face aux mangas (regard vers -X), à 0,321 m d'elle ; le personnage y prend un manga (poses manga_haut, manga_bas). Seule source de cette place : personnage.placements.manga y renvoie" }
+      ],
+      "meubles": [
+        { "nom": "canape", "type": "canape", "dimensions": [2.0, 0.9, 0.8], "assise": 0.45, "position": [1.3, 0.8], "rotation_deg": 180, "ao_px": 512,
+          "note": "coin télé : face au meuble télé, dos vers le côté ouvert (sud) ; l'avant repose sur le tapis" },
+        { "nom": "fauteuil", "type": "fauteuil", "dimensions": [0.85, 0.85, 0.95], "assise": 0.45, "position": [-1.755, -0.95], "rotation_deg": 90, "ao_px": 256,
+          "note": "coin salon, près de la fenêtre : glissé de 0,75 m vers le nord en A09 (décision de Kévin, 2026-12-22 ; Y −1,7 d'A02 à A08) pour ne plus cacher le meuble vinyle à la caméra ; même distance au mur ouest (0,35 m du plan avant du meuble vinyle, A02b), tourné vers la pièce (est) ; exceptions_passage et exceptions_fenetre" },
+        { "nom": "tapis", "type": "tapis", "dimensions": [2.4, 1.7, 0.01], "position": [1.3, 1.8], "rotation_deg": 0, "ao_px": 256,
+          "note": "sous l'avant du canapé (0,3 m), entre le canapé et le meuble télé" },
+        { "nom": "bibliotheque", "type": "bibliotheque", "dimensions": [0.9, 0.35, 1.9], "position": [-2.805, 3.0], "rotation_deg": 90, "ao_px": 512, "contre": "ouest",
+          "zone_clic": "manga", "note": "mur ouest, dans l'angle nord-ouest : A04b (décision de Kévin, 2026-12-21) : poussée vers le mur nord en gardant un léger espace, 5 cm entre son dos nord et la face du mur nord (Y 2,55 … 3,45) ; 0,87 m de mur libre entre le bord nord de la fenêtre et elle. Y 1,55 d'A02 à A04, puis 2,15 au 1er passage d'A04b (fenêtre + 0,10 m)" },
+        { "nom": "meuble_vinyle", "type": "meuble_vinyle", "dimensions": [1.2, 0.45, 0.7], "position": [-2.755, -1.7], "rotation_deg": 90, "ao_px": 256, "contre": "ouest",
+          "zone_clic": "musique", "note": "mur ouest, au sud de la fenêtre (0,1 m du dormant) ; place libre de 0,5 m au sud pour la guitare d'A03" },
+        { "nom": "meuble_tele", "type": "meuble_tele", "dimensions": [1.6, 0.45, 0.5], "position": [1.3, 3.255], "rotation_deg": 0, "ao_px": 256, "contre": "nord",
+          "note": "mur nord, centré sur le canapé" }
+      ],
+      "exceptions_fenetre": [
+        { "meuble": "fauteuil", "fenetre": "fenetre_salon", "decision": "Kévin, A09 (2026-12-22)",
+          "note": "dossier (0,95 m) plus haut que l'allège (0,6 m) devant le sud de la vitre (Y −1,0 … −0,525) : accepté pour ce fauteuil seulement ; la règle « rien de plus haut que l'allège » vaut toujours pour les autres meubles" }
+      ],
+      "masquage_siege": { "siege": "fauteuil", "facade": "meuble_vinyle", "cibles": ["meuble_vinyle", "vinyles", "platine", "pochettes", "pochette_1_image", "pochette_2_image", "pochette_3_image", "guitare", "vitre"],
+        "max": 0.02, "pas_m": 0.004, "clip": "lire", "images": 12,
+        "description": "A09 : ce que le fauteuil cache à la caméra du salon (scripts/a09_masquage.py, sur les maillages des GLB bruts). facade : meuble dont le rectangle avant ne doit pas être caché à plus de `max` (fraction) ; cibles : nœuds mesurés pour information ; pas_m : côté d'un pixel ; clip, images : personnage assis, union de `images` images réparties sur le clip" },
+      "exceptions_passage": [
+        { "entre": ["fauteuil", "meuble_vinyle"], "decision": "Kévin, A02b (2026-12-15)",
+          "note": "A09 : toujours nécessaire, le coin sud du fauteuil reste à 0,35 m du bord nord du meuble vinyle (0,275 m de recouvrement en Y). A02b : fauteuil rapproché à 0,35 m du meuble vinyle : ce passage n'est plus exigé (le personnage n'y passe pas ; le vinyle s'atteint par le nord, la guitare par le sud). Seule cette paire déroge à style_meubles.passage_min ; aucun chevauchement toléré." }
+      ],
+      "place_guitare": { "position": [-2.73, -2.55], "dimensions": [0.5, 0.5], "note": "emprise réservée pour la guitare et son support (A03) : aucun meuble dedans ; atteignable (contrôle : une position libre du personnage touche la place et se relie à l'apparition)" },
+      "petits_objets": [
+        { "nom": "guitare", "type": "guitare", "position": [-2.72, -2.58], "rotation_deg": 45, "support": { "type": "sol" },
+          "zone_clic": "guitare", "noeuds": { "support": "support_guitare" },
+          "note": "guitare électrique sur son support, à la place gardée au sud du meuble vinyle (place_guitare), tournée vers la caméra (façade au sud-est), inclinée en arrière vers l'angle nord-ouest" },
+        { "nom": "tele", "type": "tele", "position": [1.3, 3.24], "rotation_deg": 0, "support": { "type": "meuble", "meuble": "meuble_tele" },
+          "zone_clic": "jeux_video", "noeuds": { "dalle": "ecran" },
+          "note": "écran plat d'environ 50 pouces sur pied, au centre du meuble télé" },
+        { "nom": "console", "type": "console", "dimensions": [0.08, 0.26, 0.3], "position": [1.98, 3.33], "rotation_deg": 0,
+          "support": { "type": "meuble", "meuble": "meuble_tele" }, "zone_clic": "jeux_video",
+          "note": "boîtier de 0,30 × 0,26 × 0,08 m posé debout à l'est de l'écran : à plat, 0,30 m ne tient pas à côté de l'écran (0,24 m libres de chaque côté)" },
+        { "nom": "manette", "type": "manette", "position": [1.97, 3.12], "rotation_deg": 15, "support": { "type": "meuble", "meuble": "meuble_tele" },
+          "zone_clic": "jeux_video", "note": "devant la console, sur le meuble télé" },
+        { "nom": "platine", "type": "platine", "dimensions": [0.45, 0.36, 0.12], "position": [-2.755, -1.395], "rotation_deg": 90,
+          "support": { "type": "meuble", "meuble": "meuble_vinyle" }, "zone_clic": "musique", "noeuds": { "couvercle": "platine_couvercle" },
+          "note": "sur le meuble vinyle, moitié nord (s'atteint par le nord), façade vers la pièce (est)" },
+        { "nom": "vinyles", "type": "vinyles", "support": { "type": "cases", "meuble": "meuble_vinyle" }, "zone_clic": "musique",
+          "cases": [
+            { "case": [0, 0], "blocs": [{ "pochettes": 36, "recul": 0.0 }, { "pochettes": 28, "recul": 0.012 }, { "pochettes": 41, "recul": 0.004 }, { "pochettes": 22, "recul": 0.016 }] },
+            { "case": [0, 1], "blocs": [{ "pochettes": 30, "recul": 0.008 }, { "pochettes": 44, "recul": 0.0 }, { "pochettes": 26, "recul": 0.014 }] },
+            { "case": [1, 0], "vide_avant_bloc": 0, "blocs": [
+              { "pochettes": 23, "recul": 0.017, "tranches": { "case": [0, 1], "bloc": 2, "debut": 2, "miroir": true } },
+              { "pochettes": 39, "recul": 0.003, "tranches": { "case": [0, 1], "bloc": 1, "debut": 4, "miroir": true } },
+              { "pochettes": 27, "recul": 0.01, "tranches": { "case": [0, 1], "bloc": 0, "debut": 1, "miroir": true } }] },
+            { "case": [1, 1], "vide_avant_bloc": 2, "blocs": [
+              { "pochettes": 37, "recul": 0.006, "tranches": { "case": [0, 0], "bloc": 2, "debut": 2, "miroir": true } },
+              { "pochettes": 20, "recul": 0.018, "tranches": { "case": [0, 0], "bloc": 3, "debut": 1, "miroir": true } },
+              { "pochettes": 24, "recul": 0.0, "tranches": { "case": [0, 0], "bloc": 1, "debut": 1, "miroir": true } },
+              { "pochettes": 30, "recul": 0.012, "tranches": { "case": [0, 0], "bloc": 0, "debut": 4, "miroir": true } }] }
+          ],
+          "couleurs": ["#8C6A5D", "#5E6E82", "#B8A27A", "#7A5C7E", "#3C3C40", "#C9C2B6", "#9A4F3E", "#4F5B6B", "#A88F86"],
+          "couleurs_annexes": { "carton": "#B9AE98", "couverture": "#6E5A6E" }, "graine": 401,
+          "note": "les quatre cases ([colonne, rangée] : colonne 0 = sud, à gauche depuis la caméra ; rangée 0 = en bas) ; tranches de couleurs désaturées, rien de vert sauge. A10 : colonne nord ajoutée (dégagée par A09), sans région de plus dans l'atlas : chaque bloc relit en miroir (`tranches` : case, bloc, première tranche) un morceau d'un bloc de la case opposée en diagonale ; `vide_avant_bloc` : la place libre de la case se met avant ce bloc" },
+        { "nom": "mangas", "type": "mangas", "support": { "type": "cases", "meuble": "bibliotheque" }, "zone_clic": "manga",
+          "cases": [
+            { "case": 2, "series": [{ "tomes": 18, "couleur": "#B23A3A", "tranche": "blanche" }, { "tomes": 9, "couleur": "#2F5D8C", "tranche": "blanche" },
+                                    { "tomes": 12, "couleur": "#E0A82E", "tranche": "couleur" }, { "tomes": 6, "couleur": "#1F1F24", "tranche": "blanche" }] },
+            { "case": 3, "series": [{ "tomes": 24, "couleur": "#6A4C93", "tranche": "blanche" }, { "tomes": 5, "couleur": "#D96C2C", "tranche": "couleur" },
+                                    { "tomes": 10, "couleur": "#3E7CB1", "tranche": "blanche" }, { "tomes": 8, "couleur": "#8E2C48", "tranche": "couleur" }] }
+          ],
+          "couleurs_annexes": { "pages": "#E9E1CF", "blanc": "#EEEAE2" }, "graine": 402,
+          "note": "cases 3 et 4 de la bibliothèque en partant du bas (compartiments 2 et 3, hauteur des yeux) ; tranches blanches à bande de couleur, trois séries à tranche de couleur, sans texte" },
+        { "nom": "tringle", "type": "tringle", "support": { "type": "mur", "mur": "ouest" }, "fenetre": "fenetre_salon", "position": [0.3, 2.65],
+          "note": "A04 : tringle de la fenêtre ouest ; position = [t le long du mur, hauteur de l'axe] : centre de la fenêtre, 0,15 m au-dessus de son haut ; contrôlé. A04b : (0,3 ; 2,65), haut de la fenêtre agrandie à 2,50 m (A04 : (0 ; 2,45))" },
+        { "nom": "rideaux", "type": "rideaux", "support": { "type": "tringle", "objet": "tringle" }, "fenetre": "fenetre_salon",
+          "note": "A04 : deux pans de lin, ouverts le jour (forme de base), fermés la nuit (morph target `ferme`) ; l'animation et le choix de l'ambiance sont pour P05 ; entre le meuble vinyle (sud) et la bibliothèque (nord), 0,10 m libres de chaque côté de la fenêtre (A04b : fenêtre agrandie ; la bibliothèque est maintenant dans l'angle nord-ouest, à 0,87 m de la fenêtre)" },
+        { "nom": "affiche_ouest", "type": "affiche", "support": { "type": "mur", "mur": "ouest" }, "position": [-1.95, 1.15], "noeuds": { "image": "affiche_ouest_image" },
+          "composition": { "style": "cercles", "graine": 411, "fond": "#E6D7B9", "couleurs": ["#5F7A55", "#3F5039", "#6F8464", "#A8754A", "#EEE9E0"], "accent": "#9B2335", "formes": 6 },
+          "note": "A04 : mur ouest au-dessus du meuble vinyle, entre la platine et la guitare (centre Y -1,95, bas du cadre à 1,15 m) ; composition abstraite provisoire (cercles), palette sauge et crème du salon, accent rouge de la guitare" },
+        { "nom": "affiche_nord", "type": "affiche", "support": { "type": "mur", "mur": "nord" }, "position": [-1.2, 1.2], "noeuds": { "image": "affiche_nord_image" },
+          "composition": { "style": "bandes", "graine": 412, "fond": "#EEE9E0", "couleurs": ["#3F5039", "#5F7A55", "#E6D7B9", "#5E3F2B", "#C9A24A"], "accent": "#9B2335", "formes": 5 },
+          "note": "A04 : mur nord, à l'ouest du meuble télé (centre X -1,2, bas du cadre à 1,20 m) ; composition abstraite provisoire (bandes), autre graine et autre style que l'affiche ouest" },
+        { "nom": "plante", "type": "plante", "support": { "type": "sol" }, "position": [2.45, -2.95], "rotation_deg": 20, "graine": 404,
+          "note": "A04 : plante basse dans le quart sud-est (seule chose qu'on y pose), près du coin coupé, loin des points de passage ; ne masque aucun objet cliquable ni gros meuble depuis la caméra (contrôlé)" },
+        { "nom": "pochettes", "type": "pochettes", "support": { "type": "meuble", "meuble": "meuble_vinyle" }, "contre": "ouest", "position": [-2.755, -1.8075], "rotation_deg": 90,
+          "zone_clic": "musique", "noeuds": { "image_1": "pochette_1_image", "image_2": "pochette_2_image", "image_3": "pochette_3_image" },
+          "couleurs_faces": ["#B3ADA3", "#A19B92", "#8F8A82"],
+          "couleurs_annexes": { "tranche": "#D8CFC0" },
+          "note": "A11 (décision de Kévin) : trois pochettes de face côte à côte sur le meuble vinyle, adossées au mur ouest, rang 1 au sud (à gauche depuis la caméra) ; 1 cm du bord sud du meuble, la troisième passe derrière la platine (17 mm entre les deux) ; faces neutres, trois gris chauds différents (trois matériaux identiques seraient fusionnés par l'optimisation), vraies images posées par l'application en P04b ; rattachées à la zone musique. A04 à A10 : décalées l'une derrière l'autre au sud de la platine, compositions abstraites dans l'atlas" },
+        { "nom": "jeux", "type": "jeux", "support": { "type": "cases", "meuble": "meuble_tele" }, "zone_clic": "jeux_video",
+          "cases": [ { "case": "niche", "series": [ { "tomes": 5, "couleurs": ["#2F5D8C", "#B23A3A", "#E0A82E", "#3E7CB1", "#1F1F24"] } ] } ],
+          "couleurs_annexes": { "boitier": "#1F1F24", "bandeau": "#EEEAE2" }, "graine": 405,
+          "note": "A04 (réponse à A03 Q5) : cinq boîtiers de jeux génériques debout dans la niche gauche du meuble télé, tranches de couleur sans texte ; rattachés à la zone jeux_video" }
+      ],
+      "led_intensite": { "jour": 0.1, "crepuscule": 0.6, "nuit": 1.0 },
+      "description": "Pièce principale (guitare, manga ?) : 6 × 7 m utiles."
+    },
+    {
+      "nom": "bureau", "glb": "bureau.glb", "etape": "à fixer", "etat": "maquette",
+      "emprise": { "x": [-2.25, 2.25], "y": [-2.25, 2.25] },
+      "ouvertures": [
+        { "nom": "fenetre_bureau", "type": "fenetre", "mur": "nord", "centre": 0.6, "largeur": 1.4, "hauteur": 1.3, "allege": 1.0,
+          "note": "Validée par Kévin (2026-12-14)." }
+      ],
+      "led_intensite": { "jour": 0.1, "crepuscule": 0.6, "nuit": 1.0 },
+      "description": "Bureau (jeux vidéo) : 4,5 × 4,5 m utiles."
+    },
+    {
+      "nom": "chambre", "glb": "chambre.glb", "etape": "à fixer", "etat": "maquette",
+      "emprise": { "x": [-2.5, 2.5], "y": [-2.5, 2.5] },
+      "ouvertures": [
+        { "nom": "fenetre_chambre", "type": "fenetre", "mur": "ouest", "centre": 0.5, "largeur": 1.4, "hauteur": 1.3, "allege": 0.9,
+          "note": "Validée par Kévin (2026-12-14)." }
+      ],
+      "led_intensite": { "jour": 0.1, "crepuscule": 0.6, "nuit": 1.0 },
+      "description": "Chambre, partie « About me » : 5 × 5 m utiles."
+    }
+  ],
+  "exterieur": {
+    "nom": "exterieur", "glb": "exterieur.glb", "etape": "phase 3 (île)",
+    "description": "Scène extérieure provisoire (8 × 6 m au sol depuis la suite d'A00b) : un volume simple de maison, sans intérieur, sur un sol plat ; ses dimensions ne sont PAS celles des pièces. Sert à tester les caméras (vue d'ensemble au démarrage, glissement vers une fenêtre avant le fondu vers une pièce).",
+    "emprise": { "x": [-4.0, 4.0], "y": [-3.0, 3.0] },
+    "hauteur_murs": 5.6,
+    "hauteur_etage": 2.8,
+    "mur_chanfrein": 0.01,
+    "mur": { "couleur": "#B9DCF9", "materiau": "mur_briques_exterieur",
+             "description": "Murs extérieurs de la maison (façades et pignons), A00c : briques peintes teintées vers un bleu clair pour détacher la maison du sable. `couleur` = teinte moyenne visée (calage OKLab de C09, même source et même cuisson que le mur intérieur, qui garde son blanc cassé #E3DED6) ; `materiau` = variante de lib/materiaux.py. #B9DCF9 = #BDE0FE (demandé) avec la clarté OKLab × 0,985 : #BDE0FE (bleu à 254/255) écrêtait 50,5 % des pixels ; #B9DCF9 en écrête 0,2 %, sous le seuil de 1 % de C09 (décision de Kévin, 2026-12-15)." },
+    "toit": { "pente_deg": 35.0, "faitage": "x", "debord_egout": 0.3, "debord_pignon": 0.3, "epaisseur": 0.12, "chanfrein": 0.02 },
+    "sol_provisoire": { "marge": { "x": 5.0, "y": 5.5 }, "epaisseur": 0.1, "couleur": "#C9B98F", "rugosite": 0.9 },
+    "vitre": { "couleur": "#2B3440", "rugosite": 0.25, "saillie": 0.02 },
+    "ouvertures": [
+      { "nom": "porte_entree", "type": "porte", "facade": "sud", "centre": 2.0, "largeur": 1.0, "hauteur": 2.2, "allege": 0.0 },
+      { "nom": "fenetre_salon", "type": "fenetre", "facade": "sud", "centre": -2.0, "largeur": 1.6, "hauteur": 1.3, "allege": 0.9, "piece": "salon" },
+      { "nom": "fenetre_bureau", "type": "fenetre", "facade": "est", "centre": 0.0, "largeur": 1.2, "hauteur": 1.2, "allege": 1.0, "piece": "bureau" },
+      { "nom": "fenetre_chambre", "type": "fenetre", "facade": "sud", "centre": -2.0, "largeur": 1.4, "hauteur": 1.2, "allege": 3.7, "piece": "chambre" }
+    ],
+    "entree_vue": { "azimut_deg": 45.0, "elevation_deg": 30.0, "marge_autour_m": 0.8,
+                    "description": "vue rapprochée sur la fenêtre de la pièce, avant le fondu ; ortho_hauteur calculée (maison.exterieur) pour cadrer la fenêtre agrandie de marge_autour_m de chaque côté, en 16:9 avec la marge de camera_interieure" },
+    "enseigne": { "au_dessus_de": "porte_entree", "hauteur": 2.75, "description": "ancre de l'enseigne KEVIN HOUSE, centrée au-dessus de la porte ; aucun texte 3D" }
+  },
+  "personnage": {
+    "description": "A06 (décisions de Kévin, 2026-12-22) : V2 seule est finie et exportée (export/personnage.glb, voir `details` ; valeurs d'A05 remplacées gardées dans `figees_avant_a06`). A05 (décisions de Kévin, 2026-12-21) : silhouette et style du personnage, TROIS variantes de proportions (V1 à V3) à la même tenue, mêmes couleurs, même bonnet et mêmes lunettes, pour que Kévin en choisisse une. Style figurine de collection (formes pleines, lisses, très arrondies, matériaux mats). Tenue : sweat noir ample à col rond, short cargo noir (poches latérales à rabat), chaussettes blanches mi-mollet, baskets montantes bleues à semelle claire. Sur la tête : un bonnet en maille qui couvre tout le crâne, sans cheveux qui dépassent (décision de Kévin après les premiers aperçus : la coupe wolf cut bouclée est abandonnée). Variante retenue : V2. Visage : les lunettes seules (monture épaisse noire, verres orange opaques), ni yeux, ni bouche, ni nez. Aucun squelette (A07), aucun export (aucun livrable en A05). Repère : origine entre les pieds au sol, regard vers −Y Blender (+Z glTF), côté gauche du personnage = +X (valeurs données côté gauche, le droit en miroir), pose A légère. Unités de proportion : T = tête (menton -> sommet du bonnet) = hauteur / tetes ; W = epaules / 2 ; L = jambes (sol -> entrejambe) ; C = cou et torse (entrejambe -> menton) = hauteur - T - L ; B = bras (épaule -> poignet) ; P = pied (longueur de la basket).",
+    "etape": "A05", "variante_retenue": "V2",
+    "variantes": {
+      "V1": { "hauteur": 1.10, "tetes": 3.0, "jambes": 0.40, "epaules": 0.30, "bras": 0.30, "pied": 0.170,
+              "description": "3 têtes, proche de l'image 2 (Kévin) : grosse tête, jambes courtes" },
+      "V2": { "hauteur": 1.25, "tetes": 3.5, "jambes": 0.50, "epaules": 0.33, "bras": 0.36, "pied": 0.190,
+              "description": "3,5 têtes, entre les deux" },
+      "V3": { "hauteur": 1.40, "tetes": 4.5, "jambes": 0.63, "epaules": 0.37, "bras": 0.44, "pied": 0.215,
+              "description": "4,5 têtes, proche de l'image 1 (Kévin)" },
+      "description": "hauteur = pieds -> sommet du bonnet (m) ; tetes = nombre de têtes visé (T = hauteur / tetes) ; jambes = L ; epaules = largeur du sweat à la couture d'épaule (2 W) ; bras = B ; pied = P. Tout le reste est proportionnel (blocs ci-dessous)."
+    },
+    "materiaux": {
+      "sweat": { "couleur": "#1C1C1F", "rugosite": 0.9 },
+      "short": { "couleur": "#2E2E33", "rugosite": 0.88 },
+      "chaussettes": { "couleur": "#F2F0EA", "rugosite": 0.9 },
+      "baskets": { "couleur": "#2F5BB7", "rugosite": 0.7 },
+      "semelle": { "couleur": "#EDE9E0", "rugosite": 0.75 },
+      "bonnet": { "couleur": "#EDE9E0", "rugosite": 0.92 },
+      "monture": { "couleur": "#111111", "rugosite": 0.5 },
+      "verres": { "couleur": "#F28C28", "rugosite": 0.25 },
+      "peau": { "couleur": "#B9825E", "rugosite": 0.6 },
+      "description": "aplats PBR (couleur unie sRGB, rugosité, métal 0), aucune texture de couleur (A06 : une carte de normales, details.textures) ; les verres sont opaques et le seul élément un peu brillant"
+    },
+    "tete": {
+      "crane_hauteur": 0.84, "centre_y": 0.0,
+      "profil": [[0.0, 0.0, 0.0], [0.03, 0.17, 0.15], [0.10, 0.28, 0.26], [0.22, 0.355, 0.325], [0.38, 0.395, 0.36], [0.55, 0.405, 0.37], [0.72, 0.38, 0.35], [0.86, 0.31, 0.29], [0.95, 0.20, 0.19], [1.0, 0.0, 0.0]],
+      "exposant": 2.2, "segments": 32, "anneaux": 22,
+      "cou": { "rayon": 0.13, "dessous": 0.30, "dessus": 0.14, "segments": 16 },
+      "description": "unités en T. Crâne (peau) du menton (z = hauteur - T) à crane_hauteur × T ; profil [t le long de la hauteur du crâne, demi-largeur X, demi-profondeur Y] en T, section superellipse d'exposant `exposant`, profil interpolé en courbe lisse (cubique monotone) et échantillonné en `anneaux` anneaux resserrés vers les pôles. Cou : cylindre de rayon `rayon` T, de `dessous` T sous le menton (dans le sweat) à `dessus` T au-dessus (dans la tête)."
+    },
+    "bonnet": {
+      "echelle": 1.12, "echelle_dedans": 0.96, "sommet": 0.06, "sommet_avance": 0.02,
+      "bord": [[0, 0.645], [35, 0.615], [70, 0.47], [100, 0.39], [140, 0.34], [180, 0.33]],
+      "revers": { "hauteur": 0.16, "epaisseur": 0.08, "monte": 0.42, "sortie": 0.3, "exposant": 3.0, "segments": 8 },
+      "segments": 40, "anneaux": 16,
+      "description": "unités en T. Bonnet en maille (réf. image 2) qui couvre tout le crâne, AUCUN cheveu ne dépasse (décision de Kévin, 2026-12-21). Coque fermée : dessus = crâne × echelle, du bord jusqu'au sommet (anneaux resserrés vers le sommet), sommet bombé de `sommet` T (légèrement avancé de sommet_avance T), dessous = crâne × echelle_dedans, caché dans la tête. Bord : [phi depuis la face en degrés, t du crâne] (0 = front, juste au-dessus des lunettes ; 180 = nuque), symétrique. Revers (bord retourné) : bourrelet de `hauteur` T et d'`epaisseur` T posé sur le bas du bonnet, section superellipse ; centre à `monte` × hauteur au-dessus du bord, sorti de `sortie` × épaisseur."
+    },
+    "lunettes": {
+      "hauteur_verres": 0.40, "ecart": 0.150, "demi_largeur": 0.130, "demi_hauteur": 0.108, "carre": 3.2,
+      "epaisseur_monture": 0.030, "profondeur_monture": 0.030, "devant_visage": 0.030, "bombe_verre": 0.012,
+      "segments": 24, "segments_section": 6, "exposant_section": 3.0, "verre_arriere": 0.25, "verre_avant": 0.10, "pont": { "hauteur": 0.035, "largeur": 0.030, "sur_verre": 0.5, "avance": 0.01, "accroche": 0.3 },
+      "branches": { "largeur": 0.026, "hauteur": 0.030, "recul": 0.42, "sur_verre": 0.45, "coude_y": 0.28, "descente": 0.04, "jeu_tete": 0.6, "pas": 2 },
+      "description": "unités en T. Centre des verres à hauteur_verres T au-dessus du menton, à ±ecart T de l'axe ; verres en superellipse (demi_largeur, demi_hauteur, exposant carre), monture : tube de section epaisseur × profondeur autour de chaque verre, à devant_visage T en avant du visage ; pont en haut entre les verres ; branches jusqu'à recul T derrière le plan des verres (sous le bonnet, assez court pour ne pas ressortir derrière). Pont et branches partent à sur_verre × demi_hauteur au-dessus du centre des verres ; la branche se coude au côté de la tête (crâne × echelle du bonnet + jeu_tete × épaisseur de monture) à coude_y T devant le centre du crâne, et descend de descente T vers l'arrière ; le pont avance de avance T et entre de accroche × épaisseur dans les montures ; section superellipse d'exposant exposant_section."
+    },
+    "torse": {
+      "bas": 0.10, "profil": [[0.0, 0.94, 0.60], [0.08, 0.95, 0.62], [0.12, 0.99, 0.69], [0.45, 1.0, 0.70], [0.72, 1.0, 0.70], [0.86, 0.96, 0.67], [0.92, 0.87, 0.62], [0.97, 0.64, 0.50], [1.0, 0.34, 0.32]],
+      "col_sous_menton": 0.05, "exposant": 2.3, "segments": 24,
+      "col": { "jeu": 0.012, "tube": 0.035, "segments": 24, "anneaux": 8 },
+      "description": "sweat ample. Du bas (z = L + bas × C) au col (z = menton - col_sous_menton × T) ; profil [t, demi-largeur en W, demi-profondeur en W], le bas côtelé = les deux premiers anneaux, plus serrés ; section superellipse. Col rond : tore de tube `tube` T autour du cou, de rayon (cou.rayon + tube + jeu) T ; le dernier anneau du sweat prend ce rayon."
+    },
+    "manches": {
+      "epaule_x": 0.80, "epaule_sous_col": 0.20, "angle_deg": 30.0, "couvre_main": 0.22,
+      "rayons": [[0.0, 0.36], [0.25, 0.34], [0.5, 0.31], [0.80, 0.28], [0.93, 0.28], [0.96, 0.27], [1.0, 0.27]],
+      "segments": 14,
+      "description": "épaules tombantes : la manche part de (±epaule_x × W, 0, col - epaule_sous_col × C), à angle_deg du corps (pose A), longueur B + couvre_main × main ; rayons [t, rayon en W], anneaux aux t 0 (épaule), 0,5 (coude), 1 (poignet + manchette) ; poignet côtelé = deux derniers anneaux."
+    },
+    "mains": {
+      "longueur": 0.38, "largeur": 0.58, "epaisseur": 0.42, "segments": 12, "exposant": 2.3,
+      "profil": [[-0.15, 0.55, 0.55], [0.22, 0.78, 0.80], [0.55, 1.0, 1.0], [0.80, 0.95, 0.92]],
+      "pouce": { "position": 0.38, "longueur": 0.42, "rayon": 0.12, "angle_deg": 40, "effile": [1.0, 1.0, 0.95, 0.85], "decale": [0.75, 0.2] },
+      "description": "en B : longueur de la main ; largeur et épaisseur en part de la longueur. Moufle : paume et doigts groupés (un seul volume arrondi), paume tournée vers le corps ; profil [t le long de la main depuis le poignet, largeur, épaisseur] (étroite dans la manchette) ; pouce vers l'avant, décalé de decale[0] × demi-largeur vers l'avant et decale[1] × demi-épaisseur vers le corps, à `position` de la longueur depuis le poignet, `longueur` et `rayon` en part de la longueur de la main."
+    },
+    "short": {
+      "taille": 0.30, "bassin_largeur": 0.80, "bassin_profondeur": 0.395, "jambe_x": 0.47, "jambe_rayon_haut": 0.44, "jambe_rayon_bas": 0.445,
+      "ourlet_au_dessus_genou": 0.06, "segments": 16, "bassin_haut": 0.94, "bassin_exposant": 3.0, "jambe_haut": 0.16, "jambe_profondeur": 0.95, "jambe_exposant": 2.6,
+      "poche": { "hauteur": 0.36, "largeur": 0.55, "epaisseur": 0.030, "centre": 0.50, "rabat_hauteur": 0.08, "rabat_debord": 0.08, "exposant": 4.0, "sortie": 0.2, "rabat_recul": 0.35, "rabat_monte": 0.1, "rabat_epaisseur": 0.9 },
+      "description": "short cargo large. Bassin de la taille (z = L + taille × C, sous le sweat) à l'entrejambe ; jambes du short centrées à ±jambe_x W, rayons en W, ourlet à ourlet_au_dessus_genou × L au-dessus du genou. Bassin : anneau du haut × bassin_haut. Jambes du short du haut (L + jambe_haut × C) à l'ourlet, profondeur × jambe_profondeur. Poche latérale : hauteur en longueur de jambe du short, largeur en diamètre, épaisseur en L, centre en part de la hauteur ; rabat au-dessus."
+    },
+    "jambes": {
+      "genou": 0.50, "rayons": [[0.0, 0.10], [0.25, 0.15], [0.45, 0.165], [0.70, 0.16], [0.85, 0.165], [1.0, 0.17]],
+      "chaussette_haut": 0.30, "chaussette_ep": 0.018, "segments": 12, "bas_dans_tige": 0.35, "haut_dans_short": 0.08, "cheville_dans_tige": 0.5,
+      "description": "genou à genou × L du sol. Jambe (peau) de la cheville (t 0) à l'intérieur du short (t 1) ; rayons [t, rayon en W]. Chaussette mi-mollet jusqu'à chaussette_haut × L, plus épaisse de chaussette_ep × L. La jambe part de bas_dans_tige × tige au-dessus de la semelle (dans la basket) et monte jusqu'à haut_dans_short × L au-dessus de l'ourlet ; cheville (anneau) à cheville_dans_tige × tige."
+    },
+    "baskets": {
+      "largeur": 0.47, "tige": 0.52, "semelle": 0.17, "axe_cheville": 0.30, "debord_semelle": 0.05,
+      "profil": [[0.0, 0.78, 0.92], [0.10, 0.92, 1.0], [0.30, 0.97, 1.0], [0.48, 1.0, 0.66], [0.70, 1.0, 0.50], [0.86, 0.93, 0.46], [0.95, 0.75, 0.40], [1.0, 0.0, 0.30]],
+      "bout": 0.72, "exposant": 2.6, "segments": 16, "centre_section": 0.42, "demi_hauteur_section": 0.6, "semelle_exposant": 4.0, "bout_echelle": [1.04, 1.06], "bout_descente": 0.01,
+      "description": "en P : largeur, hauteur de la tige (au-dessus de la semelle), épaisseur de la semelle ; la cheville (axe de la jambe) à axe_cheville du talon ; profil [s du talon au bout, demi-largeur en largeur / 2, hauteur en tige] ; semelle plus large de debord_semelle ; bout rapporté (couleur de la semelle) de s = bout à 1, agrandi de bout_echelle (largeur, hauteur), descendu de bout_descente P. Section de la tige : centre à centre_section × hauteur au-dessus de la semelle, demi-hauteur demi_hauteur_section × hauteur (le bas pris dans la semelle)."
+    },
+    "arrondis": {
+      "cou": [0.3, 1, 0.3, 1], "sweat": [0.25, 2, 0.05, 1], "manche": [0.9, 2, 0.25, 1], "main": [0.3, 1, 0.22, 3], "pouce": [0.5, 1, 0.8, 2],
+      "bassin": [0.06, 1, 0.10, 2], "jambe_short": [0.3, 2, 0.12, 1], "poche": [0.4, 1, 0.4, 1], "rabat": [0.3, 1, 0.3, 1],
+      "jambe": [0.3, 1, 0.5, 1], "chaussette": [0.2, 1, 0.6, 2], "tige": [0.10, 2, 0.10, 3], "semelle": [0.10, 2, 0.12, 3], "bout": [0.02, 1, 0.105, 3],
+      "verre": [0.15, 0, 1.0, 2], "branche": [0.3, 1, 0.5, 1], "pont": [0.2, 1, 0.2, 1],
+      "description": "extrémités arrondies de chaque loft : [profondeur du début, anneaux du début, profondeur de la fin, anneaux de la fin] ; profondeur en part de la mesure de référence de la pièce : cou r ; sweat W × demi-profondeur du bas (début) et T (fin) ; manche rayon d'épaule (début) et de manchette (fin) en W ; main demi-épaisseur (début) et longueur (fin) ; pouce, mèche rayon (fin : rayon du bout) ; bassin W (début) et L (fin) ; jambe_short rayon du haut (début) et du bas (fin) ; poche, rabat, monture épaisseur ; jambe rayon ; chaussette épaisseur ; tige, semelle, bout P ; verre profondeur de la monture (début) et bombe_verre (fin, en part de bombe_verre)"
+    },
+    "emboitements": [["cou", "tete"], ["cou", "sweat"], ["col", "sweat"], ["col", "cou"], ["manche", "sweat"], ["main", "manche"], ["pouce", "main"], ["pouce", "manche"],
+                     ["bassin", "sweat"], ["jambe_short", "bassin"], ["jambe_short", "sweat"], ["poche", "jambe_short"], ["rabat", "jambe_short"], ["rabat", "poche"],
+                     ["jambe", "jambe_short"], ["jambe", "chaussette"], ["jambe", "tige"], ["chaussette", "tige"], ["tige", "semelle"], ["bout", "tige"], ["bout", "semelle"],
+                     ["bonnet", "tete"], ["revers", "bonnet"], ["revers", "tete"], ["verre", "monture"], ["verre", "pont"], ["verre", "branche"], ["pont", "monture"], ["branche", "monture"], ["branche", "bonnet"], ["branche", "revers"]],
+    "details": {
+      "etape": "A08",
+      "budget": { "triangles": 12500, "triangles_arret": 12500, "memoire_mo": 3.0, "memoire_scene_mo": 64.0, "ecart_reimport_m": 0.0005, "correlation_normale": 0.9,
+                  "description": "triangles du personnage (cible, puis clause d'arrêt) ; mémoire graphique (Mo = 10^6 octets) du personnage seul (textures RGBA8 avec mipmaps + sommets + index) et de la scène salon + personnage ; écart de position maximal accepté entre la géométrie construite et le GLB relu ; corrélation minimale des canaux R et G de la carte de normales construite et relue (WebP sans perte), et de la carte relue avec les pentes de la hauteur à l'intérieur des îlots" },
+      "noeuds": { "tete": ["tete", "bonnet", "revers", "monture", "verre", "pont", "branche"], "main_L": ["main.L", "pouce.L"], "main_R": ["main.R", "pouce.R"], "corps": ["*"],
+                  "description": "nœuds de personnage.glb (personnage__<clé>) : familles ou pièces de chaque groupe rigide ; « * » = tout le reste" },
+      "textures": { "normale_px": 512, "marge_px": 3, "plat_px": 12, "pente_max": 1.6, "densite": 400, "pas_min": 0.25,
+                    "densites": { "bonnet": 1.0, "revers": 1.1, "sweat": 0.66, "col": 0.8, "manche": 0.66, "jambe_short": 0.525, "poche": 1.0, "rabat": 1.0, "main": 1.25, "tige": 1.26, "semelle": 0.95, "chaussette": 0.8 },
+                    "description": "carte de normales unique (OpenGL), normale_px² ; densite en texels par mètre, multipliée par le facteur de chaque famille ; marge_px autour de chaque îlot ; plat_px : carré neutre partagé par les faces sans relief ; pente_max : pente maximale encodée ; pas_min : distance minimale entre deux texels, en part de 1 / densite. Pas de texture de couleur, pas d'AO (budget mémoire)" },
+      "visage": { "anneaux": 18, "cache_dessus": 0.74, "joues": [42, 26, 0.26, 0.13, 0.014], "menton": [0, 30, 0.09, 0.07, 0.010],
+                  "description": "anneaux du crâne (ceux au-dessus de cache_dessus, sous le bonnet, sont supprimés) ; bosses douces [angle depuis la face en degrés, demi-largeur en degrés, t du crâne, demi-hauteur en t, relief en T], joues symétriques" },
+      "bonnet": { "segments_dedans": 20, "anneaux": 14, "anneaux_dedans": 5, "renfle": 0.045, "renfle_u": 0.32, "mou": 0.007, "mou_ondes": 3, "cotes": 24, "cote_relief": 0.0102, "cote_exposant": 2.8, "maille_pas": 0.0105, "maille_relief": 0.00028, "dome": [0.55, 2.3], "diminution": [0.70, 0.12], "largeur_pleine": 0.022,
+                  "revers_segments": 8, "revers_mou": 0.05, "revers_relief": 0.0108,
+                  "description": "côtes de la maille en carte de normales : `cotes` côtes autour du bonnet, alignées sur celles du revers, relief en m, arrondi d'exposant cote_exposant, rangs de maille au pas maille_pas ; dome : [t du crâne où commence la coupole ronde, exposant] ; les côtes fusionnent deux par deux au-dessus de diminution[0] (part de la hauteur, fondu diminution[1]) et s'aplatissent sous largeur_pleine. Géométrie : dedans à segments_dedans côtés ; renfle : l'échelle gagne `renfle` au-dessus du revers (maximum à renfle_u) ; mou : ondulation douce en T ; revers_mou : variation d'épaisseur du revers" },
+      "sweat": { "segments": 28, "ts": [0.0, 0.10, 0.135, 0.19, 0.30, 0.46, 0.62, 0.75, 0.82, 0.88, 0.93, 0.97, 1.0],
+                 "creux": [0.90, 0.06], "ondes": [[5, 0.4, 0.014], [3, 1.7, 0.010]], "ondes_t": [0.12, 0.45],
+                 "cotes": 46, "cote_relief": 0.0044, "cote_exposant": 2.0, "bord_cotes": 0.115, "fondu": 0.01, "couture": [0.0060, 0.0024], "couture_epaule": 0.010,
+                 "plis": [[52, 0.63, 0.075, 0.013, 40, 0.0042], [66, 0.47, 0.055, 0.011, 28, 0.0030], [131, 0.60, 0.070, 0.013, 142, 0.0040], [118, 0.42, 0.050, 0.012, 158, 0.0030], [100, 0.23, 0.075, 0.011, 5, 0.0034], [58, 0.20, 0.050, 0.010, -14, 0.0034], [142, 0.27, 0.050, 0.010, 12, 0.0030], [86, 0.31, 0.045, 0.010, -6, 0.0024], [305, 0.62, 0.075, 0.013, 140, 0.0040], [232, 0.60, 0.075, 0.013, 42, 0.0040], [282, 0.24, 0.075, 0.012, 6, 0.0034], [248, 0.33, 0.055, 0.011, -10, 0.0028]],
+                 "description": "anneaux aux hauteurs ts ; bas ouvert (creux : rayon intérieur, profondeur en part de W) ; ondes de drapé [nombre, phase, amplitude en W] maximales entre ondes_t ; bas côtelé jusqu'à bord_cotes ; coutures [largeur, relief en m] ; couture d'épaule autour de la manche à couture_epaule m ; cote_exposant : arrondi des côtes ; fondu : largeur en t du passage côtes / tissu lisse ; plis [angle autour du corps (0 côté gauche, 90 devant, 270 dos), t, demi-longueur m, demi-largeur m, inclinaison deg, relief m]" },
+      "col": { "cotes": 40, "cote_relief": 0.0030, "cote_exposant": 2.0, "segments": 28, "anneaux": 7, "description": "col côtelé (tore), côtes en carte de normales" },
+      "manche": { "segments": 14, "ts": [0.0, 0.15, 0.30, 0.395, 0.43, 0.492, 0.527, 0.66, 0.78, 0.87, 0.895, 0.91, 1.0],
+                  "rayons": [[0.0, 0.305], [0.15, 0.345], [0.25, 0.342], [0.5, 0.325], [0.74, 0.315], [0.84, 0.31], [0.875, 0.295], [0.905, 0.262], [0.955, 0.258], [1.0, 0.25]],
+                  "creux": [0.86, 0.10], "cotes": 20, "cote_relief": 0.0036, "cote_exposant": 2.0, "bord_cotes": 0.90, "fondu": 0.01, "couture": [0.0060, 0.0024],
+                  "plis": [[90, 0.47, 0.034, 0.010, 78, 0.0036], [60, 0.55, 0.036, 0.010, 70, 0.0032], [120, 0.40, 0.034, 0.010, 100, 0.0030], [90, 0.78, 0.045, 0.010, 84, 0.0038], [20, 0.82, 0.045, 0.010, 95, 0.0034], [200, 0.80, 0.045, 0.010, 88, 0.0036], [270, 0.50, 0.040, 0.011, 96, 0.0032], [300, 0.72, 0.040, 0.010, 80, 0.0032], [50, 0.20, 0.055, 0.013, 40, 0.0030]],
+                  "description": "comme le sweat ; t le long de la manche ; poignet côtelé à partir de bord_cotes ; anneaux de l'épaule, du coude et du poignet ajoutés aux ts ; plis : angle 90 = devant, inclinaison 90 = autour du bras" },
+      "short": { "segments": 18, "ts": [0.0, 0.30, 0.60, 0.82, 0.885, 0.90, 1.0],
+                 "entrejambe": { "segments": 24, "colonne_milieu": 3, "creux_milieu": 0.06, "arche_exposant": 0.8,
+                                 "rangs_haut": [[0.612, 0.612, 0.90], [0.572, 0.585, 0.985], [0.535, 0.562, 1.0], [0.502, 0.534, 1.0]],
+                                 "rang_entrejambe": [0.472, 0.507, 0.452], "rangs_jambe": [[0.434, 0.474], [0.400, 0.428]],
+                                 "ts_bas": [0.82, 0.885, 0.90, 1.0], "rang_uv": 1,
+                                 "description": "A07 : short d'un seul tenant (chaque moitié soudée à l'autre sur x = 0), sans bassin à part ; hauteurs en m pour V2. Rangs [z au milieu, z au dehors(, échelle)] de la taille à l'entrejambe, rang d'entrejambe [z au milieu, z au dehors, z du dessous], rangs de la jambe, puis ts_bas (t d'A06, ourlet inchangé) ; colonne_milieu : colonnes repliées sur le milieu de chaque côté de la couture ; creux_milieu : creux du devant et du dos entre les jambes ; arche_exposant : arrondi du dessous ; rang_uv : premier rang déplié" }, "ourlet": [0.89, 0.022], "creux": [0.88, 0.16], "rayon_ondes": [4, 0.8, 0.012],
+                 "couture": [0.0060, 0.0024], "couture_ourlet": 0.86, "fondu": 0.02,
+                 "plis": [[60, 0.30, 0.055, 0.012, 62, 0.0036], [110, 0.18, 0.050, 0.012, 20, 0.0036], [95, 0.55, 0.050, 0.013, 80, 0.0028], [270, 0.25, 0.055, 0.013, 12, 0.0036], [240, 0.50, 0.050, 0.013, 70, 0.0028]],
+                 "poche": { "angle": 34, "z": [0.37, 0.745], "epaisseur": 0.0065, "bombe": 0.0035, "grille": [4, 4], "coins": 0.07, "bord": 0.07, "dessous": 0.003, "couture": [0.82, 0.13, 0.0022] },
+                 "rabat": { "angle": 38, "z": [0.335, 0.47], "epaisseur": 0.0125, "bombe": 0.0015, "grille": [4, 2], "coins": 0.05, "bord": 0.07, "dessous": 0.008, "couture": [0.80, 0.15, 0.0022] },
+                 "description": "jambes du short : anneaux ts du haut à l'ourlet ; ourlet [t de départ, surépaisseur en W] ; bas ouvert (creux) ; poche et rabat : plaques bombées posées sur la surface de la jambe, ±angle autour du côté extérieur, z en t, épaisseur et bombé en m, coins arrondis, bord rentré de `dessous` m sous la surface ; couture [place, largeur, relief]" },
+      "main": { "x": [-1.0, -0.9, -0.75, -0.6, -0.5, -0.4, -0.25, -0.1, 0.0, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 1.0], "exposant": 2.6,
+                "profil": [[-0.18, 0.58, 0.60], [0.10, 0.72, 0.78], [0.32, 0.94, 1.0], [0.52, 1.0, 1.0], [0.68, 1.0, 0.93], [0.84, 0.95, 0.80], [0.945, 0.89, 0.52], [1.0, 0.84, 0.0]],
+                "sillons": [-0.5, 0.0, 0.5], "sillon_debut": [0.46, 0.66], "sillon_creux": 0.30, "sillon_largeur": 0.09, "bout_creux": 0.055, "bout_rond": 0.12, "courbure": 0.16, "relief": 0.0030, "relief_largeur": 0.06,
+                "pouce_segments": 8, "description": "paume et quatre doigts groupés en un volume : colonnes x en travers de la main (-1 auriculaire, 1 index), profil [t, largeur, épaisseur] ; trois sillons (géométrie : creux en part de l'épaisseur ; relief en m dans la carte de normales) qui naissent entre sillon_debut ; bouts des doigts en retrait (bout_rond aux bords, bout_creux aux sillons) ; courbure des doigts vers la paume en part de la longueur" },
+      "basket": { "segments": 18, "exposant": 2.35,
+                  "anneaux": [[0.975, -0.06, 0.02, -0.06, 0.96], [0.995, 0.14, 0.0, 0.12, 1.0], [0.985, 0.32, 0.0, 0.25, 1.0], [0.94, 0.47, 0.004, 0.36, 0.985], [0.86, 0.565, 0.01, 0.46, 0.955], [0.765, 0.63, 0.015, 0.56, 0.93], [0.68, 0.72, 0.02, 0.67, 0.91], [0.61, 0.835, 0.025, 0.79, 0.895], [0.565, 0.93, 0.03, 0.90, 0.885], [0.55, 1.0, 0.035, 0.985, 0.87]],
+                  "creux": [0.88, 0.16], "pointure": [[0.0, 0.94], [0.30, 0.96], [0.50, 0.97], [0.74, 1.05], [1.0, 1.0]],
+                  "semelle": { "segments": 24, "exposant": 2.5, "debord": 0.022, "rangs": [[0.0, 0.95], [0.12, 1.0], [0.80, 1.0], [1.0, 0.985]], "filet": [0.62, 0.10, 0.0012] },
+                  "bout": { "angle": 66, "k": [0.05, 4.1], "epaisseur": 0.0022, "bombe": 0.0006, "grille": [8, 4], "coins": 0.10, "bord": 0.025, "dessous": 0.0015 },
+                  "languette": { "k": [6.4, 8.6], "monte": 0.21, "penche": 0.035, "largeur": 0.42, "epaisseur": 0.017, "recul": 0.030, "segments": 8, "exposant": 2.6, "arrondi": 0.004 },
+                  "lacets": { "k": [4.75, 5.55, 6.35, 7.15, 7.95], "angle": 27, "rayon": 0.0026, "dessus": 0.0020, "segments": 4, "points": 5, "boucles": { "largeur": 0.115, "hauteur": 0.055, "sortie": 0.030, "points": 7, "segments": 4 } },
+                  "oeillets": { "rayon": 0.0034, "sortie": 0.0014, "segments": 6, "angle": 29 },
+                  "coutures": { "bande": [38, 5.0, 0.0024], "talon": [26, 0.0024], "tour": [8.35, 0.0022], "largeur": 0.0044, "fondu": [1.0, 0.5], "devant": 0.75 },
+                  "description": "tige montante : anneaux du semelage à la cheville [s avant, h avant, s arrière, h arrière, demi-largeur] (s en P depuis le talon, h en tige, largeur en demi-largeur), k = numéro d'anneau (interpolé) ; pointure : largeur du chausson selon s ; semelle : contour débordant de `debord` P, rangs [hauteur, échelle], filet en relief ; bout rapporté : plaque ±angle autour de la pointe entre deux k ; languette, lacets (barres d'un œillet à l'autre et deux boucles) et œillets en géométrie ; coutures [place, relief] en carte de normales" },
+      "chaussette": { "segments": 14, "pas": 3, "cotes": 22, "cote_relief": 0.0026, "cote_exposant": 2.0, "description": "côtes verticales en carte de normales" },
+      "jambe": { "segments": 12, "pas": 4, "anneaux": [-0.10, -0.045, -0.022, 0.0, 0.022, 0.045], "description": "anneaux réguliers de la jambe (genou et cheville en plus)" },
+      "emboitements": [["languette", "tige"], ["languette", "chaussette"], ["languette", "jambe"], ["lacet", "tige"], ["lacet", "languette"], ["lacet", "oeillet"], ["lacet", "lacet"], ["oeillet", "tige"], ["oeillet", "bout"]],
+      "description": "A06 (décisions de Kévin, 2026-12-22) : modèle fini de la variante retenue. Lu par lib/personnage.py quand le bloc n'est pas figé (figees_avant_a06.details = null : A05 garde sa géométrie)."
+    },
+    "squelette": {
+      "rigify": { "retires": ["breast.L", "breast.R", "pelvis.L", "pelvis.R", "spine.005"],
+                  "colonne": ["spine", "spine.001", "spine.002", "spine.003", "spine.004", "spine.006"],
+                  "membres": [["shoulder", "clavicule", "epaule"], ["upper_arm", "epaule", "coude"], ["forearm", "coude", "poignet"], ["hand", "poignet", "bout_main"],
+                              ["thigh", "hanche", "genou"], ["shin", "genou", "cheville"], ["foot", "cheville", "plante"], ["toe", "plante", "pointe"]],
+                  "talon_demi_largeur": 0.12, "pli_mini": 0.0002 },
+      "points": { "colonne": [-0.05, 0.19, 0.42, 0.64, 0.90], "clavicule_x": 0.12, "hanche": -0.05, "plante": 0.68, "racine_longueur": 0.1 },
+      "noms": { "DEF-spine": "os_bassin", "DEF-spine.001": "os_colonne_1", "DEF-spine.002": "os_colonne_2", "DEF-spine.003": "os_poitrine",
+                "DEF-spine.004": "os_cou", "DEF-spine.006": "os_tete", "DEF-shoulder.": "os_epaule", "DEF-upper_arm.": "os_bras",
+                "DEF-forearm.": "os_avant_bras", "DEF-hand.": "os_main", "DEF-thigh.": "os_cuisse", "DEF-shin.": "os_tibia",
+                "DEF-foot.": "os_pied", "DEF-toe.": "os_orteils" },
+      "intermediaires": { "os_hanche": "os_cuisse", "os_coude": "os_avant_bras", "os_genou": "os_tibia",
+                          "description": "os ajoutés à ceux de Rigify : même parent et même tête que l'os cité, moitié de sa rotation ; ils gardent le volume du pli" },
+      "attaches": { "tete": "os_tete", "main_L": "os_main_L", "main_R": "os_main_R", "description": "nœuds rigides : enfants de leur os, sans poids" },
+      "poids": { "colonne": { "demi": 0.045 }, "cou": { "decale": 0.01, "decale_tete": 0.0, "demi": 0.02, "demi_tete": 0.02 },
+                 "sweat": { "encolure": 0.5, "encolure_h": 0.035, "epaule": 0.5, "epaule_r": [0.05, 0.11] },
+                 "coude": 0.075, "poignet": { "part": 0.5, "longueur": 0.05 }, "genou": 0.045, "cheville": { "dessus": 0.02, "demi": 0.025 }, "orteils": { "demi": 0.02 },
+                 "hanche": { "pente": [-0.005, 0.02], "largeur": 0.15, "demi": 0.07, "devant": 0.03, "profondeur": 0.069, "milieu": 0.035, "entrejambe": [0.37, 0.43] },
+                 "description": "longueurs en m pour V2 : demi = demi-largeur d'un fondu ; coude, genou et hanche passent par l'os intermédiaire ; poignet : part du bord-côte qui suit la main ; hanche : pli incliné (pente du milieu au dehors, plus bas devant), couture du milieu tenue par le bassin au-dessus de l'entrejambe" },
+      "description": "A07 : squelette généré par Rigify (métarig Basic Human, sans add-on tiers), os de déformation recopiés sous os_racine. points : hauteurs de la colonne en parts de C depuis l'entrejambe, clavicule en part de W, hanche en part de C, plante en part de P"
+    },
+    "poses": {
+      "debout": { "bassin": [0.0, 0.0, -0.0004],
+        "angles": { "os_colonne_1": [2, 0, 0], "os_poitrine": [-2, 0, 0], "os_tete": [3, 0, -6], "os_epaule": [0, 3, 0], "os_cuisse_L": [-3, 0, 9], "os_cuisse_R": [-3, 0, -6],
+                      "os_tibia_L": [5, 0, 0], "os_tibia_R": [5, 0, 0], "os_pied_L": [-2, 0, 0], "os_pied_R": [-2, 0, 0], "os_bras_L": [1.0, -4.0, -1.5], "os_avant_bras_L": [-15.5, 19.5, -10.5],
+                      "os_main_L": [0.0, 11.0, 0.0], "os_bras_R": [6.0, 4.0, 3.0], "os_avant_bras_R": [-16.5, -19.0, 11.0], "os_main_R": [0.5, -11.0, -0.5] },
+        "description": "bras relâchés le long du corps, poids un peu sur une jambe, tête tournée" },
+      "lecture": { "angles": { "os_cou": [8, 0, 0], "os_tete": [14, 0, 0], "os_epaule": [0, 0, -8], "os_bras": [-51.5, 27.0, 52.0], "os_avant_bras": [-62.5, 124.5, -71.0], "os_main": [-11.5, 14.0, -7.5] },
+        "description": "bras de lecture et tête baissée seulement : se compose avec debout, assis_bord ou assis_allonge" },
+      "assis_bord": { "angles": { "os_bassin": [-8, 0, 0], "os_colonne_1": [4, 0, 0], "os_colonne_2": [5, 0, 0], "os_poitrine": [4, 0, 0], "os_cuisse": [-82, 0, 8], "os_tibia": [74, 0, 0],
+                      "os_pied": [6, 0, 0] },
+        "description": "au bord du fauteuil, jambes pendantes" },
+      "assis_allonge": { "angles": { "os_bassin": [-16, 0, 0], "os_colonne_1": [4, 0, 0], "os_colonne_2": [5, 0, 0], "os_poitrine": [4, 0, 0], "os_cuisse": [-75, 0, 7], "os_tibia": [2, 0, 0],
+                      "os_pied": [12, 0, 0] },
+        "description": "au fond du fauteuil, dos au dossier, jambes allongées sur l'assise" },
+      "manga_bas": { "herite": ["debout"],
+        "bassin": [0.0, 0.0, 0.0],
+        "angles": { "os_colonne_1": [2, 0, 0], "os_poitrine": [2, 0, -4], "os_cou": [2, 0, 0], "os_tete": [2, 0, 4], "os_epaule_R": [0, 0, 6], "os_bras_R": [-45.0, 0.0, -18.0],
+                      "os_avant_bras_R": [-89.0, 6.5, 56.0], "os_main_R": [4.5, 9.0, -2.5] },
+        "description": "main droite sur un tome de la série basse" },
+      "manga_haut": { "herite": ["debout"],
+        "bassin": [0.0, 0.0, 0.0004],
+        "angles": { "os_bassin": [4, 0, 0], "os_cuisse_L": [-7, 0, 9], "os_cuisse_R": [-7, 0, -6], "os_colonne_1": [2, 0, 0], "os_poitrine": [2, 0, -6], "os_cou": [-6, 0, 0],
+                      "os_tete": [-10, 0, 2], "os_epaule_R": [-4, 18, 8], "os_bras_R": [-139.0, -2.5, -12.5], "os_avant_bras_R": [-7.0, -10.0, 4.5], "os_main_R": [10.5, -13.0, -6.5] },
+        "description": "main droite sur le bas d'un tome de la série haute" },
+      "pas": { "bassin": [0.0, 0.0, -0.0255],
+        "angles": { "os_bassin": [2, 0, 5], "os_colonne_2": [1, 0, -5], "os_poitrine": [1, 0, -5], "os_tete": [-3, 0, 5], "os_cuisse_L": [-32, 0, 0], "os_tibia_L": [14, 0, 0],
+                      "os_pied_L": [2, 0, 0], "os_cuisse_R": [20, 0, 0], "os_tibia_R": [24, 0, 0], "os_pied_R": [-10, 0, 0], "os_orteils_R": [-26, 0, 0], "os_bras_L": [27.5, -5.5, 8.0],
+                      "os_avant_bras_L": [-13.5, 21.0, -9.5], "os_main_L": [0.0, 12.0, 0.0], "os_bras_R": [-28.0, 4.5, -9.5], "os_avant_bras_R": [-42.5, -41.0, 34.0], "os_main_R": [8.0, -1.0, -4.5] },
+        "description": "grand pas de marche, test de déformation pour A08" },
+      "port": {"herite": ["debout"], "angles": {"os_bras_R": [-30.6, 4.4, -56.8], "os_avant_bras_R": [56.3, -107.8, -60.3], "os_main_R": [-11.0, -6.4, 6.7]}},
+      "bras_devant": {"angles": {"os_bras": [-30.6, -4.4, 56.8], "os_avant_bras": [56.3, 107.8, 60.3], "os_main": [-11.0, 6.4, -6.7]}},
+      "bras_plie": {"herite": ["debout"], "angles": {"os_bras_R": [-55.5, 6.8, -47.4], "os_avant_bras_R": [-85.4, 0.0, 56.1], "os_main_R": [-7.6, 6.6, 4.1]}},
+      "bras_leve": {"herite": ["debout"], "angles": {"os_tete": [-6, 0, 0], "os_bras_R": [-93.6, 16.3, -29.6], "os_avant_bras_R": [-60.3, 1.2, 36.7], "os_main_R": [8.4, -10.3, -5.3]}},
+      "bras_avant": {"angles": {"os_bras": [-22.0, -5.5, 6.0], "os_avant_bras": [-34.0, 33.0, -26.0], "os_main": [4.0, 6.0, 2.0]}},
+      "bras_arriere": {"angles": {"os_bras": [22.0, -6.5, 6.0], "os_avant_bras": [-13.5, 21.0, -9.5], "os_main": [0.0, 12.0, 0.0]}},
+      "buste_penche": {"angles": {"os_bassin": [14, 0, 0], "os_colonne_1": [6, 0, 0], "os_poitrine": [4, 0, 0], "os_tete": [-8, 0, 0]}},
+      "saut": {"angles": {"os_bassin": [10, 0, 0], "os_cuisse": [-60, 0, 7], "os_tibia": [55, 0, 0], "os_pied": [4, 0, 0]}},
+      "saut_assise": {"angles": {"os_bassin": [4, 0, 0], "os_cuisse": [-78, 0, 8], "os_tibia": [70, 0, 0], "os_pied": [6, 0, 0]}},
+      "description": "A07 : angles en degrés de chaque os par rapport à son parent, autour des axes du personnage au repos (Blender : x vers sa gauche, y vers l'arrière, z vers le haut), appliqués dans l'ordre x, y, z ; clé sans côté = les deux côtés en miroir ; bassin = déplacement de os_bassin (m) ; herite = pose complétée. La torsion du bras est toute portée par os_bras (coude et poignet restent des charnières)"
+    },
+    "placements": {
+      "assis_bord": { "assise": "fauteuil", "avance": 0.06, "hauteur": -0.4136 },
+      "assis_allonge": { "assise": "fauteuil", "avance": -0.085, "hauteur": -0.4166 },
+      "manga": { "point_de_passage": "bibliotheque" },
+      "approche": {"assise": "fauteuil", "avance": 0.46, "hauteur": -0.45},
+      "description": "A07 : place du nœud racine dans le salon. avance (m, le long du regard) et hauteur (m) depuis le point de l'extra assise du siège ; point_de_passage (A07b) : position et rotation_deg (Blender, autour de z) lues dans le point de passage du salon"
+    },
+    "manga_test": { "os": "os_main_L", "pose": ["debout", "lecture"], "centre": [0.0, -0.2455, 0.7365], "bascule_deg": 33.5, "ouverture_deg": 160,
+      "description": "A07 : manga ouvert de test (deux moitiés de la taille d'un tome du salon), jamais exporté ; os qui le porte, centre du dos du livre (m) et bascule vers le visage dans le repère du personnage, pour la pose donnée" },
+    "animations": {
+      "images_s": 30, "assise": "assis_allonge", "repere_assise": [-1.59, -1.7],
+      "controles": {"sol": 0.005, "meubles": 0.005, "ecrasement_assise": 0.015, "contact_assise": 0.005, "boucle": 1e-6, "enchainement": 0.001, "glissement": 0.01, "contact_sol": 0.003, "main_manga": 0.002, "manga_corps": 0.005},
+      "clips": {
+        "attente": {"type": "ondes", "boucle": true, "duree": 4.0, "poses": ["debout"], "appui": true,
+          "ondes": [["os_poitrine", "x", 0.9, 1, 0.25], ["os_colonne_2", "x", -0.5, 1, 0.25], ["os_epaule_L", "y", 1.0, 1, 0.25], ["os_epaule_R", "y", -1.0, 1, 0.25], ["os_tete", "z", -3.5, 1, 0.25], ["os_tete", "x", 1.0, 2, 0.25]],
+          "ondes_bassin": [["z", 0.0015, 1, 0.25], ["x", -0.003, 1, 0.25]]},
+        "marche": {"type": "marche", "boucle": true, "duree": 0.8, "vitesse": 0.52, "poses": ["debout"], "angles": {"os_colonne_1": [3, 0, 0], "os_tete": [0, 0, 0]}, "bassin": [0, 0, -0.0092],
+          "part_appui": 0.59, "phase": 0.3, "ecart_pieds": 0.066, "ouverture": 5, "centre_y": -0.02, "talon_y": 0.05, "pivot_z": 0.02, "cheville_max": 10, "orteils_max": 20,
+          "pied": [[0.0, 11], [0.09, 0], [0.42, 0], [0.59, -17], [0.69, -8.3], [0.92, 7.7], [1.0, 11]], "leve": [[0, 0], [0.55, 0.036], [1, 0]], "avance": [[0, 0], [1, 1]],
+          "bras_avant": ["debout", "bras_avant"], "bras_arriere": ["debout", "bras_arriere"], "bras_phase": 0.0,
+          "ondes": [["os_bassin", "z", 5, 1, 0.25], ["os_bassin", "y", 2, 1, 0.0], ["os_colonne_2", "z", -4, 1, 0.25], ["os_poitrine", "z", -6, 1, 0.25], ["os_tete", "z", 5, 1, 0.25], ["os_poitrine", "y", -1.5, 1, 0.0]],
+          "ondes_bassin": [["z", 0.0038, 2, -0.25], ["x", 0.012, 1, 0.0]]},
+        "marche_manga": {"comme": "marche", "poses": ["port"], "bras_tenus": ["_R"],
+          "ondes": [["os_bassin", "z", 5, 1, 0.25], ["os_bassin", "y", 2, 1, 0.0], ["os_colonne_2", "z", -4, 1, 0.25], ["os_poitrine", "z", -4, 1, 0.25], ["os_poitrine", "y", -1.5, 1, 0.0], ["os_tete", "z", 3, 1, 0.25]], "manga": {"ferme": [0, 0.8]}},
+        "prendre_manga": {"type": "cles", "duree": 2.7, "lieu": "manga", "manga": {"ferme": [1.4, 2.7]}, "appuis": [{"t": [0, 2.7], "pieds": ["debout"]}],
+          "cles": [{"t": 0, "poses": ["debout"]}, {"t": 0.35, "poses": ["bras_plie"]}, {"t": 0.65, "poses": ["bras_leve"]}, {"t": 1.05, "poses": ["manga_haut"]}, {"t": 1.3, "poses": ["manga_haut"]}, {"t": 1.7, "poses": ["bras_leve"]}, {"t": 2.05, "poses": ["bras_plie"], "bassin": [0, 0.015, 0]}, {"t": 2.45, "poses": ["port"], "bassin": [0, 0.004, 0]}, {"t": 2.7, "poses": ["port"]}]},
+        "asseoir": {"type": "cles", "duree": 4.2, "lieu": "approche", "assis": [1.2, 4.2], "manga": {"ferme": [0, 3.2], "ouvert": [3.2, 4.2]}, "appuis": [{"t": [0, 0.75], "pieds": ["port"]}],
+          "cles": [{"t": 0, "poses": ["port"]},
+          {"t": 0.45, "poses": ["port", "bras_devant", "buste_penche"], "bassin": [0, 0.085, -0.03]},
+          {"t": 0.75, "poses": ["port", "bras_devant", "buste_penche"], "bassin": [0, 0.075, -0.008]},
+          {"t": 0.92, "poses": ["assis_bord", "bras_devant", "saut"], "bassin": [0, 0.22, 0.125]},
+          {"t": 1.02, "poses": ["assis_bord", "bras_devant", "saut_assise"], "bassin": [0, 0.32, 0.125]},
+          {"t": 1.2, "poses": ["assis_bord", "bras_devant"], "assise": [0, -0.145, 0.003]},
+          {"t": 1.55, "poses": ["assis_bord", "bras_devant"], "assise": [0, -0.145, 0.003]},
+          {"t": 2.4, "poses": ["assis_allonge", "bras_devant"], "assise": [0, 0, 0]},
+          {"t": 3.2, "poses": ["assis_allonge", "lecture"], "assise": [0, 0, 0]},
+          {"t": 4.2, "poses": ["assis_allonge", "lecture"], "assise": [0, 0, 0]}]},
+        "lire": {"type": "ondes", "boucle": true, "duree": 6.0, "lieu": "approche", "assis": [0, 6.0], "poses": ["assis_allonge", "lecture"], "assise": true, "manga": {"ouvert": [0, 6.0]},
+          "ondes": [["os_poitrine", "x", 0.7, 2, 0.25], ["os_tete", "z", -3.0, 3, 0.25], ["os_tete", "x", 1.5, 1, 0.25], ["os_pied_L", "x", 4, 1, 0.25], ["os_pied_R", "x", 3, 2, 0.25]]},
+        "se_lever": {"type": "cles", "duree": 4.2, "lieu": "approche", "assis": [0, 2.3], "manga": {"ouvert": [0, 0.6], "ferme": [0.6, 3.6]}, "appuis": [{"t": [2.75, 4.2], "pieds": ["debout"]}],
+          "cles": [{"t": 0, "poses": ["assis_allonge", "lecture"], "assise": [0, 0, 0]},
+          {"t": 0.5, "poses": ["assis_allonge", "lecture"], "assise": [0, 0, 0], "angles": {"os_tete": [6, 0, 0], "os_cou": [4, 0, 0]}},
+          {"t": 1.3, "poses": ["assis_allonge", "bras_devant"], "assise": [0, 0, 0]},
+          {"t": 2.0, "poses": ["assis_bord", "bras_devant"], "assise": [0, -0.145, 0.003]},
+          {"t": 2.3, "poses": ["assis_bord", "bras_devant"], "assise": [0, -0.145, 0.003]},
+          {"t": 2.47, "poses": ["assis_bord", "bras_devant", "saut_assise"], "bassin": [0, 0.32, 0.125]},
+          {"t": 2.57, "poses": ["assis_bord", "bras_devant", "saut"], "bassin": [0, 0.22, 0.125]},
+          {"t": 2.75, "poses": ["port", "bras_devant", "buste_penche"], "bassin": [0, 0.085, -0.012]},
+          {"t": 2.95, "poses": ["port", "bras_devant", "buste_penche"], "bassin": [0, 0.085, -0.03]},
+          {"t": 3.45, "poses": ["port"]}, {"t": 3.65, "poses": ["port"]}, {"t": 4.2, "poses": ["debout"]}]},
+        "description": "clé `cles` : [instant s, poses de personnage.poses composées, angles en plus, bassin (m) ou assise (m depuis la place assise)] ; appuis : pieds tenus au sol pendant t ; `ondes` : [os, axe, amplitude deg, cycles, phase en tours] autour d'une pose, parties de 0 ; `marche` : pied [part du cycle, angle deg, + pointe en l'air], leve (m) et avance (part) pendant le retour du pied, droite = gauche décalée d'un demi-cycle ; lieu : placement où le nœud racine reste ; assis : instants où il touche l'assise ; manga : [apparaît, disparaît] en s"
+      },
+      "enchainements": [["attente", "attente"], ["attente", "prendre_manga"], ["prendre_manga", "asseoir"], ["asseoir", "lire"], ["lire", "lire"], ["lire", "se_lever"], ["se_lever", "attente"], ["marche", "marche"], ["marche_manga", "marche_manga"]],
+      "fondus": { "duree": 0.25, "marche_tenue_s": [0.0, 0.4], "arrivee_fauteuil_s": 0.4, "passages": [["attente", "marche"], ["marche", "attente"], ["prendre_manga", "marche_manga"], ["marche_manga", "asseoir"]] },
+      "demi_tour": "gauche",
+      "description": "A09 : repere_assise = point d'assise (x, y Blender) qui sert de repère FIXE au calcul des clips, celui du fauteuil en A08 ; ce n'est pas sa place dans la pièce (pieces[salon].meubles) : le garder tel quel laisse les clips identiques au bit près quand le fauteuil bouge. A08 : clips du personnage, images_s images par seconde, calculés par lib/animation.py ; assise = placement de la pose assise ; controles : seuils (m ; boucle : m) ; enchainements : fin d'un clip = début du suivant ; fondus : passages vers et depuis la marche, fondu de `duree` s par l'application, la marche tenue sur l'image de l'un des instants marche_tenue_s (début ou milieu du cycle : les pieds se croisent) ; arrivee_fauteuil_s : instant du cycle où elle s'arrête au point d'approche (pied et main libres du fauteuil) ; demi_tour : sens libre devant le fauteuil, manga en main (gauche = angle croissant autour de +y glTF)"
+    },
+    "manga": { "os": "os_main_R", "triangles_max": 100, "centre": [0.0, -0.23495, 0.73432], "bascule_deg": 21.5, "piece": "salon", "serie": { "case": 3, "rang": 0 }, "carton": 0.0016, "retrait_pages": 0.004, "relief": 0.0004,
+      "rugosite": 0.85, "encre": "#6B6660", "bandeau": { "x": [0.18, 0.82], "y": [0.16, 0.36] },
+      "cases": { "gauche": [[0.1, 0.86, 0.08, 0.42], [0.1, 0.44, -0.18, 0.03], [0.52, 0.86, -0.18, 0.03], [0.1, 0.86, -0.42, -0.23]],
+        "droite": [[0.1, 0.44, 0.17, 0.42], [0.52, 0.86, 0.17, 0.42], [0.1, 0.86, -0.12, 0.12], [0.1, 0.44, -0.42, -0.17], [0.52, 0.86, -0.42, -0.17]] },
+      "description": "A08 : manga tenu, deux nœuds (fermé, ouvert) portés par le même os, celui de la main qui prend le tome (manga_haut : droite) ; taille d'un tome du salon, couleur de la série prise (case, rang) ; carton, retrait des pages et relief des aplats en m ; bandeau (couverture) et cases (pages) en parts de la largeur (depuis le dos) et de la hauteur (depuis le milieu)" },
+    "controles_poses": { "vues": { "azimuts": 8, "elevations": [0, 35, 70], "pas": 0.005, "confirme": 0.0002 }, "rotule_epaule": 0.09,
+      "penetration_visible": 0.005, "section_perte": 0.25, "verres": 0.9, "ecart_assise": 0.005, "ecrasement_assise": 0.015, "penetration_siege": 0.005,
+      "main_tome": 0.02, "ecart_relecture": 0.001, "repos_brut": 0.0001, "repos_optimise": 0.0005, "somme_poids": 0.001, "os_max": 30, "envers_max": 0.0001, "distance_meubles": 0.3,
+      "combinaisons": { "debout": ["debout"], "lecture": ["debout", "lecture"], "assis_bord": ["assis_bord", "lecture"], "assis_allonge": ["assis_allonge", "lecture"],
+                        "manga_bas": ["manga_bas"], "manga_haut": ["manga_haut"], "pas": ["pas"] },
+      "description": "A07 : seuils des contrôles de pose (m, parts). vues : directions et pas des rayons ; confirme : décalage des rayons voisins qui confirment un envers ; envers_max : part des rayons qui peuvent toucher un envers (bords de pièces) ; rotule_epaule : rayon autour de l'épaule où la manche tourne dans le sweat (pénétration voulue) ; combinaisons : poses contrôlées et montrées" },
+    "figees_avant_a07": {
+      "details": { "etape": "A06", "short": { "entrejambe": null }, "jambe": { "anneaux": null }, "manche": { "ts": [0.0, 0.15, 0.30, 0.40, 0.53, 0.66, 0.78, 0.87, 0.895, 0.91, 1.0] },
+                   "textures": { "densites": { "jambe_short": 0.575 } } },
+      "description": "valeurs d'A06 remplacées en A07, relues par personnage.figer() pour reconstruire le modèle d'A06 (short_avant_apres.png)"
+    },
+    "figees_avant_a06": {
+      "materiaux": {"short": {"couleur": "#232326"}},
+      "tete": {"cou": {"segments": 12}},
+      "bonnet": {"echelle": 1.08, "sommet": 0.035, "revers": {"hauteur": 0.15, "epaisseur": 0.06}},
+      "lunettes": {"demi_largeur": 0.118, "demi_hauteur": 0.098, "segments": 32, "segments_section": null, "branches": {"pas": null}},
+      "torse": {"profil": [[0.0, 0.86, 0.58], [0.08, 0.88, 0.6], [0.12, 0.97, 0.68], [0.45, 1.0, 0.7], [0.72, 1.0, 0.7], [0.84, 0.96, 0.67], [0.92, 0.8, 0.6], [0.97, 0.54, 0.46], [1.0, 0.34, 0.32]], "col": {"jeu": 0.006}},
+      "short": {"bassin_largeur": 0.74, "bassin_profondeur": 0.55, "jambe_x": 0.45, "jambe_rayon_haut": 0.42, "jambe_rayon_bas": 0.44, "bassin_exposant": 2.6, "jambe_haut": 0.06, "jambe_exposant": 2.2},
+      "arrondis": {"manche": [0.6, 2, 0.25, 1], "verre": [0.15, 1, 1.0, 3]},
+      "details": null,
+      "controles": {"triangles_max": 20000},
+      "description": "valeurs d'A05 remplacées en A06, relues par personnage.figer() pour que a05_personnage garde ses sorties au bit près ; null = clé absente avant A06"
+    },
+    "controles": {
+      "tolerance_hauteur": 0.01, "penetration_max": 0.002, "visibilite_verres": 0.9, "triangles_max": 12500,
+      "description": "hauteur ± tolerance_hauteur ; volumes qui se traversent ≤ penetration_max (m) hors des emboîtements voulus (paires de familles de pièces ci-dessus) ; largeur d'épaules = largeur de la coupe du maillage par le plan horizontal de la couture d'épaule ; part des rayons vers les verres qui les touchent d'abord, de face et de 3/4 ≥ visibilite_verres ; triangles ≤ triangles_max (clause d'arrêt)"
+    }
+  }
+}

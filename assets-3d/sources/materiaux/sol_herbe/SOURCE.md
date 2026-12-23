@@ -10,9 +10,9 @@
 | Matériau (nom dans le fichier) | Procedural Grass |
 | Enregistré avec | Blender 3.3 |
 | Source | BlendKit probable (propriété `blenderkit`) |
-| Adresse | à confirmer par Kévin |
-| Auteur | Dr. Hacker (`asset_data.author` ; à confirmer par Kévin) |
-| Licence | à confirmer par Kévin |
+| Adresse | non relevé |
+| Auteur | Dr. Hacker (lu dans `asset_data.author`, cohérent avec le matériau) |
+| Licence | **Royalty Free** (confirmé par Kévin le 2026-12-13) |
 | asset_base_id (référence) | 5b9e35dc-d8e7-4e16-a038-b48d5b8a925f (propriété `blenderkit`) |
 | id de version | 5e17ad03-1641-4068-ace0-83ce7a02c2bb |
 | Date d'ajout | 2026-12-13 (déposé par Kévin, rangé en C08) |

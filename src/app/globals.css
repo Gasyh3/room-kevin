@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+/* Le salon est affiché, ou se charge. Sinon, la version texte : c'est ce que voit une page sans JavaScript. */
+@custom-variant salon (&:where(html[data-mode="salon"] *));
+
+/* Téléphone couché (même borne que `estPetit`, dans cadrage.ts). */
+@custom-variant couche (@media (orientation: landscape) and (max-height: 500px));
+
+/* Le panneau est sur le côté : écran large, ou téléphone couché. */
+@custom-variant cote {
+  @media (min-width: 768px), ((orientation: landscape) and (max-height: 500px)) {
+    @slot;
+  }
+}
+
+@theme {
+  /* Ambiance « jour » (src/lib/ambiance.ts), remplacée dès le chargement par celle de l'heure (src/lib/horloge.ts). */
+  --color-ciel: #9fd3f0;
+  --color-sur-ciel: #1f2a37;
+  --color-encre: #1f2a37;
+}

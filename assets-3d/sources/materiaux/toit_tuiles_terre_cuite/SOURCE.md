@@ -12,7 +12,7 @@
 | Source | BlendKit (propriété `asset_data` du matériau) |
 | Adresse | https://www.blenderkit.com/api/v1/assets/f477a2a4-b2bb-4104-a091-ed0a2057edf1/ (adresse d'API lue dans le fichier, par id de version) |
 | Auteur | Nikhil G krishnan (`asset_data.author.fullName`, id auteur 689644) |
-| Licence | Royalty Free (`royalty_free`, lue dans `asset_data.license` et dans les étiquettes de l'asset) |
+| Licence | **Royalty Free** (confirmé par Kévin le 2026-12-13) ; également lue dans le fichier (`royalty_free`, `asset_data.license` et étiquettes de l'asset) |
 | asset_base_id (référence) | 62f4670d-1866-4437-96a6-d19ec1121ed0 |
 | id de version | f477a2a4-b2bb-4104-a091-ed0a2057edf1 (versionNumber 1) |
 | Date d'ajout | 2026-12-13 (déposé par Kévin, rangé en C08) |

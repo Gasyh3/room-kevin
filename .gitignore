@@ -1,0 +1,12 @@
+.claude/napkin.md
+
+# Application
+node_modules
+.next
+.env*
+public/modeles/
+src/genere/
+docs/captures/
+next-env.d.ts
+*.tsbuildinfo
+test-results/

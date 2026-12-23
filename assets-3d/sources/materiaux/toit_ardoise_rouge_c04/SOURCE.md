@@ -1,6 +1,7 @@
 # Source — `toit_ardoise_rouge_c04`
 
-> **C04, probablement remplacé** (par `toit_tuiles_terre_cuite`, proposé en C08). Encore lu par `scripts/c04_test.py`.
+> **Statut : remplacé par `toit_tuiles_terre_cuite`** (décision de Kévin, 2026-12-13, C09).
+> Fichier conservé : encore lu par `scripts/c04_test.py`, seulement pour reproduire C04.
 
 | Champ | Valeur |
 |---|---|
@@ -12,7 +13,7 @@
 | Matériau (nom dans le fichier) | Red stylized slate roof (description : « Stylized slate roof cartoon style ») |
 | Enregistré avec | Blender 3.4 |
 | Source | BlendKit (propriété `blenderkit` du matériau) |
-| Adresse | à confirmer par Kévin (absente du fichier) |
+| Adresse | non relevé (absente du fichier) |
 | Auteur | **Anna C** (confirmé par Kévin le 2026-12-13 ; absent du fichier) |
 | Licence | **Royalty Free** (confirmée par Kévin le 2026-12-13 ; absente du fichier) |
 | asset_base_id (référence) | `ad2c1630-94fb-4a1a-897c-eb82de54aef4` |
