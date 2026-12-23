@@ -1,6 +1,7 @@
 """Petits objets des pièces en coupe (A03) : ceux qu'on clique (guitare et son support, écran et console, manette,
 platine, vinyles, mangas) ; A04 : la déco non cliquable (tringle et rideaux à deux états, affiches et leur image,
-plante basse) et les compléments des zones de clic (pochettes posées de face, boîtiers de jeux).
+plante basse) et les compléments des zones de clic (pochettes posées de face, boîtiers de jeux). A11 : pochettes côte
+à côte, une face par nœud (« image_1 » à « image_3 »), UV 0-1.
 
 A04 : support « mur » (posé contre un mur de fond à `decalage_mur`) et « tringle » (rideaux pendus à la tringle) ;
 pièces non convexes (nappe des rideaux, feuilles) décrites pour les contrôles par une liste de convexes
@@ -363,7 +364,7 @@ def atlas(nom):
     (x, y, w, h) px, y depuis le haut}, "pastilles": {clé: (x, y, w, h)}, "densite": px/m}. Une région par case
     rangée (largeur occupée × hauteur de l'objet, à `densite_px_m`), une pastille par couleur annexe et par couleur
     de série ; rangement en lignes, `marge_px` autour de chaque rectangle. A04 : boîtiers de jeux (région par case,
-    comme les mangas) et une région carrée par face de pochette posée de face (`densite_faces_px_m`). A10 : pas de
+    comme les mangas) ; A11 : plus de région pour les faces des pochettes posées de face (nœuds à part). A10 : pas de
     région pour une case dont les blocs relisent les tranches d'une autre (`tranches`)."""
     sa = style()["atlas"]
     W, H = sa["taille_px"]
@@ -373,10 +374,7 @@ def atlas(nom):
         if o["type"] not in ("vinyles", "mangas", "jeux", "pochettes"):
             continue
         md = style()["modeles"][o["type"]]
-        if o["type"] == "pochettes":
-            cote = math.ceil(md["taille"] * sa["densite_faces_px_m"])
-            rects += [((o["nom"], f"face_{k}"), cote, cote) for k in range(len(o["faces"]))]
-        else:
+        if o["type"] != "pochettes":             # A11 : pochettes de face : seulement la pastille de leur tranche
             haut = md["pochette"] if o["type"] == "vinyles" else md["tome"][2]
             for c, (case, (a, b), elems) in zip(o["cases"], _rangement(nom, o)):
                 if not _region_propre(c):
@@ -865,26 +863,34 @@ def _distance_mur(nom, o, mur):
 
 @_type("pochettes")
 def _pochettes(nom, o, md):
-    """A04 : pochettes posées de face sur le dessus d'un meuble, adossées au mur `contre` : la première touche le
-    mur par son arête haute (à decalage_mur), chaque suivante s'appuie sur la face avant de la précédente ; toutes
-    inclinées en arrière de inclinaison_deg, l'arête basse arrière sur le meuble. Face avant (-y) dans l'atlas."""
+    """A11 : pochettes posées de face sur le dessus d'un meuble, côte à côte (`ecart` entre voisines), chacune adossée
+    au mur `contre` par son arête haute (à decalage_mur), inclinée en arrière de inclinaison_deg, l'arête basse
+    arrière sur le meuble. Corps (tranches et dos, sans face avant) dans le nœud principal ; face avant (-y) du rang k
+    (1 = à gauche vu de face) dans le nœud « image_k », quadrilatère UV 0-1. A04 à A10 : l'une derrière l'autre."""
     at = atlas(nom)
-    S, e = md["taille"], md["epaisseur"]
-    th = math.radians(md["inclinaison_deg"])
+    S, e, n = md["taille"], md["epaisseur"], len(o["couleurs_faces"])
     d = _distance_mur(nom, o, o["contre"]) - style()["decalage_mur"]
     rt = rotation(-md["inclinaison_deg"], 0.0, 0.0)
-    y0 = d - S * math.sin(th)
+    t = (0.0, d - S * math.sin(math.radians(md["inclinaison_deg"])), 0.0)
     tranche = _uv_pastille(at, (o["nom"], "tranche"))
     p, contacts = [], []
-    for k, dx in enumerate(md["decalages"][:len(o["faces"])]):
-        x, y, w_, h_ = at["regions"][(o["nom"], f"face_{k}")]
-        uv = {"cote_0": _uv_rect(at, x, y, x + w_, y + h_), "haut": tranche, "bas": tranche, "cote_1": tranche,
-              "cote_2": tranche, "cote_3": tranche}
-        q = _boite(f"pochette_{k}", (dx - S / 2, -e, 0.0), (dx + S / 2, 0.0, S), "atlas", uv=uv)
-        _transformer([q], rt, (0.0, y0 - k * e / math.cos(th), 0.0))
-        p.append(q)
-        contacts.append((q["cle"], ("mur", o["contre"]) if k == 0 else ("piece", f"pochette_{k - 1}")))
-    return {"parties": p, "appuis": [], "infos": {"contacts": contacts}}
+    for k in range(1, n + 1):
+        x0 = (k - 1 - n / 2) * S + (k - (n + 1) / 2) * md["ecart"]
+        q = _boite(f"pochette_{k}", (x0, -e, 0.0), (x0 + S, 0.0, S), "atlas",
+                   uv={c: tranche for c in ("haut", "bas", "cote_1", "cote_2", "cote_3")})
+        q["faces"] = [f for f in q["faces"] if f[0] != "cote_0"]        # face avant : le nœud « image_k »
+        img = _quad(f"face_{k}", [(x0, -e, 0.0), (x0 + S, -e, 0.0), (x0 + S, -e, S), (x0, -e, S)], f"face_{k}",
+                    [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+        img["noeud"] = f"image_{k}"
+        _transformer([q, img], rt, t)
+        p += [q, img]
+        contacts.append((q["cle"], ("mur", o["contre"])))
+    return {"parties": p, "appuis": [], "infos": {"contacts": contacts, "pochette": {"largeur_m": S, "hauteur_m": S, "ratio": "1:1"}}}
+
+
+def est_image(n):
+    """Nœud dont l'application remplace l'image : affiche (A04) ou face de pochette (A11)."""
+    return n["cle"] is not None and n["cle"].startswith("image")
 
 
 # ====================================================================== nœuds d'une pièce (pur)
@@ -964,6 +970,14 @@ def extras(nom, nn, n):
                    "uv": "TEXCOORD_0 : u de 0 à 1 de gauche à droite vu de face ; glTF : v = 0 en HAUT, 1 en bas"})
     if n["cle"] == "couvercle":
         ex["vitre"] = True
+    if o["type"] == "pochettes" and n["cle"] is None:
+        ex["image_noeuds"] = [f"{nom}__{o['noeuds'][k]}" for k in sorted(o["noeuds"])]
+    if o["type"] == "pochettes" and est_image(n):     # A11 : face de pochette, remplacée par l'application (P04b)
+        e = _TYPES[o["type"]](nom, o, style()["modeles"][o["type"]])["infos"]["pochette"]
+        ex.update({"pochette": True, "rang": int(n["cle"].split("_")[1]), "largeur_m": e["largeur_m"],
+                   "hauteur_m": e["hauteur_m"], "ratio": e["ratio"],
+                   "normale_gltf": [round(v, 6) + 0.0 for v in maison.vers_gltf(*_normale_dalle(n))],
+                   "uv": "TEXCOORD_0 : u de 0 à 1 de gauche à droite vu de face ; glTF : v = 0 en HAUT, 1 en bas"})
     if n["cle"] == "image":                  # A04 : image d'affiche, remplacée par l'application (P04)
         e = _TYPES[o["type"]](nom, o, style()["modeles"][o["type"]])["infos"]["image"]
         ex.update({"affiche": True, "largeur_m": e["largeur_m"], "hauteur_m": e["hauteur_m"], "ratio": e["ratio"],
@@ -1397,6 +1411,67 @@ def _rideaux_controles(nom, ns, etats):
     return lignes, ok
 
 
+def _pochettes_controles(nom, ns):
+    """A11 : pochettes posées de face : écart entre voisines (= `ecart`), rangs de gauche à droite à l'écran, aucune
+    devant une autre et aucune devant la platine depuis la caméra (bloquants) ; part de chaque face cachée par un objet
+    opaque et part vue à travers le couvercle fumé (information). Une seule direction à contrôler : la caméra est
+    orthographique, d'azimut et d'élévation fixes ; la vue d'ensemble et les vues de zone ne changent que le point
+    visé et l'échelle (CONVENTIONS §12)."""
+    objets = [n["objet"] for n in ns.values() if n["objet"]["type"] == "pochettes" and n["cle"] is None]
+    lignes, ok = [], True
+    c = maison.camera_piece(nom)
+    d, _ = maison.vers_camera(c["azimut_deg"], c["elevation_deg"])
+    droite, _ = maison.axes_camera(c["azimut_deg"], c["elevation_deg"])
+    sc = style()["controle"]
+
+    def arrete(p, convexes):
+        return any(_rayon_convexe(_add(p, _mul(d, 1e-4)), d, x) is not None for x in convexes)
+    for o in objets:
+        md = style()["modeles"][o["type"]]
+        corps = {q["cle"]: q for q in ns[o["nom"]]["monde"]}
+        faces = {k: ns[o["noeuds"][f"image_{k}"]] for k in range(1, len(o["couleurs_faces"]) + 1)}
+        for k in list(faces)[1:]:
+            e = _separation(corps[f"pochette_{k - 1}"]["sat"], corps[f"pochette_{k}"]["sat"])
+            bon = abs(e - md["ecart"]) <= PENETRATION_MAX
+            lignes.append(f"{o['nom']} : {k - 1} et {k} côte à côte, écart {e * 1000:.3f} mm (attendu {md['ecart'] * 1000:g}) -> "
+                          f"{'OK' if bon else 'ERREUR'}")
+            ok &= bon
+        milieux = [sum(_dot(v, droite) for v in n["monde"][0]["sommets"]) / 4 for n in faces.values()]
+        bon = milieux == sorted(milieux)
+        lignes.append(f"{o['nom']} : rangs {list(faces)} de gauche à droite à l'écran -> {'OK' if bon else 'ERREUR'}")
+        ok &= bon
+        volumes = {k: [_prepare(corps[f"pochette_{k}"]["sat"]), _prepare(n["monde"][0]["sat"])] for k, n in faces.items()}
+        opaques = [(on, x) for on, x in _obstacles_vue(nom, ns) if on not in {o["nom"], *o["noeuds"].values()}]
+        fumes = [_prepare(x) for n in ns.values() if n["cle"] == "couvercle" for q in n["monde"] for x in _convexes(q)]
+        for k, n in faces.items():
+            pts = _echantillons(n["monde"], d, sc["pas_mesure"], sc["face_camera_min"])
+            devant = sum(arrete(p, [x for j, v in volumes.items() if j != k for x in v]) for p in pts)
+            qui = {}
+            libres = []
+            for p in pts:
+                on = next((on for on, x in opaques if arrete(p, [x])), None)
+                if on is None:
+                    libres.append(p)
+                else:
+                    qui[on] = qui.get(on, 0) + 1
+            fume = sum(arrete(p, fumes) for p in libres)
+            bon = len(pts) > 0 and devant == 0
+            lignes.append(f"{o['noeuds'][f'image_{k}']} : cachée par une autre pochette {devant} / {len(pts)} points -> "
+                          f"{'OK' if bon else 'ERREUR'} · visible {100 * len(libres) / max(1, len(pts)):.1f} %, dont "
+                          f"{100 * fume / max(1, len(pts)):.1f} % à travers un couvercle fumé · cachée par "
+                          + (", ".join(f"{a} {100 * b / len(pts):.1f} %" for a, b in sorted(qui.items())) or "rien"))
+            ok &= bon
+        for nn, n in ns.items():
+            if n["objet"]["type"] != "platine":
+                continue
+            pts = _echantillons(n["monde"], d, sc["pas_mesure"], sc["face_camera_min"])
+            caches = sum(arrete(p, [x for v in volumes.values() for x in v]) for p in pts)
+            bon = len(pts) > 0 and caches == 0
+            lignes.append(f"{nn} : masquée par {o['nom']} {caches} / {len(pts)} points -> {'OK' if bon else 'ERREUR'}")
+            ok &= bon
+    return lignes, ok
+
+
 def masquage(nom, ns=None):
     """A04 : part de chaque gros meuble et de chaque objet cliquable que la déco posée au sol (plante) masque depuis
     la caméra : points de leurs faces tournées vers la caméra visibles sans la déco et cachés par elle, sur les
@@ -1541,7 +1616,7 @@ def controler(nom):
                           f"{bas[1]:+.3f} ; {bas[2]:.4f}) à {(bas[2] - pb[2]) * 1000:+.3f} mm du dessus du {ap['sur'][1]} "
                           f"(± {tol * 1000:g} mm), au-dessus de lui : {'oui' if sous else 'NON'} -> {'OK' if bon else 'ERREUR'}")
             ok &= bon
-    # 1c. A04 : contacts déclarés (pochettes : la première contre le mur, les suivantes contre la précédente)
+    # 1c. A04 : contacts déclarés (pochettes : contre le mur ; A11 : toutes)
     for nn, n in ns.items():
         for cle, cible in n["infos"].get("contacts", []):
             q = next(x for x in n["monde"] if x["cle"] == cle)
@@ -1555,6 +1630,10 @@ def controler(nom):
             lignes.append(f"{nn} : {cle} appuyée contre {quoi} : écart {d * 1000:+.3f} mm (0 à {tol * 1000:g} mm) -> "
                           f"{'OK' if bon else 'ERREUR'}")
             ok &= bon
+    # 1d. A11 : pochettes côte à côte, jamais l'une devant l'autre, platine jamais masquée
+    ls, bon = _pochettes_controles(nom, ns)
+    lignes += ls
+    ok &= bon
     # 2. aucun volume commun : entre objets, avec les meubles, avec la structure (séparation d'axes, enveloppes
     #    convexes) ; à l'intérieur d'un objet, seulement entre ses nœuds (guitare / support : contact au berceau).
     #    A04 : pour chaque état des pièces à deux états (rideaux ouverts, puis fermés) ; contrôles des rideaux
@@ -1736,7 +1815,7 @@ def _hex_lin(h):
 
 
 def composition(w, h, c):
-    """A04 : composition abstraite (images des affiches, faces des pochettes) de w × h px, sRGB dans [0, 1], ligne 0
+    """A04 : composition abstraite (images des affiches) de w × h px, sRGB dans [0, 1], ligne 0
     = haut : fond uni, c["formes"] formes du style c["style"] (cercles, bandes, blocs, arcs) dans c["couleurs"], puis
     une forme d'accent (c["accent"]) ; tirage à graine fixe (c["graine"]), tailles de style_petits_objets.composition,
     anticrénelage par sur-échantillonnage. Sans texte ni motif figuratif."""
@@ -1811,12 +1890,6 @@ def pixels_atlas(nom):
         px[y + h:y + h + mg, x - mg:x + w + mg] = px[y + h - 1:y + h, x - mg:x + w + mg]
 
     for o in maison.petits_objets(nom):
-        if o["type"] == "pochettes":             # A04 : faces des pochettes posées de face
-            for k, c in enumerate(o["faces"]):
-                x0, y0, w, h = at["regions"][(o["nom"], f"face_{k}")]
-                px[y0:y0 + h, x0:x0 + w] = np.clip(composition(w, h, c), 0, 1)
-                etendre(x0, y0, w, h)
-            continue
         if o["type"] not in ("vinyles", "mangas", "jeux"):
             continue
         md = style()["modeles"][o["type"]]

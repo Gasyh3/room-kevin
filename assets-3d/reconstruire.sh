@@ -48,6 +48,9 @@
 # le fauteuil cache à la caméra du salon.
 # Depuis A10 (vinyles dans la colonne nord du meuble vinyle) : a04_salon et a08_personnage écrivent leurs aperçus dans
 # apercus/a10/ ; apercus/a09/ devient une archive figée (comparaison.png et comparaison_coin.png en reprennent les images).
+# Depuis A11 (trois pochettes côte à côte, une face par nœud) : a04_salon et a08_personnage écrivent leurs aperçus dans apercus/a11/ ;
+# apercus/a10/ devient une archive figée (comparaison.png et comparaison_meuble.png en reprennent les images). apercus/a11/site_*.png :
+# captures du site, faites à la main, que la chaîne ne sait pas refaire : gardées par --zero, seulement contrôlées (taille, SHA-256).
 # Blender : variable BLENDER si l'emplacement par défaut ne convient pas.
 # Journaux : assets-3d/controle/journaux/ (non versionnés).
 
@@ -101,14 +104,14 @@ declare -A ATTENTES=(
   [bureau_test]="--piece bureau --wp 2 --lumieres 2 --zones 1 --anims 0 $BUDGETS"
   [chambre_test]="--piece chambre --wp 2 --lumieres 2 --zones 1 --anims 0 $BUDGETS"
   [exterieur_test]="--piece exterieur --wp 0 --lumieres 0 --zones 0 --anims 0 $BUDGETS"
-  [salon]="--piece salon --wp 9 --lumieres 2 --zones 4 --anims 0 --fenetres 1 --vitres 1 --meubles 6 --assises 2 --petits-objets 19 --morphs 1 --budget-petits 3000 $BUDGETS"
+  [salon]="--piece salon --wp 9 --lumieres 2 --zones 4 --anims 0 --fenetres 1 --vitres 1 --meubles 6 --assises 2 --petits-objets 22 --morphs 1 --budget-petits 3000 $BUDGETS"
   [personnage]="--piece personnage --taille-max 1500000 --memoire-max-mo 64"   # budgets propres : personnage.details.budget
 )
 # Produits de la chaîne (supprimés par --zero) : aperçus, AO, .blend.
 APERCUS=(
   assets-3d/apercus/a00b
   assets-3d/apercus/a01
-  assets-3d/apercus/a10
+  assets-3d/apercus/a11
   assets-3d/apercus/a00c
 )
 # Aperçus d'étapes dont le code a changé depuis (archives versionnées) : contrôlés, jamais effacés ni refaits.
@@ -123,6 +126,7 @@ FIGES=(
   assets-3d/apercus/a07
   assets-3d/apercus/a08
   assets-3d/apercus/a09
+  assets-3d/apercus/a10
 )
 # GLB bruts hérités d'étapes retirées de la chaîne (gardés, ni optimisés ni vérifiés) : piece_test (a00_test, v1).
 HERITES=(
@@ -140,8 +144,8 @@ if [[ "${1:-}" == "--zero" ]]; then
        "export/brut/<scènes>, export/<scènes>, ${APERCUS[*]}, $JOURNAUX/) ; rien de C04, de C09, de apercus/a00/ ni de" \
        "${FIGES[*]}"
   rm -rf assets-3d/blend/textures assets-3d/blend/a06_tmp assets-3d/blend/a07_tmp assets-3d/blend/a08_tmp assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 assets-3d/blend/ao_a02 assets-3d/blend/ao_a03 assets-3d/blend/ao_a04 \
-         "$JOURNAUX" \
-         "${APERCUS[@]}"
+         "$JOURNAUX"
+  for d in "${APERCUS[@]}"; do [[ ! -d "$d" ]] || find "$d" -mindepth 1 -maxdepth 1 ! -name 'site_*.png' -delete; done
   rm -f assets-3d/blend/a00b_*.blend assets-3d/blend/a00b_*.blend1 assets-3d/blend/a01_*.blend assets-3d/blend/a01_*.blend1 \
         assets-3d/blend/a01_salon.glb assets-3d/blend/a02_*.blend assets-3d/blend/a02_*.blend1 \
         assets-3d/blend/a03_*.blend assets-3d/blend/a03_*.blend1 assets-3d/blend/a04_*.blend assets-3d/blend/a04_*.blend1 \

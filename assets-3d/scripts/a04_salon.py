@@ -25,22 +25,27 @@ A10 (même script) : deux cases de vinyles de plus (colonne nord du meuble vinyl
 existant. Aperçus dans apercus/a10/ ; apercus/a09 devient une archive figée (comparaison.png et comparaison_coin.png en reprennent
 salon.png et coin_salon.png).
 
+A11 (même script) : les trois pochettes de face sont côte à côte, une face par nœud (salon__pochette_1_image à _3_image : UV 0-1,
+matériau neutre propre à chacune, sans texture ni AO). Aperçus dans apercus/a11/ ; apercus/a10 devient une archive figée
+(comparaison.png et comparaison_meuble.png en reprennent salon.png et meuble_vinyle.png). Deux aperçus d'essai avec des damiers
+numérotés posés sur les faces le temps du rendu, après l'export : jamais dans le GLB.
+
 Produit (chemins relatifs à assets-3d/) :
   blend/a04_salon.blend                   scène de travail (non versionnée)
   blend/ao_a04/*.png                      AO cuites, atlas, images des affiches (non versionnés, embarqués dans le GLB)
   export/brut/salon.glb                   export brut ; optimisé par reconstruire.sh -> export/salon.glb
-  apercus/a10/salon.png, salon_nuit.png, plan_salon.png, fenetre.png, coin_salon.png, meuble_vinyle.png, comparaison.png,
-  comparaison_coin.png
+  apercus/a11/salon.png, salon_nuit.png, plan_salon.png, fenetre.png, coin_salon.png, meuble_vinyle.png, comparaison.png,
+  comparaison_meuble.png, damiers.png, damiers_ensemble.png
 
 Lancement (voir reconstruire.sh et CONVENTIONS §1), depuis la racine du dépôt, APRÈS a01_salon (comparaison.png
-reprend apercus/a09/salon.png, archive figée d'A09 depuis A10) :
+reprend apercus/a10/salon.png, archive figée d'A10 depuis A11) :
   "/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup \
       --python-exit-code 1 --python assets-3d/scripts/a04_salon.py
 
 Nœuds ajoutés (contrat v2, CONVENTIONS §5) : salon__tringle, __rideaux (morph target `ferme`, poids 0 ; extras
 rideau, etat_defaut, morph, jour, nuit), __affiche_ouest et __affiche_nord (cadres), __affiche_ouest_image et
 __affiche_nord_image (UV 0-1, sans AO ; extras affiche, ratio, largeur_m, hauteur_m), __plante, __pochettes
-(zone musique), __jeux (zone jeux_video). Aucune nouvelle zone de clic, aucun nouveau point de passage.
+et (A11) __pochette_<rang>_image (zone musique ; extras pochette, rang), __jeux (zone jeux_video). Aucune nouvelle zone de clic, aucun nouveau point de passage.
 
 Idempotent : repart d'une scène vide ; le salon est construit deux fois de suite et comparé (ligne IDEMPOTENCE).
 Les seules valeurs du script sont celles des aperçus (cadrages, cotes, étiquettes, couleurs d'annotation).
@@ -74,8 +79,8 @@ ASSETS = os.path.dirname(ICI)
 BLEND = os.path.join(ASSETS, "blend", "a04_salon.blend")
 AO_DOSSIER = os.path.join(ASSETS, "blend", "ao_a04")
 BRUT = os.path.join(ASSETS, "export", "brut", f"{NOM}.glb")
-APERCUS = os.path.join(ASSETS, "apercus", "a10")
-AVANT = os.path.join(ASSETS, "apercus", "a09")       # aperçus d'A09 (archive) : mêmes caméras, jour
+APERCUS = os.path.join(ASSETS, "apercus", "a11")
+AVANT = os.path.join(ASSETS, "apercus", "a10")       # aperçus d'A10 (archive) : mêmes caméras, jour
 
 BUDGET_STRUCTURE = a01_salon.BUDGET_STRUCTURE
 TAILLE_APERCU = a01_salon.TAILLE_APERCU
@@ -90,6 +95,13 @@ COULEURS_ZONES = a03_salon.COULEURS_ZONES
 COULEUR_WP_A03 = a03_salon.COULEUR_WP_A03
 COULEUR_FERME = "#B8860B"                            # plan : contour au sol des rideaux fermés
 COULEUR_SOL_A04 = "#1E6B3C"                          # plan : emprise des objets posés au sol
+TAILLE_ECRAN = (1920, 1080)                          # damiers_ensemble.png : la vue d'ensemble d'un écran 1080p…
+CADRE_ECRAN = (300, 330, 640, 360)                   # … dont on ne rend que ce rectangle (x, y, l, h), à la même échelle
+POCHETTES_A10 = ((-2.9995, -2.0775, 0.7), (-2.9437, -1.6425, 1.0125))      # boîte des pochettes d'A10 : même cadrage que son meuble_vinyle.png
+DAMIER = {"cases": 6, "px": 384, "clair": 0.92, "chiffre": 0.08, "fond_chiffre": 0.98,
+          "couleurs": ((0.75, 0.15, 0.12), (0.10, 0.32, 0.68), (0.95, 0.68, 0.08))}      # une couleur par rang, sRGB
+CHIFFRES = {1: ("010", "110", "010", "010", "111"), 2: ("111", "001", "111", "100", "111"),
+            3: ("111", "001", "111", "001", "111")}
 COL = a01_salon.COL
 COL_APERCU = "APERCU_A04"
 MORPH = maison.style_petits_objets()["modeles"]["rideaux"]["morph"]
@@ -115,6 +127,11 @@ def creer_materiaux_petits():
             mats[k] = materiaux.materiau_vitre("MAT_couvercle", v["couleur"], v["alpha"], v["rugosite"])
         else:
             mats[k] = materiaux.pbr_materiau(f"MAT_{k}", couleur=v["couleur"], rugosite=v["rugosite"])
+    for o in maison.petits_objets(NOM):          # A11 : un matériau neutre par face de pochette, sans texture
+        if o["type"] == "pochettes":
+            for k, c in enumerate(o["couleurs_faces"], 1):
+                mats[f"face_{k}"] = materiaux.pbr_materiau(f"MAT_{NOM}_{o['noeuds'][f'image_{k}']}", couleur=c,
+                                                          rugosite=sp["modeles"]["pochettes"]["rugosite_face"])
     ma = sp["modeles"]["affiche"]
     for o in maison.petits_objets(NOM):
         if o["type"] != "affiche":
@@ -143,11 +160,11 @@ def construire(mats, mats_meubles, mats_petits):
 
 
 def sans_ao_noeuds(ns):
-    """Nœuds sans AO : dalle de l'écran, couvercle fumé, images des affiches (l'application y pose une image) et
+    """Nœuds sans AO : dalle de l'écran, couvercle fumé, images des affiches et des pochettes (posées par l'application) et
     modèles à « ao » false (rideaux)."""
     sp = maison.style_petits_objets()["modeles"]
     return {nn for nn, n in ns.items()
-            if n["cle"] in ("dalle", "couvercle", "image") or not sp[n["objet"]["type"]].get("ao", True)}
+            if n["cle"] in ("dalle", "couvercle") or petits_objets.est_image(n) or not sp[n["objet"]["type"]].get("ao", True)}
 
 
 def finaliser(parties, petits, zones):
@@ -243,6 +260,53 @@ class Rideaux:
         for k in self.kb:
             k.value = 0.0
         bpy.context.view_layer.update()
+
+
+class Damiers:
+    """A11 : le temps d'un rendu, un damier numéroté (rang, coins repérables) sur chaque face de pochette, pour juger la
+    lisibilité et le sens des UV. Après l'export : rien n'en reste dans le GLB."""
+
+    def __init__(self, petits):
+        self.faces = {o["rang"]: o for o in petits.values() if o.get("pochette")}
+
+    @staticmethod
+    def pixels(rang):
+        import numpy as np
+        n, px = DAMIER["cases"], DAMIER["px"]
+        yy, xx = np.mgrid[0:px, 0:px]
+        img = np.where((((xx * n // px) + (yy * n // px)) % 2 == 0)[..., None], np.array(DAMIER["couleurs"][rang - 1]),
+                       DAMIER["clair"])
+        c = px // 9                                              # chiffre de 3 × 5 carrés sur une plaque claire
+        x0, y0 = (px - 3 * c) // 2, (px - 5 * c) // 2
+        img[y0 - c // 2:y0 + 5 * c + c // 2, x0 - c // 2:x0 + 3 * c + c // 2] = DAMIER["fond_chiffre"]
+        for j, ligne in enumerate(CHIFFRES[rang]):
+            for i, plein in enumerate(ligne):
+                if plein == "1":
+                    img[y0 + j * c:y0 + (j + 1) * c, x0 + i * c:x0 + (i + 1) * c] = DAMIER["chiffre"]
+        return img
+
+    def __enter__(self):
+        self.avant, self.mats, self.images = {}, [], []
+        for rang, o in self.faces.items():
+            chemin = os.path.join(AO_DOSSIER, f"damier_{rang}.png")
+            coupe.ecrire_png(chemin, self.pixels(rang))
+            img = bpy.data.images.load(chemin, check_existing=False)
+            img.colorspace_settings.name = "sRGB"
+            img.pack()
+            os.remove(chemin)
+            mat = materiaux.pbr_materiau(f"APERCU_damier_{rang}", textures={"couleur": img}, rugosite=0.7)
+            self.avant[rang] = o.data.materials[0]
+            o.data.materials[0] = mat
+            self.mats.append(mat)
+            self.images.append(img)
+
+    def __exit__(self, *a):
+        for rang, o in self.faces.items():
+            o.data.materials[0] = self.avant[rang]
+        for m in self.mats:
+            bpy.data.materials.remove(m)
+        for i in self.images:
+            bpy.data.images.remove(i)
 
 
 # ====================================================================== aperçus
@@ -397,7 +461,19 @@ def apercus(parties, fin, mats):
         apercu.rendre(scene, cam_iso, os.path.join(APERCUS, "salon.png"), objets + [humain, soleil_iso] + lampes)
         apercu.regler_rendu(scene, taille=TAILLE_GROS_PLAN)
         gros_plan("coin_salon.png", ["meuble_vinyle", "fauteuil"], ["affiche_ouest", "pochettes", "platine", "guitare"])
-        gros_plan("meuble_vinyle.png", ["meuble_vinyle"], ["vinyles", "platine", "pochettes"])
+        gros_plan("meuble_vinyle.png", ["meuble_vinyle"], ["vinyles", "platine"], autres=[POCHETTES_A10])
+        # A11 : damiers numérotés sur les faces : gros plan, puis la vue d'ensemble à la taille réelle d'un écran 1080p.
+        with Damiers(fin["petits"]):
+            gros_plan("damiers.png", ["meuble_vinyle"], ["vinyles", "platine"], autres=[POCHETTES_A10])
+            x, y, l, h = CADRE_ECRAN
+            droite, haut = maison.axes_camera(fin["camera"]["azimut_deg"], fin["camera"]["elevation_deg"])
+            m_px = fin["camera"]["ortho_hauteur"] / TAILLE_ECRAN[1]              # mètres par pixel de la vue d'ensemble
+            du, dv = (x + l / 2 - TAILLE_ECRAN[0] / 2) * m_px, (TAILLE_ECRAN[1] / 2 - y - h / 2) * m_px
+            cible = tuple(c + du * d + dv * e for c, d, e in zip(fin["camera"]["cible"], droite, haut))
+            apercu.regler_rendu(scene, taille=(l, h))
+            coupe.camera_de(cam_iso, dict(fin["camera"], cible=cible, ortho_hauteur=h * m_px), (l, h))
+            apercu.rendre(scene, cam_iso, os.path.join(APERCUS, "damiers_ensemble.png"), objets + [soleil_iso] + lampes)
+        apercu.regler_rendu(scene, taille=TAILLE_GROS_PLAN)
         # Fenêtre : rideaux ouverts et fermés, même cadrage, côte à côte (jour : la couleur du lin se lit).
         ouvert = os.path.join(AO_DOSSIER, "fenetre_ouvert.png")
         ferme = os.path.join(AO_DOSSIER, "fenetre_ferme.png")
@@ -436,11 +512,11 @@ def apercus(parties, fin, mats):
         apercu.rendre(scene, cam_iso, os.path.join(APERCUS, "salon_nuit.png"), objets + [humain] + lampes)
     apercu.monde(scene)
 
-    # Comparaisons : aperçus d'A09 (archive figée, mêmes caméras, même jour) à gauche, d'A10 à droite.
-    for sortie, vue in (("comparaison.png", "salon.png"), ("comparaison_coin.png", "coin_salon.png")):
+    # Comparaisons : aperçus d'A10 (archive figée, mêmes caméras, même jour) à gauche, d'A11 à droite.
+    for sortie, vue in (("comparaison.png", "salon.png"), ("comparaison_meuble.png", "meuble_vinyle.png")):
         avant = os.path.join(AVANT, vue)
         if not os.path.exists(avant):
-            erreur(f"{avant} absent : archive des aperçus d'A09 (versionnée)")
+            erreur(f"{avant} absent : archive des aperçus d'A10 (versionnée)")
         coupe.cote_a_cote(os.path.join(APERCUS, sortie), avant, os.path.join(APERCUS, vue))
 
     mesurer("salon.png", "jour", fin["camera"], "guitare", ["corps"])

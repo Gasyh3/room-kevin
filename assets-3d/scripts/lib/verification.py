@@ -41,6 +41,8 @@ Contrôles (ERREUR au premier écart, code de retour 1 à la fin s'il y en a eu)
      `morph` (targetNames), poids par défaut [0] ; au réimport du brut et de l'optimisé, shape key de ce nom
      présente et boîte de la forme fermée identique (tolérance) ; écarts OKLab du lin, des feuilles et du pot au
      sol, au mur, au tissu, au tapis (moyenne et fond de maison.json) et au bois ;
+     A11 : faces des pochettes (extra pochette) opaques, sans texture, sans AO ni TEXCOORD_1, UV TEXCOORD_0 dans
+     [0, 1] au réimport, un matériau par face, rangs 1 à n sans trou ;
      A04b : boîtes réimportées de `__fenetre` et de `__vitre` = celles de maison.menuiseries (menuiserie, carreaux)
      à 1 mm près, vitre de 2 triangles par carreau (traverses : un quadrilatère par carreau) ;
   2. extensions : meshopt, quantification et WebP requis ; ni KHR_materials_unlit, ni KHR_materials_transmission,
@@ -645,6 +647,7 @@ def controler_petits_objets(g, gb, a, par_role, tailles_images, couleurs):
     nom_ao = f"{a['piece']}_petits_objets_ao"
     images_ao, total, rouge = set(), 0, None
     couleurs_a04 = {}
+    faces = {}                                   # A11 : rang d'une face de pochette -> indice de son matériau
 
     def ao_modele(att):
         return maison.style_petits_objets()["modeles"][att["objet"]["type"]].get("ao", True)
@@ -681,6 +684,12 @@ def controler_petits_objets(g, gb, a, par_role, tailles_images, couleurs):
                 if mt.get("alphaMode") != "BLEND" or "occlusionTexture" in mt or "TEXCOORD_1" in pr["attributes"]:
                     defauts.append(f"couvercle {mt['name']} : alpha blend sans AO attendu")
                 continue
+            if ex.get("pochette") is True:       # A11 : face de pochette, neutre
+                if mt.get("alphaMode", "OPAQUE") != "OPAQUE" or "occlusionTexture" in mt or "TEXCOORD_1" in pr["attributes"] \
+                        or "TEXCOORD_0" not in pr["attributes"] or "baseColorTexture" in pm:
+                    defauts.append(f"face {mt['name']} : opaque, sans texture, sans AO ni TEXCOORD_1, avec TEXCOORD_0")
+                faces.setdefault(ex.get("rang"), []).append(pr["material"])
+                continue
             if att["cle"] == "image":            # A04 : image d'affiche
                 if mt.get("alphaMode", "OPAQUE") != "OPAQUE" or "occlusionTexture" in mt or "TEXCOORD_1" in pr["attributes"] \
                         or "TEXCOORD_0" not in pr["attributes"] or "baseColorTexture" not in pm:
@@ -709,6 +718,16 @@ def controler_petits_objets(g, gb, a, par_role, tailles_images, couleurs):
         else:
             ok(f"petit objet {n['name']} : {ex['type']} · {ex['dimensions']} m · support {ex['support']} · pose du "
                f"brut = maison.json · {tri} triangles · {', '.join(sorted(set(noms_mats)))}")
+    prevus = [n_ for n_ in attendus.values() if n_["objet"]["type"] == "pochettes" and petits_objets.est_image(n_)]
+    if prevus:                                   # A11 : un matériau propre à chaque face, utilisé nulle part ailleurs
+        ids_f = [i_ for v in faces.values() for i_ in v]
+        usages = [pr["material"] for me in g["meshes"] for pr in me["primitives"] if "material" in pr]
+        if sorted(faces) != list(range(1, len(prevus) + 1)) or len(ids_f) != len(prevus) \
+                or any(usages.count(i_) != 1 for i_ in ids_f):
+            erreur(f"faces des pochettes : rangs et matériaux {faces} ({len(prevus)} rangs, un matériau propre à chacun)")
+        else:
+            ok("faces des pochettes : " + ", ".join(f"rang {k} {mats[v[0]]['name']}" for k, v in sorted(faces.items()))
+               + " (un matériau propre à chacune)")
     noms_ao = sorted(g["images"][s_].get("name", "") for s_ in images_ao)
     if len(images_ao) != 1 or not noms_ao[0].startswith(nom_ao) \
             or tailles_images.get(next(iter(images_ao))) != (taille_ao, taille_ao):
@@ -808,11 +827,13 @@ def controler_zones_et_ecran(g, piece, r_opt):
         else:
             ok(f"{n['name']} (cible {ex.get('cible')}) englobe {[o.split('__', 1)[1] for o in dedans]} (réimport)")
     for n in g["nodes"]:
-        if n.get("extras", {}).get("ecran") is not True and n.get("extras", {}).get("affiche") is not True:
+        nature = next((v for k, v in (("ecran", "écran"), ("affiche", "affiche"), ("pochette", "pochette"))
+                       if n.get("extras", {}).get(k) is True), None)
+        if nature is None:
             continue
         o = bpy.data.objects.get(n["name"])
         if o is None or o.type != "MESH" or not o.data.uv_layers:
-            erreur(f"{n['name']} : écran ou affiche sans UV au réimport")
+            erreur(f"{n['name']} : {nature} sans UV au réimport")
             continue
         uv = o.data.uv_layers[0].data
         us = [d.uv[0] for d in uv]
@@ -821,7 +842,7 @@ def controler_zones_et_ecran(g, piece, r_opt):
                 or max(us) - min(us) < 0.999 or max(vs) - min(vs) < 0.999:
             erreur(f"{n['name']} : UV {min(us):.3f}…{max(us):.3f} × {min(vs):.3f}…{max(vs):.3f} (0–1 attendu)")
         else:
-            ok(f"{'écran' if n['extras'].get('ecran') else 'affiche'} {n['name']} : UV TEXCOORD_0 u {min(us):.3f}…{max(us):.3f} v {min(vs):.3f}…{max(vs):.3f} "
+            ok(f"{nature} {n['name']} : UV TEXCOORD_0 u {min(us):.3f}…{max(us):.3f} v {min(vs):.3f}…{max(vs):.3f} "
                f"(réimport, {len(o.data.uv_layers)} couche(s) UV) · extras {json.dumps(n['extras'], ensure_ascii=False)}")
 
 

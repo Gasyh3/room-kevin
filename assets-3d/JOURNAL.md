@@ -2,6 +2,26 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-22 — A11 : trois pochettes de face côte à côte, une face par nœud
+
+**Résumé** : les trois pochettes du meuble vinyle, l'une derrière l'autre depuis A04, sont côte à côte (31,5 × 31,5 cm, 1 cm d'écart, Y −2,290 … −1,325).
+Chaque face avant est un nœud à part, `salon__pochette_1_image` à `_3_image` : UV 0–1, matériau neutre propre à chacune, sans texture ni AO, extras
+`pochette` et `rang` (1 à gauche depuis la caméra). `salon__pochettes` garde les tranches et les dos. Rien d'autre ne bouge. Contrôles nouveaux :
+`_pochettes_controles` (écart, rangs, aucune devant une autre ni devant la platine) et, dans `verification.py`, un matériau par face.
+Aperçus dans `apercus/a11/`, `apercus/a10/` est figé. CONVENTIONS §1, §4, §5, §6, §7, §8, §10, §12.
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` puis sans option ; preuves dans `docs/rapports/A11.md`.
+
+**Mesures** : petits objets 2 164 triangles / 3 000 (inchangé), `salon.glb` 817 440 o (+1 392), scène 60,10 Mo / 64 (inchangé), 59 primitives (+3).
+Part visible des faces : 95, 100 et 88 %. Platine jamais masquée. AO commune redépliée, 66 → 67 px/m. L'atlas perd les trois faces dessinées
+(occupé 381 px sur 512 au lieu de 502). `personnage.glb` inchangé.
+
+**Écarts** : la rangée (96,5 cm) est plus longue que la place libre au sud de la platine (68 cm) : la troisième pochette passe derrière la platine,
+qui cache 12 % du bas de sa face ; son couvercle fumé en assombrit 14 % de plus.
+
+**Leçons** : (1) `gltf-transform optimize` fusionne les matériaux identiques, même de noms différents : trois teintes un peu différentes gardent trois
+matériaux ; (2) un gros plan cadré sur les objets change de cadre quand ils bougent : le cadrer sur leur ancienne boîte pour un avant / après.
+
 ## 2026-12-22 — A10 : vinyles dans les deux cases de droite
 
 **Résumé** : la colonne nord du meuble vinyle, vide et bien visible depuis A09, reçoit 7 blocs (200 pochettes) dans l'objet `vinyles` : case

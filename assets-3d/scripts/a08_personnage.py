@@ -16,7 +16,7 @@ Produit (chemins relatifs à assets-3d/) :
   blend/a08_personnage.blend, blend/a08_tmp/          travail (non versionnés)
   blend/textures/personnage/                          cartes d'A07, identiques
   export/brut/personnage.glb                          optimisé par reconstruire.sh -> export/personnage.glb
-  apercus/a10/personnage_assis.png                    lecture dans le fauteuil, au salon
+  apercus/a11/personnage_assis.png                    lecture dans le fauteuil, au salon
 
 Lancement (voir reconstruire.sh et CONVENTIONS §1), depuis la racine du dépôt :
   "/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup \
@@ -59,7 +59,7 @@ PIECE = "salon"
 ASSETS = os.path.dirname(ICI)
 BLEND = os.path.join(ASSETS, "blend", "a08_personnage.blend")
 TMP = os.path.join(ASSETS, "blend", "a08_tmp")
-APERCUS = os.path.join(ASSETS, "apercus", "a10")
+APERCUS = os.path.join(ASSETS, "apercus", "a11")
 VIDEOS = os.path.join(os.path.dirname(os.path.dirname(ASSETS)), "a08_apercus_animes")          # hors dépôt
 BRUT, OPTIMISE = a06.BRUT, a06.OPTIMISE
 
@@ -459,7 +459,7 @@ def personnage_assis(relu):
         apercu.rendre(scene, cam, ch, visibles)
         ims.append(a05.lire01(ch))
     a05.coller(os.path.join(APERCUS, "personnage_assis.png"), ims)
-    print(f"APERCU a10/personnage_assis.png : clip {CLIP_ASSIS} à {t:g} s, caméra du salon puis 3/4")
+    print(f"APERCU a11/personnage_assis.png : clip {CLIP_ASSIS} à {t:g} s, caméra du salon puis 3/4")
     os.rmdir(TMP)
 
 
