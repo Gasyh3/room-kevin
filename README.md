@@ -35,6 +35,8 @@ Puis ouvrir http://localhost:3010. Pour la version construite : `npm run build`,
 
 - **Vues** : `ensemble`, `guitare`, `jeux_video`, `manga`, `musique`. Elles viennent des zones de clic du modèle.
 - **Survol** : la zone sous la souris s'éclaire. Réglages : `GAIN` et `FORCE_LUEUR` dans `src/lib/eclairage.ts`.
+- **Images dans le salon** : les trois pochettes et les jeux de la télé (5 s chacun) viennent aussi de `hobbys.ts`, dans
+  l'ordre de la liste. Réglages : `DUREE_JEU` dans `src/lib/imagerie.ts`.
 - **Panneau** : à droite à partir de 768 px de large, en bas en dessous. Son contenu vient de `src/lib/hobbys.ts`.
 - **Clips** : `attente`, `marche`, `marche_manga`, `prendre_manga`, `asseoir`, `lire`, `se_lever`.
 - **Marche** : 1,3 fois la vitesse du modèle par défaut, réglée par `FACTEUR_MARCHE` dans `src/lib/clips.ts`.
@@ -48,7 +50,8 @@ Tout est dans `src/lib/hobbys.ts` : une liste de titres par zone, dans l'ordre d
 - **Ajouter un mot de Kévin** : ajouter une ligne `mot: "…",` au titre, sans guillemets français : ils s'affichent tout
   seuls.
 - **Retirer une image** : supprimer son fichier dans `public/images/hobbys/` et sa ligne `image`. La fiche reste
-  correcte, rien d'autre n'est à changer.
+  correcte. Dans le salon, la pochette redevient grise et la télé saute le jeu. Les tests, eux, nomment les images : adapter
+  `tests/outils/faces.ts`.
 
 La mise en page des fiches est dans `src/lib/contenus.tsx`.
 
@@ -60,7 +63,7 @@ La mise en page des fiches est dans `src/lib/contenus.tsx`.
 | `npm run typecheck`    | TypeScript strict                                         |
 | `npm run lint`         | ESLint                                                    |
 | `npm run format:check` | Prettier (`npm run format` pour corriger)                 |
-| `npm run captures`     | images dans `docs/captures/p04/` (non versionné)          |
+| `npm run captures`     | images dans `docs/captures/p04b/` (non versionné)         |
 
 Playwright a besoin de Chromium : `npx playwright install chromium`, une seule fois.
 

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { FACES, imagesPosees } from "../outils/faces";
 import { ouvrir } from "../outils/page";
 import { couleurs, PERSONNAGE, type Pixel, relever } from "../outils/visibles";
 
@@ -33,6 +34,7 @@ test("survol : chaque zone s'éclaire seule, objets et meuble ensemble", async (
   await page.setViewportSize({ width: 1280, height: 720 });
   const { problemes } = await ouvrir(page, "/");
   await page.evaluate(() => window.__room!.figer(0));
+  await imagesPosees(page);
   const { zones, pixelsDe } = await relever(page);
   // Un relevé par nœud : un objet oublié dans l'éclairage ne se cache pas derrière les autres.
   const releves = zones.flatMap(({ cible, noeuds }) =>
@@ -40,13 +42,15 @@ test("survol : chaque zone s'éclaire seule, objets et meuble ensemble", async (
       .map((noeud) => ({ cible, noeud, pixels: pixelsDe([noeud], 3, 1) }))
       .filter(({ pixels }) => pixels.length > 0),
   );
+  // Les quatre faces imagées sont bien relevées : leur contrôle ci-dessous n'est pas vide.
+  expect(releves.filter((r) => FACES.includes(r.noeud))).toHaveLength(FACES.length);
   const points = releves.flatMap((r) => r.pixels);
   await page.mouse.move(3, 3);
   const repos = await couleursPosees(page, points);
 
   for (const { cible } of zones) {
     const vise = releves
-      .filter((r) => r.cible === cible)
+      .filter((r) => r.cible === cible && !FACES.includes(r.noeud))
       .sort((a, b) => b.pixels.length - a.pixels.length)[0]!;
     await survoler(page, milieu(vise.pixels), cible);
     const eclaire = await couleursPosees(page, points);
@@ -59,7 +63,7 @@ test("survol : chaque zone s'éclaire seule, objets et meuble ensemble", async (
       });
       const tri = ecarts.toSorted((a, b) => a - b);
       const [min, mediane, max] = [tri[0]!, tri[tri.length >> 1]!, tri.at(-1)!];
-      if (r.cible === cible) {
+      if (r.cible === cible && !FACES.includes(r.noeud)) {
         console.log(`${cible} · ${r.noeud} : ${min} / ${mediane} / ${max} (${tri.length} pixels)`);
         expect(mediane, r.noeud).toBeGreaterThan(15);
       } else expect(max, `${r.noeud} pendant le survol de ${cible}`).toBe(0);
@@ -71,7 +75,7 @@ test("survol : chaque zone s'éclaire seule, objets et meuble ensemble", async (
   }
   await page.mouse.move(3, 3);
   expect(await couleursPosees(page, points)).toEqual(repos);
-  expect(await page.evaluate(() => window.__room!.memoire.textures)).toBe(32);
+  expect(await page.evaluate(() => window.__room!.memoire.textures)).toBe(36);
   expect(problemes).toEqual([]);
 });
 

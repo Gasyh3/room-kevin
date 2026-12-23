@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { FACTEUR_MARCHE } from "../../src/lib/clips";
 import { CLIPS, extrasPersonnage, lireGlb, noeudGlb, poser } from "../outils/reference";
+import { imagesPosees } from "../outils/faces";
 import { ouvrir } from "../outils/page";
 
 test("accueil : sept clips, aucune erreur, aucune violation de CSP, aucune requête externe", async ({
@@ -25,6 +26,8 @@ test("accueil : sept clips, aucune erreur, aucune violation de CSP, aucune requ�
 
 test("la vitesse change ensemble l'avancée et la cadence de la marche", async ({ page }) => {
   await ouvrir(page, "/?clip=marche&vitesse=2");
+  // La pose des images peut bloquer le rendu logiciel un instant : elle fausserait la mesure.
+  await imagesPosees(page);
   expect(await page.evaluate(() => window.__room!.vitesse)).toBe(2);
   // Relâche le clip et compare le chemin parcouru au temps réel : 2 × 0,52 m/s.
   const [metres, secondes] = await page.evaluate(async () => {
@@ -51,6 +54,8 @@ for (const clip of ["marche", "marche_manga"]) {
     const { vitesse_m_s, duree_s, manga } = extrasPersonnage(personnage).animations[clip]!;
     const depart = noeudGlb(salon, "salon__wp_apparition").getTranslation();
     const { problemes } = await ouvrir(page, `/?clip=${clip}`);
+    // La pose des images peut bloquer le rendu logiciel un instant : elle fausserait la mesure.
+    await imagesPosees(page);
     expect(await page.evaluate(() => window.__room!.vitesse)).toBe(FACTEUR_MARCHE);
 
     // Relevés pendant la marche en direct : instant réel, place et pieds.

@@ -1,6 +1,7 @@
 import { type Camera, type Scene, Vector3, type WebGLRenderer } from "three";
 import type { Reserve } from "./cadrage";
 import type { Point } from "./extras";
+import type { Imagerie } from "./imagerie";
 import type { Lecteur, Mesures } from "./lecteur";
 import { useNavigation } from "./navigation";
 
@@ -27,6 +28,8 @@ export interface Room {
   readonly panneau: { ouvert: boolean; zone: string | null; reserve: Reserve };
   /** Textures et géométries sur la carte graphique. */
   readonly memoire: { textures: number; geometries: number };
+  /** Images des faces : `pochettes` par rang, `jeu` affiché à la télé. `pretes` : toutes arrivées, ou en échec. */
+  readonly images: { pretes: boolean; pochettes: Record<number, string>; jeu: string | null };
   /** Relevés une fois, à l'affichage. */
   appels: Compte;
   triangles: Compte;
@@ -59,6 +62,7 @@ function compter(gl: WebGLRenderer, scene: Scene, camera: Camera): Pick<Room, "a
 
 export function publierRoom(
   lecteur: Lecteur,
+  imagerie: Imagerie,
   clips: string[],
   gl: WebGLRenderer,
   scene: Scene,
@@ -88,10 +92,14 @@ export function publierRoom(
     get memoire() {
       return { textures: gl.info.memory.textures, geometries: gl.info.memory.geometries };
     },
+    get images() {
+      return { pretes: imagerie.prete, pochettes: { ...imagerie.pochettes }, jeu: imagerie.jeu };
+    },
     ...compter(gl, scene, camera),
     // Image figée : une seule image redessinée, puis la boucle de rendu s'arrête.
     figer(temps) {
       lecteur.figer(temps);
+      imagerie.figee = temps !== null;
       boucler(temps === null);
     },
     mesurer: () => lecteur.mesurer(camera),

@@ -1,4 +1,5 @@
 import { expect as attendre, type Page, test } from "@playwright/test";
+import { imagesPosees } from "../outils/faces";
 import { ouvrir } from "../outils/page";
 import { IMAGES, lignes, TEXTES } from "../outils/textes";
 
@@ -54,7 +55,7 @@ test("flèches : chaque zone montre ses textes, dans une vraie liste", async ({ 
   expect(problemes).toEqual([]);
 });
 
-test("images : aucune avant la première ouverture, puis seulement celles de la zone ouverte", async ({
+test("images : celles des faces à l'affichage, puis seulement celles de la zone ouverte", async ({
   page,
 }) => {
   const { problemes, reponse, demandes } = await preparer(page, "/?vue=manga");
@@ -66,9 +67,11 @@ test("images : aucune avant la première ouverture, puis seulement celles de la 
   }
   expect(await page.evaluate(() => window.__room!.vue)).toBe("manga");
   await expect(page.locator("img")).toHaveCount(0);
-  expect(demandes()).toEqual([]);
+  // Les trois pochettes et les quatre jeux de la télé, une fois chacun ; aucun manga.
+  await imagesPosees(page);
+  const attendues = [...IMAGES.musique!, ...IMAGES.jeux_video!];
+  expect(demandes().sort()).toEqual([...attendues].sort());
 
-  const attendues: string[] = [];
   await decouvrir(page);
   for (const cible of ["manga", "musique", "guitare", "jeux_video"]) {
     await expect.poll(() => textes(page)).toEqual(lignes(cible));
@@ -76,7 +79,8 @@ test("images : aucune avant la première ouverture, puis seulement celles de la 
     await imagesPretes(page);
     await page.waitForTimeout(300);
     attendues.push(...IMAGES[cible]!);
-    expect([...demandes()].sort()).toEqual([...attendues].sort());
+    // Sans les doublons : le navigateur peut redemander, ou non, une image déjà posée sur une face.
+    expect([...new Set(demandes())].sort()).toEqual([...new Set(attendues)].sort());
     await page.keyboard.press("ArrowRight");
   }
   expect(problemes).toEqual([]);

@@ -21,7 +21,8 @@ interface ZoneAEclairer {
 
 /**
  * Éclaire une zone sans toucher au reste : chaque zone reçoit une copie de ses matériaux. Une copie partage ses
- * textures et son programme avec l'original : rien de plus dans la mémoire de la carte graphique.
+ * textures et son programme avec l'original : rien de plus dans la mémoire de la carte graphique. Les faces imagées
+ * (`Imagerie`) changent de matériau ensuite : elles sortent ainsi de l'éclairage.
  */
 export class Eclairage {
   private readonly zones = new Map<string, { niveau: number; materiaux: Eclaire[] }>();

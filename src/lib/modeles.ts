@@ -39,6 +39,10 @@ export interface Salon {
   zones: ZoneSalon[];
   /** Lumières décrites par les nœuds `salon__lumiere_*`. */
   lumieres: Group;
+  /** Faces avant des pochettes, prêtes à recevoir une image. `rang` : 1, 2, 3 de gauche à droite. */
+  pochettes: { rang: number; face: Mesh }[];
+  /** Dalle du téléviseur. */
+  ecran?: Mesh;
   camera: { cible: Object3D; vers: Vector3; distance: number; orthoHauteur: number };
 }
 
@@ -109,12 +113,17 @@ function preparerSalon(scene: Object3D, nom: SceneDisponible): Salon {
   scene.updateMatrixWorld(true);
   const lumieres = new Group();
   const zones: ZoneSalon[] = [];
+  const pochettes: Salon["pochettes"] = [];
+  let ecran: Mesh | undefined;
   scene.traverse((o) => {
     if (o.userData.cliquable) {
       o.visible = false;
       zones.push(lireZone(o, scene, nom));
     }
     if (o.name.startsWith(`${nom}__lumiere_`)) lumieres.add(creerLumiere(o));
+    if (o.userData.pochette)
+      pochettes.push({ rang: lireExtras<{ rang: number }>(o, ["rang"]).rang, face: o as Mesh });
+    if (o.userData.ecran) ecran = o as Mesh;
     if ((o as Mesh).isMesh) {
       o.castShadow = true;
       o.receiveShadow = true;
@@ -152,6 +161,8 @@ function preparerSalon(scene: Object3D, nom: SceneDisponible): Salon {
     scene,
     zones: ordonner(zones),
     lumieres,
+    pochettes,
+    ecran,
     camera: { cible, vers, distance: JOUR.brouillard.pres - rayon, orthoHauteur: e.ortho_hauteur },
   };
 }

@@ -7,6 +7,7 @@ import { AgXToneMapping, type OrthographicCamera as CameraOrtho, SRGBColorSpace,
 import { JOUR, OMBRES } from "@/lib/ambiance";
 import { type Cadre, cadrerBoite, hauteurVisible } from "@/lib/cadrage";
 import { Eclairage } from "@/lib/eclairage";
+import { Imagerie } from "@/lib/imagerie";
 import { Lecteur } from "@/lib/lecteur";
 import { chargerModeles, type Personnage, type Salon } from "@/lib/modeles";
 import { mouvementReduit } from "@/lib/mouvement";
@@ -27,6 +28,7 @@ interface Contenu {
   lecteur: Lecteur;
   visee: Visee;
   eclairage: Eclairage;
+  imagerie: Imagerie;
 }
 
 function webglDisponible(): boolean {
@@ -46,6 +48,7 @@ async function preparer(): Promise<Contenu> {
     lecteur,
     visee: new Visee(salon.scene, salon.zones, personnage.support),
     eclairage: new Eclairage(salon.zones),
+    imagerie: new Imagerie(salon),
   };
 }
 
@@ -136,14 +139,16 @@ function Lumieres({ salon }: { salon: Salon }) {
 
 function Animation({ contenu, onPret }: { contenu: Contenu; onPret: () => void }) {
   const images = useRef(0);
-  const { lecteur, personnage } = contenu;
+  const { lecteur, personnage, imagerie } = contenu;
   useFrame(({ gl, scene, camera, setFrameloop, invalidate }, delta) => {
     lecteur.avancer(delta);
+    if (imagerie.avancer(delta, mouvementReduit())) invalidate();
     // Première image entièrement dessinée : on relève les compteurs, puis on retire « Chargement… ».
     images.current += 1;
     if (images.current === 2) {
       publierRoom(
         lecteur,
+        imagerie,
         personnage.clips.map((c) => c.name),
         gl,
         scene,
@@ -154,6 +159,8 @@ function Animation({ contenu, onPret }: { contenu: Contenu; onPret: () => void }
         },
       );
       onPret();
+      // Le salon est affiché : les images peuvent partir sans le retarder.
+      void imagerie.charger(invalidate);
     }
   });
   return null;
