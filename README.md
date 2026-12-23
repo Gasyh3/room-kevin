@@ -29,12 +29,16 @@ Puis ouvrir http://localhost:3010. Pour la version construite : `npm run build`,
 | « Fermer »                          | ferme le panneau, garde la vue         |
 | Échap                               | ferme le panneau, sinon vue d'ensemble |
 | « Vue d'ensemble »                  | retour à tout le salon                 |
+| « Ambiance »                        | Auto, Jour, Crépuscule ou Nuit         |
 | `/?vue=<cible>`                     | ouvre directement une vue              |
 | `/?clip=<nom>`                      | joue une animation (page d'essai)      |
 | `/?clip=marche&vitesse=<0.5 à 2>`   | règle la marche (avec un point, 1.5)   |
 
 - **Vues** : `ensemble`, `guitare`, `jeux_video`, `manga`, `musique`. Elles viennent des zones de clic du modèle.
-- **Survol** : la zone sous la souris s'éclaire. Réglages : `GAIN` et `FORCE_LUEUR` dans `src/lib/eclairage.ts`.
+- **Ambiances** : en Auto, l'heure du visiteur décide. Jour de 07:00 à 18:00, crépuscule de 18:00 à 20:30, nuit de 20:30 à
+  07:00. Un choix manuel tient jusqu'au rechargement. Heures, couleurs, lumières, rideaux et survol : tout se règle dans
+  `src/lib/ambiance.ts`.
+- **Survol** : la zone sous la souris s'éclaire. Réglages : `survol` de chaque ambiance, dans `src/lib/ambiance.ts`.
 - **Images dans le salon** : les trois pochettes et les jeux de la télé (5 s chacun) viennent aussi de `hobbys.ts`, dans
   l'ordre de la liste. Réglages : `DUREE_JEU` dans `src/lib/imagerie.ts`.
 - **Panneau** : à droite à partir de 768 px de large, en bas en dessous. Son contenu vient de `src/lib/hobbys.ts`.
@@ -63,7 +67,11 @@ La mise en page des fiches est dans `src/lib/contenus.tsx`.
 | `npm run typecheck`    | TypeScript strict                                         |
 | `npm run lint`         | ESLint                                                    |
 | `npm run format:check` | Prettier (`npm run format` pour corriger)                 |
-| `npm run captures`     | images dans `docs/captures/p04b/` (non versionné)         |
+| `npm run captures`     | images dans `docs/captures/p05/` (non versionné)          |
+
+Les tests ouvrent le site à midi, sauf demande contraire : troisième argument de `ouvrir()`, dans `tests/outils/page.ts`.
+
+**Budgets** : 535 000 o de JavaScript gzip pour toute la page, 64 Mo de textures dans la scène (carte d'ombres non comptée).
 
 Playwright a besoin de Chromium : `npx playwright install chromium`, une seule fois.
 

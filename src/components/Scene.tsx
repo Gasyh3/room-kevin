@@ -4,9 +4,11 @@ import { OrthographicCamera } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AgXToneMapping, type OrthographicCamera as CameraOrtho, SRGBColorSpace, Vector3 } from "three";
-import { JOUR, OMBRES } from "@/lib/ambiance";
+import { BROUILLARD } from "@/lib/ambiance";
+import { Atmosphere } from "@/lib/atmosphere";
 import { type Cadre, cadrerBoite, hauteurVisible } from "@/lib/cadrage";
 import { Eclairage } from "@/lib/eclairage";
+import { ambianceVoulue, teinterPage, useHorloge } from "@/lib/horloge";
 import { Imagerie } from "@/lib/imagerie";
 import { Lecteur } from "@/lib/lecteur";
 import { chargerModeles, type Personnage, type Salon } from "@/lib/modeles";
@@ -17,6 +19,7 @@ import { publierRoom } from "@/lib/room";
 import { SCENE_DEPART } from "@/lib/scenes";
 import { Trajet } from "@/lib/trajet";
 import { Visee } from "@/lib/visee";
+import { Ambiance } from "./Ambiance";
 import { Barre } from "./Barre";
 import { Interaction } from "./Interaction";
 import { Message } from "./Message";
@@ -29,6 +32,7 @@ interface Contenu {
   visee: Visee;
   eclairage: Eclairage;
   imagerie: Imagerie;
+  atmosphere: Atmosphere;
 }
 
 function webglDisponible(): boolean {
@@ -42,13 +46,15 @@ async function preparer(): Promise<Contenu> {
   const noms = personnage.clips.map((c) => c.name);
   const marches = noms.filter((n) => personnage.extras.animations[n]?.vitesse_m_s !== undefined);
   const lecteur = new Lecteur(personnage, salon, lireParametres(window.location.search, noms, marches));
+  const atmosphere = new Atmosphere(salon.decor, ambianceVoulue(useHorloge.getState()));
   return {
     salon,
     personnage,
     lecteur,
     visee: new Visee(salon.scene, salon.zones, personnage.support),
-    eclairage: new Eclairage(salon.zones),
+    eclairage: new Eclairage(salon.zones, atmosphere.survol),
     imagerie: new Imagerie(salon),
+    atmosphere,
   };
 }
 
@@ -107,31 +113,40 @@ function Camera({ salon }: { salon: Salon }) {
     else invalidate();
   });
 
-  return <OrthographicCamera ref={camera} makeDefault near={0.1} far={JOUR.brouillard.loin} />;
+  return <OrthographicCamera ref={camera} makeDefault near={0.1} far={BROUILLARD.loin} />;
 }
 
-function Lumieres({ salon }: { salon: Salon }) {
-  const { soleil, ciel, fond, brouillard } = JOUR;
-  const { cible } = salon.camera;
-  const { demiCadre: d, distance } = OMBRES;
-  const position = new Vector3(...soleil.direction).setLength(distance).add(cible.position);
+/** Lumières, ciel et rideaux : suivent l'heure du visiteur, ou son choix. */
+function Lumieres({ contenu, pret }: { contenu: Contenu; pret: boolean }) {
+  const { salon, atmosphere, eclairage } = contenu;
+  const invalidate = useThree((s) => s.invalidate);
+  const voulue = useHorloge(ambianceVoulue);
+
+  useEffect(() => {
+    const { verifier } = useHorloge.getState();
+    verifier();
+    // Chaque seconde plutôt qu'à la borne : juste même après une veille ou un changement d'heure du système.
+    const minuterie = setInterval(verifier, 1000);
+    return () => clearInterval(minuterie);
+  }, []);
+
+  useEffect(() => {
+    teinterPage(voulue);
+    invalidate();
+  }, [voulue, invalidate]);
+
+  useFrame((_, delta) => {
+    // Sous « Chargement… », la bonne ambiance se pose sans transition.
+    if (!atmosphere.avancer(voulue, delta, !pret || mouvementReduit())) return;
+    eclairage.regler(atmosphere.survol);
+    if (atmosphere.enTransition) invalidate();
+  });
+
   return (
     <>
-      <color attach="background" args={[fond]} />
-      <fog attach="fog" args={[fond, brouillard.pres, brouillard.loin]} />
-      <hemisphereLight args={[ciel.haut, ciel.bas, ciel.intensite]} />
-      <directionalLight
-        color={soleil.couleur}
-        intensity={soleil.intensite}
-        position={position}
-        target={cible}
-        castShadow
-        shadow-mapSize={[OMBRES.taille, OMBRES.taille]}
-        shadow-bias={OMBRES.biais}
-        shadow-normalBias={OMBRES.biaisNormale}
-      >
-        <orthographicCamera attach="shadow-camera" args={[-d, d, d, -d, 1, 2 * distance]} />
-      </directionalLight>
+      <primitive attach="background" object={atmosphere.fond} />
+      <primitive attach="fog" object={atmosphere.brouillard} />
+      <primitive object={atmosphere.lumieres} />
       <primitive object={salon.lumieres} />
     </>
   );
@@ -139,7 +154,7 @@ function Lumieres({ salon }: { salon: Salon }) {
 
 function Animation({ contenu, onPret }: { contenu: Contenu; onPret: () => void }) {
   const images = useRef(0);
-  const { lecteur, personnage, imagerie } = contenu;
+  const { lecteur, personnage, imagerie, atmosphere } = contenu;
   useFrame(({ gl, scene, camera, setFrameloop, invalidate }, delta) => {
     lecteur.avancer(delta);
     if (imagerie.avancer(delta, mouvementReduit())) invalidate();
@@ -149,6 +164,7 @@ function Animation({ contenu, onPret }: { contenu: Contenu; onPret: () => void }
       publierRoom(
         lecteur,
         imagerie,
+        atmosphere,
         personnage.clips.map((c) => c.name),
         gl,
         scene,
@@ -222,7 +238,7 @@ export default function Scene() {
             }}
           >
             <Camera salon={contenu.salon} />
-            <Lumieres salon={contenu.salon} />
+            <Lumieres contenu={contenu} pret={pret} />
             <primitive object={contenu.salon.scene} />
             <primitive object={contenu.personnage.support} />
             <Interaction visee={contenu.visee} eclairage={contenu.eclairage} />
@@ -234,6 +250,7 @@ export default function Scene() {
         <>
           <Panneau />
           <Barre scene={SCENE_DEPART} />
+          <Ambiance />
         </>
       )}
       {!pret && <Message>Chargement…</Message>}

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { scriptAmorce } from "./amorce";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,7 +12,11 @@ export const viewport: Viewport = { themeColor: "#9fd3f0" };
 
 export default function RacinePage({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr">
+    // Le script ajoute un attribut `style` avant React : l'écart est voulu.
+    <html lang="fr" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: scriptAmorce() }} />
+      </head>
       <body className="bg-ciel text-encre">{children}</body>
     </html>
   );

@@ -29,55 +29,61 @@ async function couleursPosees(page: Page, pixels: readonly Pixel[]) {
   throw new Error("L'image ne se stabilise pas");
 }
 
-test("survol : chaque zone s'éclaire seule, objets et meuble ensemble", async ({ page }) => {
-  // Assez grand pour voir chaque nœud, même le support de la guitare.
-  await page.setViewportSize({ width: 1280, height: 720 });
-  const { problemes } = await ouvrir(page, "/");
-  await page.evaluate(() => window.__room!.figer(0));
-  await imagesPosees(page);
-  const { zones, pixelsDe } = await relever(page);
-  // Un relevé par nœud : un objet oublié dans l'éclairage ne se cache pas derrière les autres.
-  const releves = zones.flatMap(({ cible, noeuds }) =>
-    noeuds
-      .map((noeud) => ({ cible, noeud, pixels: pixelsDe([noeud], 3, 1) }))
-      .filter(({ pixels }) => pixels.length > 0),
-  );
-  // Les quatre faces imagées sont bien relevées : leur contrôle ci-dessous n'est pas vide.
-  expect(releves.filter((r) => FACES.includes(r.noeud))).toHaveLength(FACES.length);
-  const points = releves.flatMap((r) => r.pixels);
-  await page.mouse.move(3, 3);
-  const repos = await couleursPosees(page, points);
+for (const [ambiance, heure] of [
+  ["jour", "12:00"],
+  ["crepuscule", "19:00"],
+  ["nuit", "23:00"],
+] as const)
+  test(`survol, ${ambiance} : chaque zone s'éclaire seule, objets et meuble ensemble`, async ({ page }) => {
+    // Assez grand pour voir chaque nœud, même le support de la guitare.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const { problemes } = await ouvrir(page, "/", heure);
+    expect(await page.evaluate(() => window.__room!.ambiance.nom)).toBe(ambiance);
+    await page.evaluate(() => window.__room!.figer(0));
+    await imagesPosees(page);
+    const { zones, pixelsDe } = await relever(page);
+    // Un relevé par nœud : un objet oublié dans l'éclairage ne se cache pas derrière les autres.
+    const releves = zones.flatMap(({ cible, noeuds }) =>
+      noeuds
+        .map((noeud) => ({ cible, noeud, pixels: pixelsDe([noeud], 3, 1) }))
+        .filter(({ pixels }) => pixels.length > 0),
+    );
+    // Les quatre faces imagées sont bien relevées : leur contrôle ci-dessous n'est pas vide.
+    expect(releves.filter((r) => FACES.includes(r.noeud))).toHaveLength(FACES.length);
+    const points = releves.flatMap((r) => r.pixels);
+    await page.mouse.move(3, 3);
+    const repos = await couleursPosees(page, points);
 
-  for (const { cible } of zones) {
-    const vise = releves
-      .filter((r) => r.cible === cible && !FACES.includes(r.noeud))
-      .sort((a, b) => b.pixels.length - a.pixels.length)[0]!;
-    await survoler(page, milieu(vise.pixels), cible);
-    const eclaire = await couleursPosees(page, points);
-    let i = 0;
-    for (const r of releves) {
-      const ecarts = r.pixels.map(() => {
-        const [avant, apres] = [repos[i]!, eclaire[i]!];
-        i++;
-        return Math.max(...apres.map((c, k) => Math.abs(c - avant[k]!)));
-      });
-      const tri = ecarts.toSorted((a, b) => a - b);
-      const [min, mediane, max] = [tri[0]!, tri[tri.length >> 1]!, tri.at(-1)!];
-      if (r.cible === cible && !FACES.includes(r.noeud)) {
-        console.log(`${cible} · ${r.noeud} : ${min} / ${mediane} / ${max} (${tri.length} pixels)`);
-        expect(mediane, r.noeud).toBeGreaterThan(15);
-      } else expect(max, `${r.noeud} pendant le survol de ${cible}`).toBe(0);
+    for (const { cible } of zones) {
+      const vise = releves
+        .filter((r) => r.cible === cible && !FACES.includes(r.noeud))
+        .sort((a, b) => b.pixels.length - a.pixels.length)[0]!;
+      await survoler(page, milieu(vise.pixels), cible);
+      const eclaire = await couleursPosees(page, points);
+      let i = 0;
+      for (const r of releves) {
+        const ecarts = r.pixels.map(() => {
+          const [avant, apres] = [repos[i]!, eclaire[i]!];
+          i++;
+          return Math.max(...apres.map((c, k) => Math.abs(c - avant[k]!)));
+        });
+        const tri = ecarts.toSorted((a, b) => a - b);
+        const [min, mediane, max] = [tri[0]!, tri[tri.length >> 1]!, tri.at(-1)!];
+        if (r.cible === cible && !FACES.includes(r.noeud)) {
+          console.log(`${cible} · ${r.noeud} : ${min} / ${mediane} / ${max} (${tri.length} pixels)`);
+          expect(mediane, r.noeud).toBeGreaterThan(15);
+        } else expect(max, `${r.noeud} pendant le survol de ${cible}`).toBe(0);
+      }
+      const plusClair = Math.max(...eclaire.flat());
+      console.log(`${cible} · canal le plus clair : ${plusClair} (au repos ${Math.max(...repos.flat())})`);
+      // Rien n'est brûlé.
+      expect(plusClair).toBeLessThan(245);
     }
-    const plusClair = Math.max(...eclaire.flat());
-    console.log(`${cible} · canal le plus clair : ${plusClair} (au repos ${Math.max(...repos.flat())})`);
-    // Rien n'est brûlé.
-    expect(plusClair).toBeLessThan(245);
-  }
-  await page.mouse.move(3, 3);
-  expect(await couleursPosees(page, points)).toEqual(repos);
-  expect(await page.evaluate(() => window.__room!.memoire.textures)).toBe(36);
-  expect(problemes).toEqual([]);
-});
+    await page.mouse.move(3, 3);
+    expect(await couleursPosees(page, points)).toEqual(repos);
+    expect(await page.evaluate(() => window.__room!.memoire.textures)).toBe(36);
+    expect(problemes).toEqual([]);
+  });
 
 test("décor, barre et sortie de l'écran : rien n'est éclairé", async ({ page }) => {
   const { problemes } = await ouvrir(page, "/");

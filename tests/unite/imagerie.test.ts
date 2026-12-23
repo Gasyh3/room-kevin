@@ -1,5 +1,6 @@
 import { CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Texture } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AMBIANCES } from "@/lib/ambiance";
 import { Eclairage } from "@/lib/eclairage";
 import { HOBBYS, type Titre } from "@/lib/hobbys";
 import { DUREE_JEU, Imagerie } from "@/lib/imagerie";
@@ -171,7 +172,7 @@ describe("survol", () => {
     const { imagerie, pochettes, ecran, parRang } = monter({ echecs: [POCHETTES[2]] });
     const voisin = face("#806040");
     const noeuds = [...pochettes.map((p) => p.face), ecran, voisin];
-    const eclairage = new Eclairage([{ cible: "a", noeuds }]);
+    const eclairage = new Eclairage([{ cible: "a", noeuds }], AMBIANCES.jour.survol);
     const repos = noeuds.map(aspect);
     eclairage.avancer("a", 0, true);
     await imagerie.charger(() => {});

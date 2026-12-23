@@ -1,6 +1,9 @@
 import { type Camera, type Scene, Vector3, type WebGLRenderer } from "three";
+import type { NomAmbiance } from "./ambiance";
+import type { Atmosphere } from "./atmosphere";
 import type { Reserve } from "./cadrage";
 import type { Point } from "./extras";
+import { ambianceVoulue, type Choix, useHorloge } from "./horloge";
 import type { Imagerie } from "./imagerie";
 import type { Lecteur, Mesures } from "./lecteur";
 import { useNavigation } from "./navigation";
@@ -30,6 +33,8 @@ export interface Room {
   readonly memoire: { textures: number; geometries: number };
   /** Images des faces : `pochettes` par rang, `jeu` affiché à la télé. `pretes` : toutes arrivées, ou en échec. */
   readonly images: { pretes: boolean; pochettes: Record<number, string>; jeu: string | null };
+  /** `nom` change dès la demande ; `rideaux` : 0 ouverts, 1 fermés, entre les deux pendant la transition. */
+  readonly ambiance: { choix: Choix; nom: NomAmbiance; enTransition: boolean; rideaux: number };
   /** Relevés une fois, à l'affichage. */
   appels: Compte;
   triangles: Compte;
@@ -63,6 +68,7 @@ function compter(gl: WebGLRenderer, scene: Scene, camera: Camera): Pick<Room, "a
 export function publierRoom(
   lecteur: Lecteur,
   imagerie: Imagerie,
+  atmosphere: Atmosphere,
   clips: string[],
   gl: WebGLRenderer,
   scene: Scene,
@@ -94,6 +100,11 @@ export function publierRoom(
     },
     get images() {
       return { pretes: imagerie.prete, pochettes: { ...imagerie.pochettes }, jeu: imagerie.jeu };
+    },
+    get ambiance() {
+      const horloge = useHorloge.getState();
+      const { enTransition, rideaux } = atmosphere;
+      return { choix: horloge.choix, nom: ambianceVoulue(horloge), enTransition, rideaux };
     },
     ...compter(gl, scene, camera),
     // Image figée : une seule image redessinée, puis la boucle de rendu s'arrête.

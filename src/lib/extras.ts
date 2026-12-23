@@ -37,6 +37,7 @@ export interface ExtrasLumiere {
   puissance: number;
   largeur_m: number;
   hauteur_m: number;
+  portee_m: number;
   led_intensite: Record<string, number>;
 }
 

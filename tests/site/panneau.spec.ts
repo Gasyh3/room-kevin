@@ -91,7 +91,8 @@ test("fauteuil, canapé, mur et ciel : un clic n'ouvre rien", async ({ page }) =
   const { problemes } = await ouvrirFige(page);
   const { pixelsDe, vuA } = await relever(page);
   const mur = pixelsDe(["salon__statique"], 40).find(({ y }) => y < 250)!;
-  const ciel = { x: 20, y: 20 };
+  // Sous le bouton « Ambiance ».
+  const ciel = { x: 20, y: 120 };
   expect(vuA(ciel)).toBeNull();
   for (const { x, y } of [
     milieu(pixelsDe(["salon__fauteuil"])),

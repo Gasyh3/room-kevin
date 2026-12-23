@@ -1,10 +1,8 @@
 import { Color, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from "three";
+import type { Reglages } from "./ambiance";
 
-/** Au survol, chaque couleur est multipliée : veines, dos de livres et ombres gardent leur contraste. */
-const GAIN = 2;
-/** Lueur ajoutée, pour les objets noirs que le gain ne change pas. Elle ne se voit pas sur les clairs. */
+/** Couleur de la lueur ajoutée au survol, pour les objets noirs que le gain ne change pas. */
 const LUEUR = new Color("#fff0dc");
-const FORCE_LUEUR = 0.022;
 
 /** Durée de la transition, en secondes. */
 export const DUREE_ECLAIRAGE = 0.18;
@@ -27,7 +25,10 @@ interface ZoneAEclairer {
 export class Eclairage {
   private readonly zones = new Map<string, { niveau: number; materiaux: Eclaire[] }>();
 
-  constructor(zones: readonly ZoneAEclairer[]) {
+  constructor(
+    zones: readonly ZoneAEclairer[],
+    private force: Reglages["survol"],
+  ) {
     for (const { cible, noeuds } of zones) {
       const copies = new Map<Material, MeshStandardMaterial>();
       const copier = (original: Material) => {
@@ -57,12 +58,25 @@ export class Eclairage {
       if (zone.niveau === but) continue;
       const pas = immediat ? 1 : delta / DUREE_ECLAIRAGE;
       zone.niveau = but > zone.niveau ? Math.min(but, zone.niveau + pas) : Math.max(but, zone.niveau - pas);
-      for (const { materiau, couleur } of zone.materiaux) {
-        materiau.color.copy(couleur).multiplyScalar(1 + (GAIN - 1) * zone.niveau);
-        materiau.emissiveIntensity = FORCE_LUEUR * zone.niveau;
-      }
+      this.appliquer(zone);
       if (zone.niveau !== but) enCours = true;
     }
     return enCours;
+  }
+
+  /**
+   * Force du survol, réglée par ambiance. Le gain garde le contraste des veines, des dos de livres et des ombres ; la
+   * lueur ne se voit que sur les objets sombres.
+   */
+  regler(force: Reglages["survol"]) {
+    this.force = force;
+    for (const zone of this.zones.values()) if (zone.niveau > 0) this.appliquer(zone);
+  }
+
+  private appliquer({ niveau, materiaux }: { niveau: number; materiaux: Eclaire[] }) {
+    for (const { materiau, couleur } of materiaux) {
+      materiau.color.copy(couleur).multiplyScalar(1 + (this.force.gain - 1) * niveau);
+      materiau.emissiveIntensity = this.force.lueur * niveau;
+    }
   }
 }

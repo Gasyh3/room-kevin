@@ -10,6 +10,7 @@ import {
   Vector2,
 } from "three";
 import { describe, expect, it } from "vitest";
+import { AMBIANCES } from "@/lib/ambiance";
 import { DUREE_ECLAIRAGE, Eclairage } from "@/lib/eclairage";
 import { Visee } from "@/lib/visee";
 
@@ -32,10 +33,13 @@ describe("éclairage d'une zone", () => {
     const a2 = boite("a2", atlas, 1, 0);
     const b = boite("b", atlas, 2, 0);
     const dehors = boite("dehors", atlas, 3, 0);
-    const eclairage = new Eclairage([
-      { cible: "a", noeuds: [a1, a2] },
-      { cible: "b", noeuds: [b] },
-    ]);
+    const eclairage = new Eclairage(
+      [
+        { cible: "a", noeuds: [a1, a2] },
+        { cible: "b", noeuds: [b] },
+      ],
+      AMBIANCES.jour.survol,
+    );
     return { atlas, a1, a2, b, dehors, eclairage };
   };
 
@@ -53,6 +57,17 @@ describe("éclairage d'une zone", () => {
     aspect(a1).forEach((v, i) => expect(v).toBeGreaterThan(repos[i]!));
     expect(aspect(b)).toEqual(repos);
     expect(aspect(dehors)).toEqual(repos);
+    eclairage.avancer(null, 0, true);
+    expect(aspect(a1)).toEqual(repos);
+  });
+  it("suit la force de l'ambiance, même pendant un survol, sans toucher aux zones éteintes", () => {
+    const { a1, b, eclairage } = monter();
+    const repos = aspect(a1);
+    eclairage.avancer("a", 0, true);
+    eclairage.regler({ gain: 3, lueur: 0.1 });
+    expect(aspect(a1)[0]).toBeCloseTo(3 * repos[0]!, 6);
+    expect(aspect(a1)[3]).toBeCloseTo(0.1, 6);
+    expect(aspect(b)).toEqual(repos);
     eclairage.avancer(null, 0, true);
     expect(aspect(a1)).toEqual(repos);
   });
