@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lireParametres } from "@/lib/parametres";
+import { estEssai, lireParametres } from "@/lib/parametres";
 import { FACTEUR_MARCHE } from "@/lib/clips";
 import { CLIPS } from "../outils/reference";
 
@@ -35,5 +35,17 @@ describe("paramètres d'adresse", () => {
   it.each(MARCHES)("%s : vitesse=1 redonne la vitesse des extras, une valeur inconnue garde 1,3", (clip) => {
     expect(lire(`?clip=${clip}&vitesse=1`).vitesse).toBe(1);
     expect(lire(`?clip=${clip}&vitesse=vite`).vitesse).toBe(FACTEUR_MARCHE);
+  });
+});
+
+describe("page d'essai", () => {
+  it.each([
+    ["?clip=lire", true],
+    ["?clip=attente&vue=manga", true],
+    ["", false],
+    ["?vue=manga", false],
+    ["?clip=danser", false],
+  ])("« %s » : %s", (recherche, essai) => {
+    expect(estEssai(recherche, ["attente", "lire"])).toBe(essai);
   });
 });

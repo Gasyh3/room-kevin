@@ -23,8 +23,15 @@ export function lireParametres(
   const clip = clipsConnus.includes(demande) ? demande : CLIP_DEFAUT;
   const vitesse = Number(p.get("vitesse") ?? NaN);
   const defaut = marches.includes(clip) ? FACTEUR_MARCHE : 1;
-  return { clip, vitesse: vitesse >= VITESSE.min && vitesse <= VITESSE.max ? vitesse : defaut };
+  return {
+    clip,
+    vitesse: vitesse >= VITESSE.min && vitesse <= VITESSE.max ? vitesse : defaut,
+  };
 }
+
+/** Vrai avec un `?clip=` connu : ce clip tourne en boucle, le personnage ne suit pas les zones. */
+export const estEssai = (recherche: string, clipsConnus: readonly string[]) =>
+  clipsConnus.includes(new URLSearchParams(recherche).get("clip") ?? "");
 
 /** Lit `?vue=` : la cible d'une zone de la scène ; toute autre valeur donne la vue d'ensemble. */
 export function lireVue(recherche: string, cibles: readonly string[]): string {

@@ -1,11 +1,11 @@
-// Lancé par `npm run captures` : images de docs/captures/p05/ (non versionné).
+// Lancé par `npm run captures` : images de docs/captures/p06/ (non versionné).
 import { expect, type Page, test } from "@playwright/test";
 import { imagesPosees } from "../outils/faces";
 import { mesurerSurfaces } from "../outils/lisibilite";
 import { ouvrir } from "../outils/page";
 import { relever } from "../outils/visibles";
 
-const DOSSIER = "docs/captures/p05";
+const DOSSIER = "docs/captures/p06";
 const HEURES = { jour: "12:00", crepuscule: "19:00", nuit: "23:00" };
 const AMBIANCES = Object.keys(HEURES) as (keyof typeof HEURES)[];
 const GRAND = [1920, 1080] as const;
@@ -16,11 +16,16 @@ async function preparer(
   [width, height]: readonly [number, number],
   ambiance: keyof typeof HEURES,
   vue = "ensemble",
+  avant = async () => {},
 ) {
-  await page.setViewportSize({ width, height });
+  // Chargée en petit, agrandie une fois figée : le rendu logiciel d'un salon animé en grand prend tout le processeur.
+  await page.setViewportSize({ width: 480, height: 270 });
   const { problemes } = await ouvrir(page, `/?vue=${vue}`, HEURES[ambiance]);
   await page.evaluate(() => window.__room!.figer(0));
   await imagesPosees(page);
+  await avant();
+  await page.setViewportSize({ width, height });
+  await page.waitForFunction((l) => document.querySelector("canvas")!.width === l, width);
   await page.waitForTimeout(500);
   return problemes;
 }
@@ -41,6 +46,45 @@ for (const ambiance of AMBIANCES)
         expect(problemes).toEqual([]);
       });
     }
+
+/** Instants de la visite, en secondes depuis l'apparition : [zone, instant, panneau ouvert]. */
+const VISITE: Record<string, [string, number, boolean]> = {
+  marche_guitare: ["guitare", 2.5, false],
+  bibliotheque: ["manga", 7.5, false],
+  retour_manga: ["manga", 13, false],
+  arrivee_fauteuil: ["manga", 16.3, false],
+  demi_tour: ["manga", 17, false],
+  saut: ["manga", 18.35, false],
+  assise: ["manga", 19.9, false],
+  lecture: ["manga", 25, false],
+  zone_guitare: ["guitare", 10, true],
+  zone_jeux_video: ["jeux_video", 10, true],
+  zone_musique: ["musique", 10, true],
+  zone_manga_prise: ["manga", 7.5, true],
+  zone_manga_retour: ["manga", 13, true],
+  zone_manga_lecture: ["manga", 25, true],
+};
+for (const ambiance of ["jour", "nuit"] as const)
+  for (const [nom, [zone, instant, panneau]] of Object.entries(VISITE))
+    test(`visite, ${ambiance}_${nom}`, async ({ page }) => {
+      const problemes = await preparer(page, GRAND, ambiance, zone, async () => {
+        await page.evaluate((t) => window.__room!.figer(t), instant);
+        if (panneau) await page.getByRole("button", { name: "Découvrir", exact: true }).click();
+        else await page.keyboard.press("Escape");
+        await page.waitForFunction(() => !window.__room!.enTransition);
+      });
+      await page.screenshot({ path: `${DOSSIER}/visite_${ambiance}_${nom}.png` });
+      if (!panneau) {
+        // Le personnage de près, au double de la taille de l'écran.
+        const [x, y] = await page.evaluate(() => {
+          const { ecran } = window.__room!.mesurer();
+          return [((ecran[0] + 1) / 2) * innerWidth, ((1 - ecran[1]) / 2) * innerHeight] as const;
+        });
+        const clip = { x: x - 210, y: y - 250, width: 420, height: 330 };
+        await page.screenshot({ path: `${DOSSIER}/detail_${ambiance}_${nom}.png`, clip });
+      }
+      expect(problemes).toEqual([]);
+    });
 
 for (const ambiance of ["jour", "nuit"] as const)
   test(`choix ouverts, ${ambiance}`, async ({ page }) => {

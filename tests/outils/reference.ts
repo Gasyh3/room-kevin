@@ -51,9 +51,10 @@ function valeur(piste: AnimationSampler, t: number, rotation: boolean): number[]
 export interface Pose {
   os: Record<string, Triplet>;
   boite: { min: Triplet; max: Triplet };
+  sommets: Vector3[];
 }
 
-/** Os et boîte englobante des maillages visibles, dans le repère du personnage, à l'instant t du clip. */
+/** Os, sommets et boîte englobante des maillages visibles, dans le repère du personnage, à l'instant t du clip. */
 export function poser(doc: Document, clip: string, t: number, mangasVisibles: string[]): Pose {
   const racine = doc.getRoot();
   const animation = racine.listAnimations().find((a) => a.getName() === clip);
@@ -83,7 +84,7 @@ export function poser(doc: Document, clip: string, t: number, mangasVisibles: st
     return m;
   };
 
-  const boite = new Box3();
+  const sommets: Vector3[] = [];
   for (const n of racine.listNodes()) {
     const maillage = n.getMesh();
     if (!maillage || (n.getName().includes("__manga_") && !mangasVisibles.includes(n.getName()))) continue;
@@ -97,7 +98,7 @@ export function poser(doc: Document, clip: string, t: number, mangasVisibles: st
       for (let i = 0; i < positions.getCount(); i++) {
         const v = new Vector3(...(positions.getElement(i, [] as number[]) as Triplet));
         if (!os) {
-          boite.expandByPoint(v.applyMatrix4(matrice(n)));
+          sommets.push(v.applyMatrix4(matrice(n)));
           continue;
         }
         const joints = p.getAttribute("JOINTS_0")!.getElement(i, [] as number[]);
@@ -106,10 +107,11 @@ export function poser(doc: Document, clip: string, t: number, mangasVisibles: st
         joints.forEach((j, k) => {
           if (poids[k]) somme.addScaledVector(v.clone().applyMatrix4(os[j]!), poids[k]!);
         });
-        boite.expandByPoint(somme);
+        sommets.push(somme);
       }
     }
   }
+  const boite = new Box3().setFromPoints(sommets);
   const position = (nom: string) =>
     new Vector3().setFromMatrixPosition(matrice(noeudGlb(doc, nom))).toArray() as Triplet;
   return {
@@ -117,6 +119,7 @@ export function poser(doc: Document, clip: string, t: number, mangasVisibles: st
       ["os_main_R", "os_tete", "os_pied_L", "os_pied_R"].map((nom) => [nom, position(nom)]),
     ),
     boite: { min: boite.min.toArray() as Triplet, max: boite.max.toArray() as Triplet },
+    sommets,
   };
 }
 

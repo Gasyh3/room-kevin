@@ -43,6 +43,12 @@ Puis ouvrir http://localhost:3010. Pour la version construite : `npm run build`,
   l'ordre de la liste. Réglages : `DUREE_JEU` dans `src/lib/imagerie.ts`.
 - **Panneau** : à droite à partir de 768 px de large, en bas en dessous. Son contenu vient de `src/lib/hobbys.ts`.
 - **Clips** : `attente`, `marche`, `marche_manga`, `prendre_manga`, `asseoir`, `lire`, `se_lever`.
+- **Personnage** : il va à chaque zone choisie, par un clic, la barre, les flèches ou `?vue=`. Zone manga : il prend un tome à la
+  bibliothèque et va le lire au fauteuil. Les autres zones : il s'arrête à côté et attend. Le dernier choix gagne ; la vue
+  d'ensemble ne l'interrompt pas. Où il s'arrête pour chaque zone : `POINT_PAR_ZONE` dans `src/lib/visite.ts`. Avec `?clip=`, il
+  reste sur son animation.
+- **Caméra dans la vue Manga** : elle montre la bibliothèque, puis suit le personnage dès qu'il part lire. Souplesse du suivi :
+  `RAIDEUR` dans `src/lib/trajet.ts`.
 - **Marche** : 1,3 fois la vitesse du modèle par défaut, réglée par `FACTEUR_MARCHE` dans `src/lib/clips.ts`.
 
 ## Changer le contenu des panneaux
@@ -67,7 +73,7 @@ La mise en page des fiches est dans `src/lib/contenus.tsx`.
 | `npm run typecheck`    | TypeScript strict                                         |
 | `npm run lint`         | ESLint                                                    |
 | `npm run format:check` | Prettier (`npm run format` pour corriger)                 |
-| `npm run captures`     | images dans `docs/captures/p05/` (non versionné)          |
+| `npm run captures`     | images dans `docs/captures/p06/` (non versionné)          |
 
 Les tests ouvrent le site à midi, sauf demande contraire : troisième argument de `ouvrir()`, dans `tests/outils/page.ts`.
 

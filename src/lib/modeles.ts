@@ -24,6 +24,7 @@ import {
   type ExtrasPersonnage,
   type ExtrasZone,
   lireExtras,
+  type Point,
 } from "./extras";
 import { limiterPortee } from "./portee";
 import type { SceneDisponible } from "./scenes";
@@ -40,6 +41,8 @@ export interface Salon {
   scene: Object3D;
   /** Zones de clic (`cliquable`), dans l'ordre de la navigation. */
   zones: ZoneSalon[];
+  /** Points de passage du personnage. */
+  points: { name: string; userData: Record<string, unknown>; position: Point }[];
   /** Lumières décrites par les nœuds `salon__lumiere_*`. Leur force suit l'ambiance. */
   lumieres: Group;
   /** Ce que l'ambiance change : LED et rideaux. */
@@ -125,6 +128,7 @@ function preparerSalon(scene: Object3D, nom: SceneDisponible): Salon {
   let ecran: Mesh | undefined;
   const leds: Led[] = [];
   const portees = new Set<number>();
+  const points: Salon["points"] = [];
   let rideaux: Decor["rideaux"];
   scene.traverse((o) => {
     if (o.userData.cliquable) {
@@ -137,6 +141,12 @@ function preparerSalon(scene: Object3D, nom: SceneDisponible): Salon {
       leds.push(led);
       portees.add(portee);
     }
+    if (o.userData.wp)
+      points.push({
+        name: o.name,
+        userData: o.userData,
+        position: o.getWorldPosition(new Vector3()).toArray(),
+      });
     if (o.userData.pochette)
       pochettes.push({ rang: lireExtras<{ rang: number }>(o, ["rang"]).rang, face: o as Mesh });
     if (o.userData.ecran) ecran = o as Mesh;
@@ -186,6 +196,7 @@ function preparerSalon(scene: Object3D, nom: SceneDisponible): Salon {
   return {
     scene,
     zones: ordonner(zones),
+    points,
     lumieres,
     decor: { leds, rideaux, boite, cible },
     pochettes,
@@ -196,7 +207,12 @@ function preparerSalon(scene: Object3D, nom: SceneDisponible): Salon {
 
 function preparerPersonnage(scene: Object3D, clips: AnimationClip[]): Personnage {
   const racine = noeud(scene, "personnage__racine");
-  const extras = lireExtras<ExtrasPersonnage>(racine, ["animations", "approche_fauteuil"]);
+  const extras = lireExtras<ExtrasPersonnage>(racine, [
+    "animations",
+    "approche_fauteuil",
+    "fondu_marche_s",
+    "marche_tenue_s",
+  ]);
   for (const m of maillages(scene)) {
     m.castShadow = true;
     m.receiveShadow = true;

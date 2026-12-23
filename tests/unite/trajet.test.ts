@@ -50,4 +50,44 @@ describe("trajet de la caméra", () => {
     expect(t.fini).toBe(true);
     proche(t.cadre, C);
   });
+  it("suivi : part et s'arrête en douceur, sans dépasser, au même endroit quel que soit le nombre d'images", () => {
+    const finales = [10, 60, 240].map((ips) => {
+      const t = new Trajet(A);
+      let avant = 0;
+      for (let i = 0; i < ips; i++) {
+        t.suivre(B, 1 / ips);
+        const x = t.cadre.centre[0];
+        expect(x).toBeGreaterThan(avant);
+        expect(x).toBeLessThan(3);
+        avant = x;
+      }
+      return avant;
+    });
+    expect(finales[0]).toBeCloseTo(finales[2]!, 9);
+    const t = new Trajet(A);
+    t.suivre(B, 1e-3);
+    expect(t.cadre.centre[0] / 1e-3).toBeLessThan(0.05);
+    for (let i = 0; i < 300; i++) t.suivre(B, 1 / 60);
+    t.cadre.centre.forEach((x, i) => expect(x).toBeCloseTo(B.centre[i]!, 5));
+  });
+  it("suivi d'un cadre immobile déjà atteint : rien ne bouge", () => {
+    const t = new Trajet(A);
+    for (const delta of [0, 0.016, 3]) t.suivre(A, delta);
+    expect(t.cadre).toEqual(new Trajet(A).cadre);
+  });
+  it("changer de vue pendant un suivi : garde la vitesse du moment", () => {
+    const pas = 1e-5;
+    const t = new Trajet(A);
+    for (let i = 0; i < 20; i++) t.suivre(B, 1 / 60);
+    const x0 = t.cadre.centre[0];
+    t.suivre(B, pas);
+    const x1 = t.cadre.centre[0];
+    t.aller(C);
+    t.avancer(pas);
+    const [avant, apres] = [(x1 - x0) / pas, (t.cadre.centre[0] - x1) / pas];
+    expect(avant).toBeGreaterThan(1);
+    expect(Math.abs(apres - avant)).toBeLessThan(0.01);
+    t.avancer(DUREE_TRAJET);
+    proche(t.cadre, C);
+  });
 });

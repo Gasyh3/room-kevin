@@ -54,4 +54,23 @@ describe("ouverture et fermeture du panneau", () => {
     expect(nav().ouvertures).toBe(ouvertures + 1);
     expect(nav().enTransition).toBe(false);
   });
+
+  it("dernière zone demandée : suit clics, flèches et ?vue=, et reste la même dans la vue d'ensemble", () => {
+    const { ouvrir, decouvrir, avancer, echapper, aller } = useNavigation.getState();
+    const visite = () => useNavigation.getState().visite;
+    ouvrir(["guitare", "manga"], "ensemble");
+    expect(visite()).toBeNull();
+    decouvrir("manga");
+    expect(visite()).toBe("manga");
+    echapper();
+    echapper();
+    expect(useNavigation.getState().vue).toBe("ensemble");
+    expect(visite()).toBe("manga");
+    avancer(1);
+    expect(visite()).toBe("guitare");
+    aller("ensemble");
+    expect(visite()).toBe("guitare");
+    ouvrir(["guitare", "manga"], "manga");
+    expect(visite()).toBe("manga");
+  });
 });

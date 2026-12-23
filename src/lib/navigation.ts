@@ -7,6 +7,8 @@ interface Navigation {
   cibles: string[];
   /** `ensemble` ou la cible d'une zone. Change dès la demande, avant la fin du mouvement. */
   vue: string;
+  /** Dernière zone demandée ; la vue d'ensemble ne la change pas : le personnage continue ce qu'il fait. */
+  visite: string | null;
   /** Vrai jusqu'à ce que la caméra soit arrivée sur `vue`. */
   enTransition: boolean;
   /** Zone éclairée sous le pointeur. */
@@ -37,15 +39,26 @@ interface Navigation {
 export const useNavigation = create<Navigation>()((set, get) => ({
   cibles: [],
   vue: ENSEMBLE,
+  visite: null,
   enTransition: false,
   survol: null,
   panneau: false,
   ouvertures: 0,
   barre: 0,
   reserve: { droite: 0, bas: 0 },
-  ouvrir: (cibles, vue) => set({ cibles, vue, enTransition: false, survol: null, panneau: false }),
+  ouvrir: (cibles, vue) =>
+    set({
+      cibles,
+      vue,
+      visite: vue === ENSEMBLE ? null : vue,
+      enTransition: false,
+      survol: null,
+      panneau: false,
+    }),
   aller: (vue) => {
-    if (vue !== get().vue) set({ vue, enTransition: true, panneau: get().panneau && vue !== ENSEMBLE });
+    if (vue === get().vue) return;
+    const [zone, visite] = [vue !== ENSEMBLE, get().visite];
+    set({ vue, visite: zone ? vue : visite, enTransition: true, panneau: get().panneau && zone });
   },
   avancer: (sens) => get().aller(voisine(get().cibles, get().vue, sens)),
   decouvrir: (cible) => {
@@ -53,6 +66,7 @@ export const useNavigation = create<Navigation>()((set, get) => ({
     if (!cibles.includes(cible)) return;
     set({
       vue: cible,
+      visite: cible,
       panneau: true,
       ouvertures: ouvertures + 1,
       enTransition: enTransition || vue !== cible || !panneau,

@@ -14,7 +14,7 @@ import { Lecteur } from "@/lib/lecteur";
 import { chargerModeles, type Personnage, type Salon } from "@/lib/modeles";
 import { mouvementReduit } from "@/lib/mouvement";
 import { useNavigation } from "@/lib/navigation";
-import { lireParametres, lireVue } from "@/lib/parametres";
+import { estEssai, lireParametres, lireVue } from "@/lib/parametres";
 import { publierRoom } from "@/lib/room";
 import { SCENE_DEPART } from "@/lib/scenes";
 import { Trajet } from "@/lib/trajet";
@@ -45,7 +45,13 @@ async function preparer(): Promise<Contenu> {
   const { salon, personnage } = await chargerModeles(SCENE_DEPART);
   const noms = personnage.clips.map((c) => c.name);
   const marches = noms.filter((n) => personnage.extras.animations[n]?.vitesse_m_s !== undefined);
-  const lecteur = new Lecteur(personnage, salon, lireParametres(window.location.search, noms, marches));
+  const { search } = window.location;
+  const lecteur = new Lecteur(
+    personnage,
+    salon,
+    lireParametres(search, noms, marches),
+    estEssai(search, noms),
+  );
   const atmosphere = new Atmosphere(salon.decor, ambianceVoulue(useHorloge.getState()));
   return {
     salon,
@@ -58,8 +64,11 @@ async function preparer(): Promise<Contenu> {
   };
 }
 
-/** Caméra orthographique, d'azimut et d'élévation fixes : seuls changent le point visé et la hauteur visible. */
-function Camera({ salon }: { salon: Salon }) {
+/**
+ * Caméra orthographique, d'azimut et d'élévation fixes : seuls changent le point visé et la hauteur visible. Dans la
+ * vue Manga, elle suit le personnage dès qu'il quitte la bibliothèque avec son tome.
+ */
+function Camera({ salon, lecteur }: { salon: Salon; lecteur: Lecteur }) {
   const camera = useRef<CameraOrtho>(null);
   const trajet = useRef<Trajet>(null);
   const invalidate = useThree((s) => s.invalidate);
@@ -89,12 +98,17 @@ function Camera({ salon }: { salon: Salon }) {
     [salon, height],
   );
 
-  useLayoutEffect(() => {
+  /** Ce que la caméra doit montrer maintenant. */
+  const viser = useCallback((): Cadre => {
     const { cible, vers, orthoHauteur } = salon.camera;
-    const zone = salon.zones.find((z) => z.cible === vue);
-    const cadre = zone
-      ? cadrerBoite(zone.boite, vers.toArray(), { largeur: width, hauteur: height, barre, panneau })
+    const boite = lecteur.suivi(vue) ?? salon.zones.find((z) => z.cible === vue)?.boite;
+    return boite
+      ? cadrerBoite(boite, vers.toArray(), { largeur: width, hauteur: height, barre, panneau })
       : { centre: cible.position.toArray(), hauteur: hauteurVisible(orthoHauteur, width, height) };
+  }, [salon, lecteur, vue, barre, panneau, width, height]);
+
+  useLayoutEffect(() => {
+    const cadre = viser();
     trajet.current ??= new Trajet(cadre);
     const ouvert = panneau !== undefined;
     const demande = vue !== cadree.current.vue || ouvert !== cadree.current.ouvert;
@@ -103,13 +117,17 @@ function Camera({ salon }: { salon: Salon }) {
     cadree.current = { vue, ouvert };
     appliquer(trajet.current.cadre);
     invalidate();
-  }, [salon, vue, barre, panneau, width, height, appliquer, invalidate]);
+  }, [vue, panneau, viser, appliquer, invalidate]);
 
   useFrame((_, delta) => {
-    if (!trajet.current || !useNavigation.getState().enTransition) return;
-    trajet.current.avancer(delta);
+    if (!trajet.current) return;
+    const { enTransition, arriver } = useNavigation.getState();
+    if (mouvementReduit() || (!enTransition && lecteur.estFige)) trajet.current.poser(viser());
+    else if (enTransition) trajet.current.avancer(delta);
+    else trajet.current.suivre(viser(), delta);
     appliquer(trajet.current.cadre);
-    if (trajet.current.fini) useNavigation.getState().arriver();
+    if (!enTransition) return;
+    if (trajet.current.fini) arriver();
     else invalidate();
   });
 
@@ -152,11 +170,16 @@ function Lumieres({ contenu, pret }: { contenu: Contenu; pret: boolean }) {
   );
 }
 
+/** La deuxième image retire « Chargement… » ; la troisième compte encore son temps de calcul. */
+const IMAGES_DE_CHARGEMENT = 3;
+
 function Animation({ contenu, onPret }: { contenu: Contenu; onPret: () => void }) {
   const images = useRef(0);
   const { lecteur, personnage, imagerie, atmosphere } = contenu;
   useFrame(({ gl, scene, camera, setFrameloop, invalidate }, delta) => {
-    lecteur.avancer(delta);
+    // Les premières images comptent le temps du chargement : le personnage ne part qu'une fois le salon affiché.
+    const partir = images.current > IMAGES_DE_CHARGEMENT;
+    lecteur.avancer(partir ? delta : 0, useNavigation.getState().visite, mouvementReduit());
     if (imagerie.avancer(delta, mouvementReduit())) invalidate();
     // Première image entièrement dessinée : on relève les compteurs, puis on retire « Chargement… ».
     images.current += 1;
@@ -237,12 +260,13 @@ export default function Scene() {
               outputColorSpace: SRGBColorSpace,
             }}
           >
-            <Camera salon={contenu.salon} />
+            {/* Avant la caméra : elle suit la place qu'il a dans cette image. */}
+            <Animation contenu={contenu} onPret={() => setPret(true)} />
+            <Camera salon={contenu.salon} lecteur={contenu.lecteur} />
             <Lumieres contenu={contenu} pret={pret} />
             <primitive object={contenu.salon.scene} />
             <primitive object={contenu.personnage.support} />
             <Interaction visee={contenu.visee} eclairage={contenu.eclairage} />
-            <Animation contenu={contenu} onPret={() => setPret(true)} />
           </Canvas>
         </div>
       )}

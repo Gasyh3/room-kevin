@@ -6,6 +6,7 @@ import type { Point } from "./extras";
 import { ambianceVoulue, type Choix, useHorloge } from "./horloge";
 import type { Imagerie } from "./imagerie";
 import type { Lecteur, Mesures } from "./lecteur";
+import { mouvementReduit } from "./mouvement";
 import { useNavigation } from "./navigation";
 
 interface Compte {
@@ -23,7 +24,7 @@ export interface Room {
   readonly vue: string;
   /** Vues possibles, dans l'ordre de la navigation, sans l'ensemble. */
   readonly cibles: string[];
-  /** Vrai pendant le mouvement de la caméra ; faux une fois arrivée sur `vue`. */
+  /** Vrai pendant un changement de vue ; faux une fois arrivée, même si la caméra suit ensuite le personnage. */
   readonly enTransition: boolean;
   /** Zone éclairée sous le pointeur, ou `null`. */
   readonly survol: string | null;
@@ -35,11 +36,16 @@ export interface Room {
   readonly images: { pretes: boolean; pochettes: Record<number, string>; jeu: string | null };
   /** `nom` change dès la demande ; `rideaux` : 0 ouverts, 1 fermés, entre les deux pendant la transition. */
   readonly ambiance: { choix: Choix; nom: NomAmbiance; enTransition: boolean; rideaux: number };
+  /** Le personnage : dernière zone demandée, geste en cours, image du clip ; `arrive` : à sa place, geste fini. */
+  readonly personnage: Lecteur["visite"];
   /** Relevés une fois, à l'affichage. */
   appels: Compte;
   triangles: Compte;
+  /** Arrête tout. Le personnage est montré `temps` secondes après son départ de l'apparition ; `null` relance. */
   figer: (temps: number | null) => void;
   mesurer: () => Mesures;
+  /** Appels de dessin et triangles de la scène telle qu'elle est maintenant. */
+  compter: () => Pick<Room, "appels" | "triangles">;
   /** Place d'un point de la scène à l'écran, de −1 à 1. */
   projeter: (point: Point) => Point;
 }
@@ -77,7 +83,8 @@ export function publierRoom(
 ) {
   window.__room = {
     pret: true,
-    ...lecteur.parametres,
+    clip: lecteur.parametres.clip,
+    vitesse: lecteur.parametres.vitesse,
     clips,
     get vue() {
       return useNavigation.getState().vue;
@@ -106,14 +113,18 @@ export function publierRoom(
       const { enTransition, rideaux } = atmosphere;
       return { choix: horloge.choix, nom: ambianceVoulue(horloge), enTransition, rideaux };
     },
+    get personnage() {
+      return lecteur.visite;
+    },
     ...compter(gl, scene, camera),
     // Image figée : une seule image redessinée, puis la boucle de rendu s'arrête.
     figer(temps) {
-      lecteur.figer(temps);
+      lecteur.figer(temps, useNavigation.getState().visite, mouvementReduit());
       imagerie.figee = temps !== null;
       boucler(temps === null);
     },
     mesurer: () => lecteur.mesurer(camera),
+    compter: () => compter(gl, scene, camera),
     projeter: (point) => new Vector3(...point).project(camera).toArray(),
   };
 }

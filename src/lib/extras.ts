@@ -14,7 +14,19 @@ export interface ExtrasAnimation {
 }
 
 export interface ExtrasPersonnage {
-  approche_fauteuil: { position: Point; rotation_y_deg: number };
+  approche_fauteuil: {
+    position: Point;
+    rotation_y_deg: number;
+    /** Point de passage d'où l'on vient. */
+    depuis: string;
+    demi_tour: "gauche" | "droite";
+    /** Instant du cycle où la marche s'arrête, en secondes. */
+    arret_marche_s: number;
+  };
+  /** Fondu entre la marche et une autre pose, en secondes. */
+  fondu_marche_s: number;
+  /** Instants du cycle où la marche peut être tenue pour un fondu. */
+  marche_tenue_s: readonly number[];
   animations: Record<string, ExtrasAnimation>;
 }
 

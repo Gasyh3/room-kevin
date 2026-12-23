@@ -1,8 +1,31 @@
-import { AnimationMixer, Box3, type Camera, MathUtils, type Mesh, type Object3D, Vector3 } from "three";
+import {
+  type AnimationAction,
+  AnimationMixer,
+  Box3,
+  type Camera,
+  MathUtils,
+  Matrix4,
+  type Mesh,
+  type Object3D,
+  Vector3,
+} from "three";
+import type { Boite } from "./cadrage";
 import { allerRetour, mangaVisible, tempsDansClip } from "./clips";
 import { type ExtrasAnimation, lireExtras, type Point } from "./extras";
 import { noeud, type Personnage, type Salon } from "./modeles";
 import type { Parametres } from "./parametres";
+import {
+  avancer,
+  ecartLecture,
+  estArrive,
+  type Etat,
+  etatInitial,
+  lireMonde,
+  type Monde,
+  type Pose,
+  poseDe,
+  poserEn,
+} from "./visite";
 
 const APPARITION = "salon__wp_apparition";
 const BIBLIOTHEQUE = "salon__wp_bibliotheque";
@@ -18,45 +41,99 @@ export interface Mesures {
   ecran: Point;
 }
 
-/** Joue un clip en boucle : pose, place dans le salon et mangas, tous déduits du même temps écoulé. */
+/** Au-delà, une image a été retardée (onglet caché, chargement) : la visite reprend sans sauter. En secondes. */
+export const IMAGE_MAX = 0.5;
+
+/**
+ * Pose le personnage à chaque image. En visite, la machine à états de `visite.ts` décide de tout. Avec `?clip=` (page
+ * d'essai), un seul clip tourne en boucle : pose, place et mangas viennent du même temps écoulé.
+ */
 export class Lecteur {
   private readonly anim: ExtrasAnimation;
   private readonly mixer: AnimationMixer;
-  private readonly action;
+  private readonly actions: Map<string, AnimationAction>;
   private readonly mangas: Object3D[];
   private readonly cadence: number;
+  private readonly monde: Monde;
+  private etat: Etat;
   private ecoule = 0;
   private fige = false;
+  /** Le fauteuil, et lui debout devant : tout ce que la caméra garde à l'image pendant la lecture. */
+  private readonly lecture: Box3;
 
   constructor(
     private readonly personnage: Personnage,
     private readonly salon: Salon,
     readonly parametres: Parametres,
+    private readonly essai: boolean,
   ) {
     const { clip: nom, vitesse } = parametres;
-    const anim = personnage.extras.animations[nom];
-    const clip = personnage.clips.find((c) => c.name === nom);
-    if (!anim || !clip) throw new Error(`Clip absent du personnage : ${nom}`);
+    const { animations } = personnage.extras;
+    const anim = animations[nom];
+    if (!anim) throw new Error(`Clip absent du personnage : ${nom}`);
     this.anim = anim;
     this.cadence = anim.vitesse_m_s === undefined ? 1 : vitesse;
-    const noms = Object.values(personnage.extras.animations).flatMap((a) => Object.keys(a.manga ?? {}));
+    const noms = Object.values(animations).flatMap((a) => Object.keys(a.manga ?? {}));
     this.mangas = [...new Set(noms)].map((n) => noeud(personnage.support, n));
     this.mixer = new AnimationMixer(personnage.support);
-    this.action = this.mixer.clipAction(clip).play();
+    this.actions = new Map(
+      Object.keys(animations).map((n) => {
+        const clip = personnage.clips.find((c) => c.name === n);
+        if (!clip) throw new Error(`Clip absent du personnage : ${n}`);
+        return [n, this.mixer.clipAction(clip).setEffectiveWeight(0).play()];
+      }),
+    );
+    const milieux = salon.zones.map(({ cible, volume }) => ({
+      cible,
+      milieu: new Box3().setFromObject(volume).getCenter(new Vector3()).toArray(),
+    }));
+    // Aucun regard dans les extras d'apparition : il se tourne vers la caméra. L'azimut se mesure depuis +z vers +x,
+    // comme la rotation autour de +y.
+    const { x, z } = salon.camera.vers;
+    this.monde = lireMonde(salon.points, milieux, personnage.extras, Math.atan2(x, z));
+    this.etat = etatInitial(this.monde);
     this.appliquer();
+    this.lecture = this.boiteLecture();
   }
 
-  avancer(delta: number) {
+  get estFige(): boolean {
+    return this.fige;
+  }
+
+  /** Ce que la caméra suit dans cette vue : le personnage, une fois le tome en main. `null` : elle montre la zone. */
+  suivi(vue: string): Boite | null {
+    const ecart = this.essai || vue !== this.etat.zone ? null : ecartLecture(this.etat, this.monde);
+    if (!ecart) return null;
+    const { min, max } = this.lecture.clone().translate(new Vector3(ecart[0], 0, ecart[1]));
+    return { min: min.toArray(), max: max.toArray() };
+  }
+
+  /** `zone` : dernière zone demandée. `immediat` (mouvement réduit) : posé à sa place finale, sans marche. */
+  avancer(delta: number, zone: string | null, immediat: boolean) {
     if (this.fige) return;
     this.ecoule += delta * this.cadence;
+    if (immediat) this.etat = poserEn(this.etat, zone, this.monde);
+    this.etat = avancer(this.etat, zone, Math.min(delta, IMAGE_MAX), this.monde);
     this.appliquer();
   }
 
-  /** Arrête le clip à cet instant (captures et tests) ; `null` le relance. */
-  figer(temps: number | null) {
+  /**
+   * Arrête le personnage à cet instant (captures et tests) ; `null` le relance. En visite : l'instant compté depuis
+   * l'apparition, comme si `zone` venait d'être choisie.
+   */
+  figer(temps: number | null, zone: string | null, immediat: boolean) {
     this.fige = temps !== null;
-    if (temps !== null) this.ecoule = temps;
+    if (temps === null) return;
+    this.ecoule = temps;
+    const depart = etatInitial(this.monde);
+    this.etat = avancer(immediat ? poserEn(depart, zone, this.monde) : depart, zone, temps, this.monde);
     this.appliquer();
+  }
+
+  /** Ce que fait le personnage, pour les tests. */
+  get visite() {
+    const { zone, geste, image } = this.etat;
+    return { zone, geste: geste.type, ...image, arrive: estArrive(this.etat, this.monde) };
   }
 
   arreter() {
@@ -64,14 +141,28 @@ export class Lecteur {
   }
 
   private appliquer() {
-    const { duree_s, manga } = this.anim;
-    const temps = tempsDansClip(this.ecoule, duree_s);
-    this.action.time = temps;
+    const { position, rotationY, images, mangas } = this.essai
+      ? this.poseEssai()
+      : poseDe(this.etat, this.monde);
+    for (const [nom, action] of this.actions) {
+      const image = images.find((i) => i.clip === nom);
+      action.setEffectiveWeight(image?.poids ?? 0);
+      if (image) action.time = image.temps;
+    }
     this.mixer.update(0);
-    for (const m of this.mangas) m.visible = mangaVisible(manga?.[m.name], temps, duree_s);
-    const { position, rotationY } = this.place();
+    for (const m of this.mangas) m.visible = mangas.includes(m.name);
     this.personnage.support.position.set(...position);
     this.personnage.support.rotation.y = rotationY;
+  }
+
+  private poseEssai(): Pose {
+    const { duree_s, manga = {} } = this.anim;
+    const temps = tempsDansClip(this.ecoule, duree_s);
+    return {
+      ...this.place(),
+      images: [{ clip: this.parametres.clip, temps, poids: 1 }],
+      mangas: Object.keys(manga).filter((nom) => mangaVisible(manga[nom], temps, duree_s)),
+    };
   }
 
   private place(): { position: Point; rotationY: number } {
@@ -86,23 +177,31 @@ export class Lecteur {
       const e = lireExtras<{ rotation_y_deg: number }>(noeud(this.salon.scene, lieu), ["rotation_y_deg"]);
       return { position: this.point(lieu), rotationY: MathUtils.degToRad(e.rotation_y_deg) };
     }
-    // `salon__wp_apparition` n'impose aucun regard : le personnage se tourne vers la caméra. L'azimut se mesure
-    // depuis +z vers +x, comme la rotation autour de +y.
-    const { x, z } = this.salon.camera.vers;
-    return { position: this.point(APPARITION), rotationY: Math.atan2(x, z) };
+    return { position: this.point(APPARITION), rotationY: this.monde.capDepart };
   }
 
   private point(nom: string): Point {
     return noeud(this.salon.scene, nom).getWorldPosition(new Vector3()).toArray();
   }
 
-  mesurer(camera: Camera): Mesures {
+  private boiteLecture(): Box3 {
+    const { depuis, position, rotation_y_deg } = this.personnage.extras.approche_fauteuil;
+    const { assise } = lireExtras<{ assise: { meuble: string } }>(noeud(this.salon.scene, depuis), [
+      "assise",
+    ]);
+    const [scene] = depuis.split("__");
+    const devant = new Matrix4()
+      .makeRotationY(MathUtils.degToRad(rotation_y_deg))
+      .setPosition(new Vector3(...position));
+    return new Box3()
+      .setFromObject(noeud(this.salon.scene, `${scene}__${assise.meuble}`))
+      .union(this.boiteCorps().applyMatrix4(devant));
+  }
+
+  /** Boîte du corps tel qu'il est posé, dans le repère du personnage. */
+  private boiteCorps(): Box3 {
     const { support } = this.personnage;
     support.updateMatrixWorld(true);
-    const os = OS_MESURES.map((n) => [
-      n,
-      support.worldToLocal(noeud(support, n).getWorldPosition(new Vector3())).toArray(),
-    ]);
     const boite = new Box3();
     const sommet = new Vector3();
     support.traverseVisible((o) => {
@@ -114,6 +213,17 @@ export class Lecteur {
         boite.expandByPoint(support.worldToLocal(sommet));
       }
     });
+    return boite;
+  }
+
+  mesurer(camera: Camera): Mesures {
+    const { support } = this.personnage;
+    support.updateMatrixWorld(true);
+    const os = OS_MESURES.map((n) => [
+      n,
+      support.worldToLocal(noeud(support, n).getWorldPosition(new Vector3())).toArray(),
+    ]);
+    const boite = this.boiteCorps();
     return {
       racine: {
         position: support.position.toArray(),
