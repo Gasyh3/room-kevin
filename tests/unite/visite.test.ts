@@ -400,4 +400,11 @@ describe("mouvement réduit", () => {
     expect(poserEn(etat, "manga", monde)).toEqual(etat);
     expect(poserEn(etatInitial(monde), null, monde)).toEqual(etatInitial(monde));
   });
+
+  it.each(ZONES)("%s : temps arrêté, la boucle garde la même image", (zone) => {
+    const pose = poserEn(etatInitial(monde), zone, monde);
+    let etat = pose;
+    for (let i = 0; i < 100; i++) etat = avancer(poserEn(etat, zone, monde), zone, 0, monde);
+    expect(etat).toEqual(pose);
+  });
 });

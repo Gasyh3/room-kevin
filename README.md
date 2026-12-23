@@ -30,6 +30,8 @@ Puis ouvrir http://localhost:3010. Pour la version construite : `npm run build`,
 | Échap                               | ferme le panneau, sinon vue d'ensemble |
 | « Vue d'ensemble »                  | retour à tout le salon                 |
 | « Ambiance »                        | Auto, Jour, Crépuscule ou Nuit         |
+| « Télé »                            | met les jeux de la télé en pause       |
+| « Version texte », `/?texte`        | tous les hobbys, sans 3D ni image      |
 | `/?vue=<cible>`                     | ouvre directement une vue              |
 | `/?clip=<nom>`                      | joue une animation (page d'essai)      |
 | `/?clip=marche&vitesse=<0.5 à 2>`   | règle la marche (avec un point, 1.5)   |
@@ -41,7 +43,15 @@ Puis ouvrir http://localhost:3010. Pour la version construite : `npm run build`,
 - **Survol** : la zone sous la souris s'éclaire. Réglages : `survol` de chaque ambiance, dans `src/lib/ambiance.ts`.
 - **Images dans le salon** : les trois pochettes et les jeux de la télé (5 s chacun) viennent aussi de `hobbys.ts`, dans
   l'ordre de la liste. Réglages : `DUREE_JEU` dans `src/lib/imagerie.ts`.
-- **Panneau** : à droite à partir de 768 px de large, en bas en dessous. Son contenu vient de `src/lib/hobbys.ts`.
+- **Panneau** : à droite à partir de 768 px de large ou sur un téléphone couché, sinon en bas. Son contenu vient de `src/lib/hobbys.ts`.
+- **Version texte** : elle reprend `src/lib/hobbys.ts`, dans l'ordre des zones de `src/lib/vues.ts`. Elle s'affiche aussi sans
+  JavaScript, sans WebGL 2, ou si la 3D échoue. Mise en page : `src/components/VersionTexte.tsx`.
+- **Petits écrans** : debout, ou couché sous 500 px de haut, la vue d'ensemble se serre sur le salon, et la vue Manga montre aussi
+  le départ du personnage. Réglages : `MARGE_SERREE` et `HAUTEUR_COUCHE` dans `src/lib/cadrage.ts`.
+- **Ombres** : 3072 sur ordinateur et tablette, 2048 sur téléphone (`OMBRES` dans `src/lib/ambiance.ts`).
+- **Mouvement réduit** (réglage du système) : tout se pose sans mouvement, le personnage et la télé ne bougent plus, et le bouton
+  « Télé » disparaît.
+- **Lecteurs d'écran** : une phrase annonce l'arrivée du personnage. Elles sont dans `src/components/Annonce.tsx`.
 - **Clips** : `attente`, `marche`, `marche_manga`, `prendre_manga`, `asseoir`, `lire`, `se_lever`.
 - **Personnage** : il va à chaque zone choisie, par un clic, la barre, les flèches ou `?vue=`. Zone manga : il prend un tome à la
   bibliothèque et va le lire au fauteuil. Les autres zones : il s'arrête à côté et attend. Le dernier choix gagne ; la vue
@@ -73,7 +83,7 @@ La mise en page des fiches est dans `src/lib/contenus.tsx`.
 | `npm run typecheck`    | TypeScript strict                                         |
 | `npm run lint`         | ESLint                                                    |
 | `npm run format:check` | Prettier (`npm run format` pour corriger)                 |
-| `npm run captures`     | images dans `docs/captures/p06/` (non versionné)          |
+| `npm run captures`     | images dans `docs/captures/p07/` (non versionné)          |
 
 Les tests ouvrent le site à midi, sauf demande contraire : troisième argument de `ouvrir()`, dans `tests/outils/page.ts`.
 

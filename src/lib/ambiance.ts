@@ -85,6 +85,8 @@ export const BROUILLARD = { pres: 20, loin: 34 } as const;
  */
 export const OMBRES = {
   taille: 3072,
+  /** 16,8 Mo : son écran, petit et dense, cache mieux le grain. */
+  tailleTelephone: 2048,
   biais: -0.0003,
   biaisNormale: 0.015,
   rayon: 1.5,

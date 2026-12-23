@@ -74,3 +74,21 @@ describe("ouverture et fermeture du panneau", () => {
     expect(visite()).toBe("manga");
   });
 });
+
+describe("télé et arrivée du personnage", () => {
+  it("la pause bascule, et tient d'une vue à l'autre", () => {
+    expect(nav().telePause).toBe(false);
+    nav().basculerTele();
+    nav().aller("manga");
+    expect(nav().telePause).toBe(true);
+    nav().basculerTele();
+    expect(nav().telePause).toBe(false);
+  });
+  it("l'arrivée ne prévient qu'une fois, même répétée à chaque image", () => {
+    const vues: (string | null)[] = [];
+    const finir = useNavigation.subscribe((s) => vues.push(s.arrivee));
+    for (const zone of [null, null, "manga", "manga", "manga", null, null]) nav().signalerArrivee(zone);
+    finir();
+    expect(vues).toEqual(["manga", null]);
+  });
+});

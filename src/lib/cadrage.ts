@@ -5,6 +5,11 @@ const FORMAT_REFERENCE = 16 / 9;
 
 /** Part de l'écran laissée libre de chaque côté d'une zone, pour garder un peu de décor autour. */
 export const MARGE_ZONE = 0.15;
+/** La même, sur un petit écran, autour de tout le salon. */
+export const MARGE_SERREE = 0.03;
+
+/** Téléphone couché : hauteur maximale, en pixels. Même borne que la variante `couche` de `globals.css`. */
+const HAUTEUR_COUCHE = 500;
 
 export interface Boite {
   min: Point;
@@ -40,28 +45,68 @@ export function hauteurVisible(orthoHauteur: number, largeurEcran: number, haute
   return orthoHauteur * Math.max(1, FORMAT_REFERENCE / format);
 }
 
+/** Téléphone, debout ou couché, et tablette debout : la vue d'ensemble se serre sur le salon. */
+export const estPetit = (largeur: number, hauteur: number) => largeur < hauteur || hauteur <= HAUTEUR_COUCHE;
+
+/** Axes de l'écran dans la scène, vus depuis la direction `vers`. */
+function axes([x, y, z]: Point) {
+  const horizontal = Math.hypot(x, z);
+  return {
+    droite: [z / horizontal, 0, -x / horizontal],
+    haut: [(-x * y) / horizontal, horizontal, (-z * y) / horizontal],
+  };
+}
+
+const milieuDe = ({ min, max }: Boite): Point => [
+  (min[0] + max[0]) / 2,
+  (min[1] + max[1]) / 2,
+  (min[2] + max[2]) / 2,
+];
+
+/** Étendue de la boîte à l'écran, le long d'un axe de la caméra. */
+const etendue = ({ min, max }: Boite, axe: number[]) =>
+  axe.reduce((somme, a, i) => somme + (max[i]! - min[i]!) * Math.abs(a), 0);
+
+/**
+ * Cadre serré, pour un petit écran : la boîte entière dans la place que laisse la barre, sous les boutons du haut si
+ * l'écran est debout (couché, ils sont à côté). `pied` : point du sol à garder aussi à l'image, sous la boîte ; il ne
+ * décale pas la boîte vers le côté. `marge` : part de la largeur laissée libre de chaque côté.
+ */
+export function cadrerSerre(boite: Boite, vers: Point, ecran: Ecran, marge: number, pied?: Point): Cadre {
+  const { droite, haut } = axes(vers);
+  const milieu = milieuDe(boite);
+  const dessus = etendue(boite, haut) / 2;
+  const sousPied = pied ? haut.reduce((s, h, i) => s + h * (pied[i]! - milieu[i]!), 0) : 0;
+  const dessous = Math.min(-dessus, sousPied);
+  const debout = ecran.largeur < ecran.hauteur;
+  const libre = Math.max(ecran.hauteur - (debout ? 2 : 1) * ecran.barre, ecran.hauteur / 3);
+  const metresParPixel = Math.max(
+    (dessus - dessous) / (libre * (1 - 2 * MARGE_SERREE)),
+    etendue(boite, droite) / (ecran.largeur * (1 - 2 * marge)),
+  );
+  // Le milieu de ce qu'on montre va au milieu de la place libre.
+  const versBas = debout ? 0 : ((ecran.hauteur - libre) / 2) * metresParPixel;
+  const monter = (dessus + dessous) / 2 - versBas;
+  const viser = (i: 0 | 1 | 2) => milieu[i] + monter * haut[i]!;
+  return { centre: [viser(0), viser(1), viser(2)], hauteur: metresParPixel * ecran.hauteur };
+}
+
 /**
  * Cadre centré sur une boîte, vue depuis la direction `vers` (unitaire, de la cible vers la caméra). La boîte
  * reste au milieu de l'écran : la bande de la barre est donc réservée en bas et, par symétrie, en haut. Avec un
  * panneau, elle est au milieu de la place qu'il laisse au-dessus de la barre.
  */
-export function cadrerBoite({ min, max }: Boite, vers: Point, ecran: Ecran): Cadre {
-  const demi = [0, 1, 2].map((i) => (max[i]! - min[i]!) / 2);
-  const [x, y, z] = vers;
-  const horizontal = Math.hypot(x, z);
-  const droite = [z / horizontal, 0, -x / horizontal];
-  const haut = [(-x * y) / horizontal, horizontal, (-z * y) / horizontal];
-  // Étendue de la boîte à l'écran, le long d'un axe de la caméra.
-  const etendue = (axe: number[]) => 2 * demi.reduce((somme, d, i) => somme + d * Math.abs(axe[i]!), 0);
-
+export function cadrerBoite(boite: Boite, vers: Point, ecran: Ecran): Cadre {
+  const { droite, haut } = axes(vers);
   const part = 1 - 2 * MARGE_ZONE;
   // Écran presque aussi bas que la barre : on garde au moins un tiers de la hauteur pour la zone.
   const { panneau } = ecran;
   const pris = panneau ? Math.max(panneau.bas, ecran.barre) : 2 * ecran.barre;
   const hauteurUtile = Math.max(ecran.hauteur - pris, ecran.hauteur / 3);
   const largeurUtile = ecran.largeur - (panneau?.droite ?? 0);
-  const metresParPixel = Math.max(etendue(haut) / hauteurUtile, etendue(droite) / largeurUtile) / part;
-  const milieu = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2] as const;
+  const metresParPixel =
+    Math.max(etendue(boite, haut) / hauteurUtile, etendue(boite, droite) / largeurUtile) / part;
+  const milieu = milieuDe(boite);
   // La caméra vise à côté de la boîte : celle-ci passe du milieu de l'écran à celui de la place libre.
   const versDroite = ((panneau?.droite ?? 0) / 2) * metresParPixel;
   const versBas = panneau ? ((ecran.hauteur - hauteurUtile) / 2) * metresParPixel : 0;

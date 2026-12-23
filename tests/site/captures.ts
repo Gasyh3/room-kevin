@@ -1,11 +1,11 @@
-// Lancé par `npm run captures` : images de docs/captures/p06/ (non versionné).
+// Lancé par `npm run captures` : images de docs/captures/p07/ (non versionné).
 import { expect, type Page, test } from "@playwright/test";
 import { imagesPosees } from "../outils/faces";
 import { mesurerSurfaces } from "../outils/lisibilite";
 import { ouvrir } from "../outils/page";
 import { relever } from "../outils/visibles";
 
-const DOSSIER = "docs/captures/p06";
+const DOSSIER = "docs/captures/p07";
 const HEURES = { jour: "12:00", crepuscule: "19:00", nuit: "23:00" };
 const AMBIANCES = Object.keys(HEURES) as (keyof typeof HEURES)[];
 const GRAND = [1920, 1080] as const;
@@ -106,3 +106,42 @@ test("musique survolée la nuit", async ({ page }) => {
   await page.screenshot({ path: `${DOSSIER}/nuit_musique_survol_1920x1080.png` });
   expect(problemes).toEqual([]);
 });
+
+/** Appareils tactiles : chaque vue, panneau fermé puis ouvert, le personnage arrivé ; et la visite Manga. */
+for (const [width, height] of [TELEPHONE, [844, 390], [768, 1024]] as const)
+  test.describe(`appareil ${width}x${height}`, () => {
+    test.use({ screen: { width, height }, isMobile: true, hasTouch: true });
+    for (const vue of ["ensemble", "guitare", "jeux_video", "manga", "musique"])
+      test(`${vue}, ${width}x${height}`, async ({ page }) => {
+        const problemes = await preparer(page, [width, height], "jour", vue);
+        const prendre = async (nom: string, instant: number) => {
+          // L'image figée se redessine : la caméra suit la place du personnage.
+          await page.evaluate(async (t) => {
+            window.__room!.figer(t);
+            await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+          }, instant);
+          await page.screenshot({ path: `${DOSSIER}/apres_${width}x${height}_${vue}${nom}.png` });
+        };
+        if (vue === "manga")
+          for (const [nom, instant] of [
+            ["_depart", 0.5],
+            ["_prise", 7.5],
+            ["_retour", 13],
+          ] as const)
+            await prendre(nom, instant);
+        await prendre("", vue === "ensemble" ? 0 : 25);
+        if (vue !== "ensemble") {
+          await page.getByRole("button", { name: "Découvrir", exact: true }).click();
+          await page.waitForFunction(() => !window.__room!.enTransition);
+          await page.waitForTimeout(300);
+          await prendre("_panneau", 25);
+        }
+        expect(problemes).toEqual([]);
+      });
+    test(`version texte, ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/?texte");
+      await page.getByRole("heading", { name: "Musique" }).waitFor();
+      await page.screenshot({ path: `${DOSSIER}/apres_${width}x${height}_texte.png`, fullPage: true });
+    });
+  });

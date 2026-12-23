@@ -86,11 +86,12 @@ export class Atmosphere {
   constructor(
     private readonly decor: Decor,
     private but: NomAmbiance,
+    readonly tailleOmbres: number = OMBRES.taille,
   ) {
     const { soleil, ciel, appoint } = this;
     soleil.target = decor.cible;
     soleil.castShadow = true;
-    soleil.shadow.mapSize.set(OMBRES.taille, OMBRES.taille);
+    soleil.shadow.mapSize.set(tailleOmbres, tailleOmbres);
     soleil.shadow.bias = OMBRES.biais;
     soleil.shadow.normalBias = OMBRES.biaisNormale;
     soleil.shadow.radius = OMBRES.rayon;

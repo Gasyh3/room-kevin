@@ -7,7 +7,7 @@ import { useNavigation } from "@/lib/navigation";
 import { type Cible, estCible, nomZone } from "@/lib/vues";
 
 /**
- * Panneau de la zone affichée, à droite à partir de 768 px de large, en bas en dessous. Il reste dans la page une
+ * Panneau de la zone affichée, à droite à partir de 768 px de large ou sur un téléphone couché, sinon en bas. Il reste dans la page une
  * fois fermé : sa place est ainsi mesurée d'avance, et la caméra part dès le clic vers le bon cadre.
  */
 export function Panneau() {
@@ -73,10 +73,10 @@ export function Panneau() {
       aria-labelledby={ID_TITRE_PANNEAU}
       inert={!ouvert}
       style={{ bottom: barre }}
-      className={`absolute inset-x-2 flex h-2/5 flex-col rounded-2xl bg-white shadow-lg duration-200 ease-out motion-reduce:transition-none min-[768px]:top-4 min-[768px]:right-4 min-[768px]:left-auto min-[768px]:h-auto min-[768px]:w-80 min-[768px]:max-w-[45%] min-[1200px]:w-96 ${
+      className={`absolute inset-x-2 flex h-2/5 flex-col rounded-2xl bg-white shadow-lg duration-200 ease-out motion-reduce:transition-none cote:top-4 cote:right-4 cote:left-auto cote:h-auto cote:w-80 cote:max-w-[45%] cote:min-[1200px]:w-96 ${
         ouvert
           ? "transition-[translate,opacity]"
-          : "invisible translate-y-6 opacity-0 transition-[translate,opacity,visibility] min-[768px]:translate-x-6 min-[768px]:translate-y-0"
+          : "invisible translate-y-6 opacity-0 transition-[translate,opacity,visibility] cote:translate-x-6 cote:translate-y-0"
       }`}
     >
       <header className="flex shrink-0 items-center justify-between gap-2 p-2 pl-5">

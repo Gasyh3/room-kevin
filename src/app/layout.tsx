@@ -12,7 +12,7 @@ export const viewport: Viewport = { themeColor: "#9fd3f0" };
 
 export default function RacinePage({ children }: { children: React.ReactNode }) {
   return (
-    // Le script ajoute un attribut `style` avant React : l'écart est voulu.
+    // Le script ajoute les attributs `style` et `data-mode` avant React : l'écart est voulu.
     <html lang="fr" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: scriptAmorce() }} />

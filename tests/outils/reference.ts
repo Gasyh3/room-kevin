@@ -123,17 +123,29 @@ export function poser(doc: Document, clip: string, t: number, mangasVisibles: st
   };
 }
 
+const huitCoins = ({ min, max }: { min: readonly number[]; max: readonly number[] }) =>
+  [0, 1, 2, 3, 4, 5, 6, 7].map(
+    (k) => [0, 1, 2].map((i) => ((k >> i) & 1 ? max : min)[i]!) as unknown as Point,
+  );
+
 /** Huit coins de chaque zone de clic, lus dans le GLB sans three. */
 export async function coinsDesZones(): Promise<Record<string, Point[]>> {
   const noeuds = (await lireGlb("salon")).getRoot().listNodes();
   const zones = noeuds.filter((n) => n.getExtras().cliquable);
   return Object.fromEntries(
     zones.map((n) => {
-      const { min, max } = getBounds(n);
-      const coins = [0, 1, 2, 3, 4, 5, 6, 7].map(
-        (k) => [0, 1, 2].map((i) => ((k >> i) & 1 ? max : min)[i]!) as unknown as Point,
-      );
-      return [n.getExtras().cible as string, coins];
+      return [n.getExtras().cible as string, huitCoins(getBounds(n))];
     }),
   );
+}
+
+/** Huit coins de tout ce qui se voit dans le salon : murs, sol et meubles. */
+export async function coinsDuSalon(): Promise<Point[]> {
+  const boite = new Box3();
+  for (const n of (await lireGlb("salon")).getRoot().listNodes()) {
+    if (!n.getMesh() || n.getExtras().cliquable) continue;
+    const { min, max } = getBounds(n);
+    boite.union(new Box3(new Vector3(...min), new Vector3(...max)));
+  }
+  return huitCoins({ min: boite.min.toArray(), max: boite.max.toArray() });
 }

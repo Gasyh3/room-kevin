@@ -48,9 +48,9 @@ export function Fiche({ titre, presentation }: { titre: Titre; presentation: Pre
   );
 }
 
-/** Contenu du panneau d'une zone. */
-export function Contenu({ cible }: { cible: Cible }) {
-  const titres = HOBBYS[cible];
+/** Titres d'une zone, dans son panneau ou, `sansImages`, dans la version texte. */
+export function Contenu({ cible, sansImages = false }: { cible: Cible; sansImages?: boolean }) {
+  const titres = sansImages ? HOBBYS[cible].map((t) => ({ ...t, image: undefined })) : HOBBYS[cible];
   if (titres.length === 0) return <p>{A_VENIR}</p>;
   return (
     <>

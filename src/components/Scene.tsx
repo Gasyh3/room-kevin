@@ -5,8 +5,17 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AgXToneMapping, type OrthographicCamera as CameraOrtho, SRGBColorSpace, Vector3 } from "three";
 import { BROUILLARD } from "@/lib/ambiance";
+import { tailleOmbres } from "@/lib/appareil";
 import { Atmosphere } from "@/lib/atmosphere";
-import { type Cadre, cadrerBoite, hauteurVisible } from "@/lib/cadrage";
+import {
+  type Cadre,
+  cadrerBoite,
+  cadrerSerre,
+  estPetit,
+  hauteurVisible,
+  MARGE_SERREE,
+  MARGE_ZONE,
+} from "@/lib/cadrage";
 import { Eclairage } from "@/lib/eclairage";
 import { ambianceVoulue, teinterPage, useHorloge } from "@/lib/horloge";
 import { Imagerie } from "@/lib/imagerie";
@@ -19,11 +28,15 @@ import { publierRoom } from "@/lib/room";
 import { SCENE_DEPART } from "@/lib/scenes";
 import { Trajet } from "@/lib/trajet";
 import { Visee } from "@/lib/visee";
-import { Ambiance } from "./Ambiance";
+import { ZONE_MANGA } from "@/lib/visite";
+import { Ambiance, BOUTON_HAUT, PASTILLE } from "./Ambiance";
+import { Annonce } from "./Annonce";
 import { Barre } from "./Barre";
 import { Interaction } from "./Interaction";
 import { Message } from "./Message";
 import { Panneau } from "./Panneau";
+import { PauseTele } from "./PauseTele";
+import { Repli } from "./Repli";
 
 interface Contenu {
   salon: Salon;
@@ -33,12 +46,6 @@ interface Contenu {
   eclairage: Eclairage;
   imagerie: Imagerie;
   atmosphere: Atmosphere;
-}
-
-function webglDisponible(): boolean {
-  const gl = document.createElement("canvas").getContext("webgl2");
-  gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  return gl !== null;
 }
 
 async function preparer(): Promise<Contenu> {
@@ -52,7 +59,7 @@ async function preparer(): Promise<Contenu> {
     lireParametres(search, noms, marches),
     estEssai(search, noms),
   );
-  const atmosphere = new Atmosphere(salon.decor, ambianceVoulue(useHorloge.getState()));
+  const atmosphere = new Atmosphere(salon.decor, ambianceVoulue(useHorloge.getState()), tailleOmbres());
   return {
     salon,
     personnage,
@@ -101,10 +108,21 @@ function Camera({ salon, lecteur }: { salon: Salon; lecteur: Lecteur }) {
   /** Ce que la caméra doit montrer maintenant. */
   const viser = useCallback((): Cadre => {
     const { cible, vers, orthoHauteur } = salon.camera;
-    const boite = lecteur.suivi(vue) ?? salon.zones.find((z) => z.cible === vue)?.boite;
-    return boite
-      ? cadrerBoite(boite, vers.toArray(), { largeur: width, hauteur: height, barre, panneau })
-      : { centre: cible.position.toArray(), hauteur: hauteurVisible(orthoHauteur, width, height) };
+    const ecran = { largeur: width, hauteur: height, barre, panneau };
+    const petit = estPetit(width, height);
+    const suivi = lecteur.suivi(vue);
+    const boite = suivi ?? salon.zones.find((z) => z.cible === vue)?.boite;
+    if (boite) {
+      // Petit écran : la bibliothèque et tout le trajet, sinon il part de derrière la barre.
+      if (petit && vue === ZONE_MANGA && !suivi && !panneau)
+        return cadrerSerre(boite, vers.toArray(), ecran, MARGE_ZONE, lecteur.depart);
+      return cadrerBoite(boite, vers.toArray(), ecran);
+    }
+    if (petit) {
+      const { min, max } = salon.decor.boite;
+      return cadrerSerre({ min: min.toArray(), max: max.toArray() }, vers.toArray(), ecran, MARGE_SERREE);
+    }
+    return { centre: cible.position.toArray(), hauteur: hauteurVisible(orthoHauteur, width, height) };
   }, [salon, lecteur, vue, barre, panneau, width, height]);
 
   useLayoutEffect(() => {
@@ -179,8 +197,11 @@ function Animation({ contenu, onPret }: { contenu: Contenu; onPret: () => void }
   useFrame(({ gl, scene, camera, setFrameloop, invalidate }, delta) => {
     // Les premières images comptent le temps du chargement : le personnage ne part qu'une fois le salon affiché.
     const partir = images.current > IMAGES_DE_CHARGEMENT;
-    lecteur.avancer(partir ? delta : 0, useNavigation.getState().visite, mouvementReduit());
-    if (imagerie.avancer(delta, mouvementReduit())) invalidate();
+    const { visite, telePause, signalerArrivee } = useNavigation.getState();
+    lecteur.avancer(partir ? delta : 0, visite, mouvementReduit());
+    signalerArrivee(lecteur.arrivee);
+    // En pause, le temps de la télé s'arrête : le jeu en cours finit sa durée à la reprise.
+    if (imagerie.avancer(telePause ? 0 : delta, mouvementReduit())) invalidate();
     // Première image entièrement dessinée : on relève les compteurs, puis on retire « Chargement… ».
     images.current += 1;
     if (images.current === 2) {
@@ -206,13 +227,11 @@ function Animation({ contenu, onPret }: { contenu: Contenu; onPret: () => void }
 }
 
 export default function Scene() {
-  const [webgl] = useState(webglDisponible);
   const [contenu, setContenu] = useState<Contenu | null>(null);
   const [echec, setEchec] = useState(false);
   const [pret, setPret] = useState(false);
 
   useEffect(() => {
-    if (!webgl) return;
     let abandonne = false;
     let lecteur: Lecteur | undefined;
     preparer().then(
@@ -233,17 +252,9 @@ export default function Scene() {
       abandonne = true;
       lecteur?.arreter();
     };
-  }, [webgl]);
+  }, []);
 
-  if (!webgl)
-    return (
-      <Message erreur>
-        Ton navigateur ne peut pas afficher la 3D (WebGL 2 est absent ou désactivé). Essaie avec un navigateur
-        à jour.
-      </Message>
-    );
-  if (echec)
-    return <Message erreur>Le salon n&apos;a pas pu être chargé. Recharge la page pour réessayer.</Message>;
+  if (echec) return <Repli>Le salon n&apos;a pas pu être chargé. Recharge la page pour réessayer.</Repli>;
 
   return (
     <>
@@ -274,7 +285,17 @@ export default function Scene() {
         <>
           <Panneau />
           <Barre scene={SCENE_DEPART} />
-          <Ambiance />
+          <Ambiance>
+            <PauseTele />
+            <div className={PASTILLE}>
+              {/* Page rechargée : c'est `amorce.ts` qui choisit la version, et la 3D quitte la mémoire. */}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+              <a href="/?texte" className={BOUTON_HAUT}>
+                Version texte
+              </a>
+            </div>
+          </Ambiance>
+          <Annonce />
         </>
       )}
       {!pret && <Message>Chargement…</Message>}

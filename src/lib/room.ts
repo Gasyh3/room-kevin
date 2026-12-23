@@ -36,6 +36,8 @@ export interface Room {
   readonly images: { pretes: boolean; pochettes: Record<number, string>; jeu: string | null };
   /** `nom` change dès la demande ; `rideaux` : 0 ouverts, 1 fermés, entre les deux pendant la transition. */
   readonly ambiance: { choix: Choix; nom: NomAmbiance; enTransition: boolean; rideaux: number };
+  /** Côté de la carte d'ombres, en texels. */
+  readonly tailleOmbres: number;
   /** Le personnage : dernière zone demandée, geste en cours, image du clip ; `arrive` : à sa place, geste fini. */
   readonly personnage: Lecteur["visite"];
   /** Relevés une fois, à l'affichage. */
@@ -116,6 +118,7 @@ export function publierRoom(
     get personnage() {
       return lecteur.visite;
     },
+    tailleOmbres: atmosphere.tailleOmbres,
     ...compter(gl, scene, camera),
     // Image figée : une seule image redessinée, puis la boucle de rendu s'arrête.
     figer(temps) {

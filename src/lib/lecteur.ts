@@ -108,12 +108,23 @@ export class Lecteur {
     return { min: min.toArray(), max: max.toArray() };
   }
 
+  /** Point du sol d'où part la visite. */
+  get depart(): Point {
+    return this.point(APPARITION);
+  }
+
+  /** Zone où il est arrivé, geste fini ; `null` en route, sans zone demandée, ou sur la page d'essai. */
+  get arrivee(): string | null {
+    return !this.essai && estArrive(this.etat, this.monde) ? this.etat.zone : null;
+  }
+
   /** `zone` : dernière zone demandée. `immediat` (mouvement réduit) : posé à sa place finale, sans marche. */
   avancer(delta: number, zone: string | null, immediat: boolean) {
     if (this.fige) return;
     this.ecoule += delta * this.cadence;
     if (immediat) this.etat = poserEn(this.etat, zone, this.monde);
-    this.etat = avancer(this.etat, zone, Math.min(delta, IMAGE_MAX), this.monde);
+    // Mouvement réduit : le temps s'arrête, les boucles d'attente et de lecture aussi.
+    this.etat = avancer(this.etat, zone, immediat ? 0 : Math.min(delta, IMAGE_MAX), this.monde);
     this.appliquer();
   }
 

@@ -21,6 +21,10 @@ interface Navigation {
   barre: number;
   /** Place que prend le panneau ouvert, en pixels ; mesurée même quand il est fermé. */
   reserve: Reserve;
+  /** Zone où le personnage est arrivé ; `null` en route. */
+  arrivee: string | null;
+  /** Vrai : la télé garde le jeu en cours. */
+  telePause: boolean;
   ouvrir: (cibles: string[], vue: string) => void;
   /** Change de vue. Le panneau suit d'une zone à l'autre et se ferme avec la vue d'ensemble. */
   aller: (vue: string) => void;
@@ -32,6 +36,9 @@ interface Navigation {
   echapper: () => void;
   arriver: () => void;
   survoler: (survol: string | null) => void;
+  /** Le personnage est arrivé dans cette zone, ou en repart (`null`). */
+  signalerArrivee: (arrivee: string | null) => void;
+  basculerTele: () => void;
   mesurerBarre: (barre: number) => void;
   mesurerPanneau: (reserve: Reserve) => void;
 }
@@ -46,6 +53,8 @@ export const useNavigation = create<Navigation>()((set, get) => ({
   ouvertures: 0,
   barre: 0,
   reserve: { droite: 0, bas: 0 },
+  arrivee: null,
+  telePause: false,
   ouvrir: (cibles, vue) =>
     set({
       cibles,
@@ -80,6 +89,10 @@ export const useNavigation = create<Navigation>()((set, get) => ({
   survoler: (survol) => {
     if (survol !== get().survol) set({ survol });
   },
+  signalerArrivee: (arrivee) => {
+    if (arrivee !== get().arrivee) set({ arrivee });
+  },
+  basculerTele: () => set({ telePause: !get().telePause }),
   mesurerBarre: (barre) => set({ barre }),
   mesurerPanneau: (reserve) => {
     const { droite, bas } = get().reserve;

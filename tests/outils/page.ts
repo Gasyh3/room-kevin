@@ -23,8 +23,8 @@ export async function reglerHeure(page: Page, heure: string) {
   else await page.evaluate(regler, heure);
 }
 
-/** Ouvre une adresse du site à cette heure (midi sauf demande), attend la scène, et relève erreurs, violations de CSP et requêtes externes. */
-export async function ouvrir(page: Page, adresse: string, heure = "12:00") {
+/** Relève erreurs, violations de CSP et requêtes externes. À appeler avant l'ouverture. */
+export async function surveiller(page: Page): Promise<string[]> {
   const problemes: string[] = [];
   page.on("pageerror", (e) => problemes.push(`exception : ${e.message}`));
   page.on("console", (m) => {
@@ -43,6 +43,12 @@ export async function ouvrir(page: Page, adresse: string, heure = "12:00") {
       signaler(`${e.violatedDirective} ${e.blockedURI}`);
     });
   });
+  return problemes;
+}
+
+/** Ouvre une adresse du site à cette heure (midi sauf demande), surveille la page et attend la scène. */
+export async function ouvrir(page: Page, adresse: string, heure = "12:00") {
+  const problemes = await surveiller(page);
   await reglerHeure(page, heure);
   const reponse = await page.goto(adresse);
   expect(reponse?.status()).toBe(200);

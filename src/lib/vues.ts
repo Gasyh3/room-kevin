@@ -20,6 +20,9 @@ const NOMS_PAR_CIBLE = {
 /** Zones que l'application sait nommer. */
 export type Cible = keyof typeof NOMS_PAR_CIBLE;
 
+/** Dans l'ordre de la navigation. */
+export const CIBLES = Object.keys(NOMS_PAR_CIBLE) as Cible[];
+
 const NOMS = new Map<string, string>(Object.entries(NOMS_PAR_CIBLE));
 
 export const estCible = (vue: string): vue is Cible => NOMS.has(vue);

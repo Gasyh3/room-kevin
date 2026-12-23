@@ -1,8 +1,8 @@
 import { Box3, type DirectionalLight, Mesh, Object3D, PlaneGeometry, ShaderChunk, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scriptAmorce } from "@/app/amorce";
-import { AMBIANCES, DUREE_TRANSITION, type NomAmbiance, NOMS_AMBIANCES } from "@/lib/ambiance";
-import { Atmosphere } from "@/lib/atmosphere";
+import { AMBIANCES, DUREE_TRANSITION, OMBRES, type NomAmbiance, NOMS_AMBIANCES } from "@/lib/ambiance";
+import { Atmosphere, type Decor } from "@/lib/atmosphere";
 import { ambianceA, ambianceVoulue, useHorloge } from "@/lib/horloge";
 import { limiterPortee } from "@/lib/portee";
 
@@ -36,8 +36,11 @@ describe("ambiance selon l'heure", () => {
       vi.useFakeTimers({ now: a(heure) });
       const pose = new Map<string, string>();
       const style = { setProperty: (cle: string, v: string) => pose.set(cle, v) };
-      vi.stubGlobal("document", { documentElement: { style } });
+      const dataset: Record<string, string> = {};
+      vi.stubGlobal("document", { documentElement: { style, dataset } });
+      vi.stubGlobal("location", { search: "" });
       new Function(scriptAmorce())();
+      expect(dataset.mode).toBe("salon");
       expect(Object.fromEntries(pose)).toEqual({
         "--color-ciel": AMBIANCES[nom].fond,
         "--color-sur-ciel": AMBIANCES[nom].texte,
@@ -72,22 +75,37 @@ describe("choix du visiteur", () => {
   });
 });
 
+describe("script d'amorce : salon ou version texte", () => {
+  it.each([
+    ["", "salon"],
+    ["?vue=manga", "salon"],
+    ["?vue=texte", "salon"],
+    ["?texte", "texte"],
+    ["?texte=", "texte"],
+    ["?vue=manga&texte=1", "texte"],
+  ])("« %s » : %s", (search, mode) => {
+    const dataset: Record<string, string> = {};
+    vi.stubGlobal("document", { documentElement: { style: { setProperty: () => {} }, dataset } });
+    vi.stubGlobal("location", { search });
+    new Function(scriptAmorce())();
+    expect(dataset.mode).toBe(mode);
+  });
+});
+
 describe("transition", () => {
   const monter = (depart: NomAmbiance) => {
     const maillage = new Mesh(new PlaneGeometry());
     maillage.morphTargetInfluences = [0.5];
     const forces: number[] = [];
-    const atmosphere = new Atmosphere(
-      {
-        leds: [
-          { facteurs: { jour: 0.1, crepuscule: 0.6, nuit: 1 }, regler: (f, gain) => forces.push(f, gain) },
-        ],
-        rideaux: { maillage, forme: 0 },
-        boite: new Box3(new Vector3(-3, 0, -3), new Vector3(3, 3, 3)),
-        cible: new Object3D(),
-      },
-      depart,
-    );
+    const decor: Decor = {
+      leds: [
+        { facteurs: { jour: 0.1, crepuscule: 0.6, nuit: 1 }, regler: (f, gain) => forces.push(f, gain) },
+      ],
+      rideaux: { maillage, forme: 0 },
+      boite: new Box3(new Vector3(-3, 0, -3), new Vector3(3, 3, 3)),
+      cible: new Object3D(),
+    };
+    const atmosphere = new Atmosphere(decor, depart);
     const soleil = atmosphere.lumieres.children[0] as DirectionalLight;
     const releve = () => ({
       rideaux: maillage.morphTargetInfluences![0]!,
@@ -96,7 +114,7 @@ describe("transition", () => {
       soleil: soleil.intensity,
       fond: `#${atmosphere.fond.getHexString()}`.toUpperCase(),
     });
-    return { atmosphere, soleil, releve };
+    return { atmosphere, decor, soleil, releve };
   };
   const finale = (nom: NomAmbiance) => ({
     rideaux: AMBIANCES[nom].rideaux,
@@ -111,6 +129,14 @@ describe("transition", () => {
     expect(atmosphere.enTransition).toBe(false);
     expect(releve()).toEqual(finale(nom));
     expect(atmosphere.avancer(nom, 1, false)).toBe(false);
+  });
+  it("carte d'ombres : 3072 sur ordinateur, 2048 si le téléphone la demande", () => {
+    expect(monter("jour").soleil.shadow.mapSize.toArray()).toEqual([3072, 3072]);
+    const { decor } = monter("jour");
+    const telephone = new Atmosphere(decor, "jour", OMBRES.tailleTelephone);
+    expect((telephone.lumieres.children[0] as DirectionalLight).shadow.mapSize.toArray()).toEqual([
+      2048, 2048,
+    ]);
   });
   it("rideaux ouverts le jour et au crépuscule, fermés la nuit", () => {
     expect(NOMS_AMBIANCES.map((n) => AMBIANCES[n].rideaux)).toEqual([0, 0, 1]);

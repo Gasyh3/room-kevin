@@ -1,14 +1,15 @@
-import { Message } from "@/components/Message";
+import { VersionTexte } from "@/components/VersionTexte";
 import { Vitrine } from "@/components/Vitrine";
 
 export default function Accueil() {
   return (
-    <main className="relative h-dvh w-full overflow-hidden">
-      <h1 className="sr-only">Kevin&apos;s Room</h1>
+    <main className="salon:h-dvh salon:max-w-none salon:overflow-hidden salon:bg-transparent salon:p-0 relative mx-auto min-h-dvh max-w-2xl bg-white px-5 py-8">
+      <h1 className="salon:sr-only text-3xl font-semibold">Kevin&apos;s Room</h1>
       <Vitrine />
       <noscript>
-        <Message>Cette page a besoin de JavaScript pour afficher le salon en 3D.</Message>
+        <p className="mt-2">Le salon en 3D a besoin de JavaScript. Voici la version texte.</p>
       </noscript>
+      <VersionTexte />
     </main>
   );
 }
