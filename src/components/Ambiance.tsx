@@ -11,12 +11,13 @@ const CHOIX: readonly { valeur: Choix; nom: string }[] = [
 const ID_CHOIX = "choix-ambiance";
 export const PASTILLE = "pointer-events-auto w-fit rounded-full bg-white/90 p-1 shadow-md";
 export const BOUTON_HAUT =
-  "hover:bg-encre/10 flex h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-sky-700";
+  "hover:bg-encre/10 flex h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-semibold max-[850px]:gap-1.5 max-[850px]:px-2 focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-sky-700";
 
 /**
  * Boutons du haut, à gauche : loin de la barre et du panneau. « Ambiance » d'abord, puis `children` ; sur un écran
- * étroit, ils passent à la ligne ; couché, ils s'empilent dans le ciel, à côté du salon. Les choix tiennent sur une ligne, pour rester au-dessus du panneau d'un petit
- * téléphone. Échap garde son effet sur le panneau et la vue.
+ * étroit, ils se serrent, puis passent à la ligne ; couché, ils s'empilent dans le ciel, à côté du salon. Les choix
+ * tiennent sur une ligne, pour rester au-dessus du panneau d'un petit téléphone. Échap garde son effet sur le panneau et
+ * la vue.
  */
 export function Ambiance({ children }: { children: ReactNode }) {
   const cadre = useRef<HTMLDivElement>(null);
@@ -43,7 +44,7 @@ export function Ambiance({ children }: { children: ReactNode }) {
       ref={cadre}
       className="cote:max-w-[calc(55%-2rem)] pointer-events-none absolute top-2 left-2 min-[768px]:top-4 min-[768px]:left-4"
     >
-      <div className="couche:flex-col flex flex-wrap gap-2">
+      <div className="couche:flex-col flex flex-wrap gap-2 max-[850px]:gap-1.5">
         <div className={PASTILLE}>
           <button
             type="button"

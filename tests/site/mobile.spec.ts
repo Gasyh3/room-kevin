@@ -68,7 +68,7 @@ for (const [width, height, ombres] of [
         "Zone suivante",
         "Vue d'ensemble",
         "Ambiance",
-        "Mettre la télé en pause",
+        "Mettre les animations en pause",
         "Version texte",
       ]);
 
@@ -104,6 +104,78 @@ for (const [width, height, ombres] of [
       if (width === 390) expect(zone.bottom).toBeLessThan(panneau.y);
       else expect(zone.right).toBeLessThan(panneau.x);
       expect(await verifierCommandes()).toContain("Fermer");
+      expect(problemes).toEqual([]);
+    });
+  });
+
+/** Corps du personnage à l'écran, en pixels : sa boîte, telle qu'il est posé. */
+const corpsEntier = async (page: Page) => {
+  const { racine, boite } = await page.evaluate(() => window.__room!.mesurer());
+  const angle = (racine.rotationYDeg * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const [px, py, pz] = racine.position;
+  const coins = [boite.min, boite.max].flatMap(([x]) =>
+    [boite.min, boite.max].flatMap(([, y]) =>
+      [boite.min, boite.max].map(([, , z]): Point => [
+        cos * x + sin * z + px,
+        y + py,
+        -sin * x + cos * z + pz,
+      ]),
+    ),
+  );
+  return cadre(page, coins);
+};
+
+for (const [width, height, vue] of [
+  [390, 844, "guitare"],
+  [844, 390, "guitare"],
+  [768, 1024, "guitare"],
+  [390, 844, "musique"],
+  [844, 390, "musique"],
+  [768, 1024, "musique"],
+] as const)
+  test.describe(`vue ${vue}, ${width} × ${height}`, () => {
+    test.use({ viewport: { width, height }, screen: { width, height }, isMobile: true, hasTouch: true });
+    test("personnage arrivé et zone entiers, hors des boutons et au-dessus de la barre ou du panneau", async ({
+      page,
+    }) => {
+      const { problemes } = await ouvrir(page, `/?vue=${vue}`);
+      const zone = (await coinsDesZones())[vue]!;
+      await page.evaluate(() => window.__room!.figer(25));
+      await deuxImages(page);
+      expect(await page.evaluate(() => window.__room!.personnage)).toMatchObject({
+        zone: vue,
+        arrive: true,
+      });
+      const barre = await hautBarre(page);
+      const boutons = (await commandes(page)).filter((c) => c.bottom < barre);
+      expect(boutons).toHaveLength(3);
+      for (const [qui, place] of [
+        ["personnage", await corpsEntier(page)],
+        [vue, await cadre(page, zone)],
+      ] as const) {
+        console.log(`${width}x${height} ${qui} :`, JSON.stringify(place), "barre", barre);
+        // Debout, les boutons sont au-dessus ; couché, ils sont à gauche.
+        const debout = width < height;
+        expect(place.left, qui).toBeGreaterThan(debout ? 0 : Math.max(...boutons.map((c) => c.right)));
+        expect(place.right, qui).toBeLessThan(width);
+        expect(place.top, qui).toBeGreaterThan(debout ? Math.max(...boutons.map((c) => c.bottom)) : 0);
+        expect(place.bottom, qui).toBeLessThan(barre);
+      }
+
+      await page.getByRole("button", { name: "Découvrir", exact: true }).tap();
+      await page.waitForFunction(() => !window.__room!.enTransition);
+      await page
+        .locator("[role=dialog]")
+        .evaluate((p) => Promise.all(p.getAnimations().map((a) => a.finished)));
+      await deuxImages(page);
+      const panneau = (await page.getByRole("dialog").boundingBox())!;
+      for (const place of [await corpsEntier(page), await cadre(page, zone)]) {
+        expect(place.left).toBeGreaterThan(0);
+        expect(place.top).toBeGreaterThan(0);
+        expect(place.bottom).toBeLessThan(width === 390 ? panneau.y : barre);
+        expect(place.right).toBeLessThan(width === 390 ? width : panneau.x);
+      }
       expect(problemes).toEqual([]);
     });
   });

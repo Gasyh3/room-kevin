@@ -6,10 +6,22 @@ import { ouvrir } from "../outils/page";
 const expect = attendre.configure({ timeout: 20_000 });
 
 const jeu = (page: Page) => page.evaluate(() => window.__room!.images.jeu);
-const pause = (page: Page) => page.getByRole("button", { name: "Mettre la télé en pause" });
+const pause = (page: Page) => page.getByRole("button", { name: "Mettre les animations en pause" });
+const relance = (page: Page) => page.getByRole("button", { name: "Relancer les animations" });
+/** Poses différentes du personnage vues en `duree` ms. */
+const poses = (page: Page, duree: number) =>
+  page.evaluate(async (duree) => {
+    const vues = new Set<string>();
+    const debut = performance.now();
+    while (performance.now() - debut < duree) {
+      vues.add(JSON.stringify(window.__room!.mesurer().os));
+      await new Promise((ok) => requestAnimationFrame(ok));
+    }
+    return vues.size;
+  }, duree);
 const annonce = (page: Page) => page.locator("p[role=status]");
 
-test("pause de la télé au clavier : le jeu en cours reste, puis reprend", async ({ page }) => {
+test("pause au clavier : le jeu en cours reste à la télé, puis reprend", async ({ page }) => {
   const { problemes } = await ouvrir(page, "/");
   await imagesPosees(page);
   const { textures } = await page.evaluate(() => window.__room!.memoire);
@@ -17,8 +29,7 @@ test("pause de la télé au clavier : le jeu en cours reste, puis reprend", asyn
   await expect.poll(() => jeu(page)).toBe(JEUX[1]);
   await pause(page).focus();
   await page.keyboard.press("Enter");
-  const reprendre = page.getByRole("button", { name: "Relancer la télé" });
-  await expect(reprendre).toBeFocused();
+  await expect(relance(page)).toBeFocused();
   // Plus long que la durée d'un jeu, en changeant de vue.
   const vus = await page.evaluate(async () => {
     const vus = new Set<string | null>();
@@ -35,6 +46,43 @@ test("pause de la télé au clavier : le jeu en cours reste, puis reprend", asyn
   await expect(pause(page)).toBeFocused();
   await expect.poll(() => jeu(page)).toBe(JEUX[2]);
   expect(await page.evaluate(() => window.__room!.memoire.textures)).toBe(textures);
+  expect(problemes).toEqual([]);
+});
+
+test("pause : l'attente se fige, une marche demandée se termine puis se fige, tout reprend", async ({
+  page,
+}) => {
+  const { problemes } = await ouvrir(page, "/");
+  await imagesPosees(page);
+  await expect(pause(page)).toHaveText("Animations");
+  expect(await poses(page, 1500)).toBeGreaterThan(3);
+  await pause(page).click();
+  expect(await poses(page, 1500)).toBe(1);
+  // En pause, le visiteur choisit une zone : il y va.
+  await page.keyboard.press("ArrowRight");
+  await page.waitForFunction(() => window.__room!.personnage.geste === "marche");
+  await page.waitForFunction(() => window.__room!.personnage.arrive, null, { timeout: 60_000 });
+  await expect(annonce(page)).toHaveText("Le personnage est près de la guitare.");
+  expect(await poses(page, 1500)).toBe(1);
+  await relance(page).click();
+  expect(await poses(page, 1500)).toBeGreaterThan(3);
+  expect(problemes).toEqual([]);
+});
+
+test("pause : la lecture se fige, puis reprend dans la même pose", async ({ page }) => {
+  const { problemes } = await ouvrir(page, "/?vue=manga");
+  await imagesPosees(page);
+  await page.evaluate(() => window.__room!.figer(25));
+  await pause(page).click();
+  const lecture = () => page.evaluate(() => window.__room!.personnage);
+  const avant = await lecture();
+  expect(avant).toMatchObject({ clip: "lire", arrive: true });
+  await page.evaluate(() => window.__room!.figer(null));
+  expect(await poses(page, 1500)).toBe(1);
+  expect(await lecture()).toEqual(avant);
+  await relance(page).click();
+  await expect.poll(async () => (await lecture()).temps).not.toBe(avant.temps);
+  expect((await lecture()).clip).toBe("lire");
   expect(problemes).toEqual([]);
 });
 
@@ -72,18 +120,7 @@ test.describe("mouvement réduit", () => {
     const { problemes } = await ouvrir(page, "/");
     await imagesPosees(page);
     await expect(pause(page)).toHaveCount(0);
-    /** Poses différentes vues en `duree` ms. */
-    const poses = (duree: number) =>
-      page.evaluate(async (duree) => {
-        const vues = new Set<string>();
-        const debut = performance.now();
-        while (performance.now() - debut < duree) {
-          vues.add(JSON.stringify(window.__room!.mesurer().os));
-          await new Promise((ok) => requestAnimationFrame(ok));
-        }
-        return vues.size;
-      }, duree);
-    expect(await poses(1500)).toBe(1);
+    expect(await poses(page, 1500)).toBe(1);
     for (const phrase of [
       "Le personnage est près de la guitare.",
       "Le personnage est devant la télé.",
@@ -91,10 +128,10 @@ test.describe("mouvement réduit", () => {
     ]) {
       await page.keyboard.press("ArrowRight");
       await expect(annonce(page)).toHaveText(phrase);
-      expect(await poses(1000), phrase).toBe(1);
+      expect(await poses(page, 1000), phrase).toBe(1);
     }
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    expect(await poses(1500)).toBeGreaterThan(3);
+    expect(await poses(page, 1500)).toBeGreaterThan(3);
     await expect(pause(page)).toBeVisible();
     expect(problemes).toEqual([]);
   });
@@ -130,7 +167,7 @@ test("clavier : toutes les commandes dans l'ordre, contour visible, textes contr
     "Vue d'ensemble",
     "Découvrir",
     "Ambiance",
-    "Mettre la télé en pause",
+    "Mettre les animations en pause",
     "Version texte",
   ]);
   await page.getByRole("button", { name: "Ambiance", exact: true }).click();

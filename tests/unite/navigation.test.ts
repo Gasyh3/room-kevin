@@ -75,14 +75,14 @@ describe("ouverture et fermeture du panneau", () => {
   });
 });
 
-describe("télé et arrivée du personnage", () => {
+describe("pause et arrivée du personnage", () => {
   it("la pause bascule, et tient d'une vue à l'autre", () => {
-    expect(nav().telePause).toBe(false);
-    nav().basculerTele();
+    expect(nav().pause).toBe(false);
+    nav().basculerPause();
     nav().aller("manga");
-    expect(nav().telePause).toBe(true);
-    nav().basculerTele();
-    expect(nav().telePause).toBe(false);
+    expect(nav().pause).toBe(true);
+    nav().basculerPause();
+    expect(nav().pause).toBe(false);
   });
   it("l'arrivée ne prévient qu'une fois, même répétée à chaque image", () => {
     const vues: (string | null)[] = [];

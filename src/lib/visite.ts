@@ -374,6 +374,14 @@ export function avancer(etat: Etat, zone: string | null, delta: number, monde: M
   }
 }
 
+/**
+ * En pause : il finit d'aller où le visiteur l'envoie, puis se fige. Ses boucles d'attente et de lecture ne tournent plus.
+ */
+export function avancerEnPause(etat: Etat, zone: string | null, delta: number, monde: Monde): Etat {
+  const demande = avancer(etat, zone, 0, monde);
+  return estArrive(demande, monde) ? demande : avancer(demande, zone, delta, monde);
+}
+
 /** Il est où il doit être, et fait ce qu'il doit y faire. */
 export function estArrive(etat: Etat, monde: Monde): boolean {
   return etat.geste.type === "boucle" && prochain(etat, monde).type === "boucle";

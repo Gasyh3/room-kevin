@@ -1,11 +1,11 @@
-// Lancé par `npm run captures` : images de docs/captures/p07/ (non versionné).
+// Lancé par `npm run captures` : images de docs/captures/p07b/ (non versionné).
 import { expect, type Page, test } from "@playwright/test";
 import { imagesPosees } from "../outils/faces";
 import { mesurerSurfaces } from "../outils/lisibilite";
 import { ouvrir } from "../outils/page";
 import { relever } from "../outils/visibles";
 
-const DOSSIER = "docs/captures/p07";
+const DOSSIER = "docs/captures/p07c";
 const HEURES = { jour: "12:00", crepuscule: "19:00", nuit: "23:00" };
 const AMBIANCES = Object.keys(HEURES) as (keyof typeof HEURES)[];
 const GRAND = [1920, 1080] as const;
@@ -94,6 +94,14 @@ for (const ambiance of ["jour", "nuit"] as const)
     await page.screenshot({ path: `${DOSSIER}/${ambiance}_choix_390x844.png` });
     expect(problemes).toEqual([]);
   });
+
+test("animations en pause", async ({ page }) => {
+  const problemes = await preparer(page, TELEPHONE, "jour");
+  await page.getByRole("button", { name: "Mettre les animations en pause" }).click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${DOSSIER}/jour_pause_390x844.png` });
+  expect(problemes).toEqual([]);
+});
 
 test("musique survolée la nuit", async ({ page }) => {
   const problemes = await preparer(page, GRAND, "nuit", "musique");

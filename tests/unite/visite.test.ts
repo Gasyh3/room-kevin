@@ -4,6 +4,7 @@ import type { ExtrasPersonnage } from "@/lib/extras";
 import { angleEntre } from "@/lib/parcours";
 import {
   avancer,
+  avancerEnPause,
   ecartLecture,
   estArrive,
   type Etat,
@@ -406,5 +407,50 @@ describe("mouvement réduit", () => {
     let etat = pose;
     for (let i = 0; i < 100; i++) etat = avancer(poserEn(etat, zone, monde), zone, 0, monde);
     expect(etat).toEqual(pose);
+  });
+});
+
+describe("animations en pause", () => {
+  /** Suit la visite image par image jusqu'à l'arrivée, puis cinq secondes de plus : les états relevés après elle. */
+  const suivre = (depart: Etat, zone: string | null) => {
+    let etat = depart;
+    let images = 0;
+    do {
+      etat = avancerEnPause(etat, zone, IMAGE, monde);
+      expect(++images).toBeLessThan(60 / IMAGE);
+    } while (!estArrive(etat, monde));
+    const apres = [etat];
+    for (let i = 0; i < 5 / IMAGE; i++) apres.push(avancerEnPause(apres.at(-1)!, zone, IMAGE, monde));
+    return apres;
+  };
+
+  it("sans zone demandée : l'attente se fige sur l'image en cours", () => {
+    const etat = avancer(etatInitial(monde), null, 1.3, monde);
+    expect(etat.image.temps).toBeGreaterThan(0);
+    for (const e of suivre(etat, null)) expect(e).toEqual(etat);
+  });
+
+  it.each(ZONES)(
+    "%s : la marche demandée va au bout, puis il se fige ; la reprise relance la boucle",
+    (zone) => {
+      const attendu = poseDe(poserEn(etatInitial(monde), zone, monde), monde);
+      const enRoute = avancer(etatInitial(monde), zone, 2, monde);
+      // Demandée en pause, ou commencée avant.
+      for (const depart of [etatInitial(monde), enRoute]) {
+        const [arrive, ...apres] = suivre(depart, zone);
+        const pose = poseDe(arrive!, monde);
+        expect(ecart(pose.position, attendu.position)).toBeLessThan(1e-9);
+        expect(pose.images.map((i) => i.clip)).toEqual(attendu.images.map((i) => i.clip));
+        for (const e of apres) expect(e).toEqual(arrive);
+        const reprise = avancer(arrive!, zone, IMAGE, monde);
+        expect(reprise.image.temps - arrive!.image.temps).toBeCloseTo(IMAGE, 9);
+      }
+    },
+  );
+
+  it("figé dans une zone, il repart vers la suivante si on la demande", () => {
+    const fige = suivre(etatInitial(monde), "guitare").at(-1)!;
+    const arrive = suivre(fige, "jeux_video").at(-1)!;
+    expect(arrive.place).toEqual(poserEn(etatInitial(monde), "jeux_video", monde).place);
   });
 });

@@ -29,13 +29,14 @@ import { SCENE_DEPART } from "@/lib/scenes";
 import { Trajet } from "@/lib/trajet";
 import { Visee } from "@/lib/visee";
 import { ZONE_MANGA } from "@/lib/visite";
+import type { Cible } from "@/lib/vues";
 import { Ambiance, BOUTON_HAUT, PASTILLE } from "./Ambiance";
 import { Annonce } from "./Annonce";
 import { Barre } from "./Barre";
 import { Interaction } from "./Interaction";
 import { Message } from "./Message";
 import { Panneau } from "./Panneau";
-import { PauseTele } from "./PauseTele";
+import { PauseAnimations } from "./PauseAnimations";
 import { Repli } from "./Repli";
 
 interface Contenu {
@@ -70,6 +71,9 @@ async function preparer(): Promise<Contenu> {
     atmosphere,
   };
 }
+
+/** Zones où il s'arrête à côté : sur un petit écran, une image serrée sur la zone le couperait. */
+const ZONES_A_COTE: readonly Cible[] = ["guitare", "musique"];
 
 /**
  * Caméra orthographique, d'azimut et d'élévation fixes : seuls changent le point visé et la hauteur visible. Dans la
@@ -116,7 +120,11 @@ function Camera({ salon, lecteur }: { salon: Salon; lecteur: Lecteur }) {
       // Petit écran : la bibliothèque et tout le trajet, sinon il part de derrière la barre.
       if (petit && vue === ZONE_MANGA && !suivi && !panneau)
         return cadrerSerre(boite, vers.toArray(), ecran, MARGE_ZONE, lecteur.depart);
-      return cadrerBoite(boite, vers.toArray(), ecran);
+      const aCote = petit ? ZONES_A_COTE.find((z) => z === vue) : undefined;
+      if (!aCote) return cadrerBoite(boite, vers.toArray(), ecran);
+      // Couché, les boutons sont à gauche : toute la hauteur au-dessus de la barre sert, comme avec un panneau.
+      const place = width < height ? ecran : { ...ecran, panneau: panneau ?? { droite: 0, bas: barre } };
+      return cadrerBoite(boite, vers.toArray(), place, lecteur.corpsArrive(aCote));
     }
     if (petit) {
       const { min, max } = salon.decor.boite;
@@ -197,11 +205,11 @@ function Animation({ contenu, onPret }: { contenu: Contenu; onPret: () => void }
   useFrame(({ gl, scene, camera, setFrameloop, invalidate }, delta) => {
     // Les premières images comptent le temps du chargement : le personnage ne part qu'une fois le salon affiché.
     const partir = images.current > IMAGES_DE_CHARGEMENT;
-    const { visite, telePause, signalerArrivee } = useNavigation.getState();
-    lecteur.avancer(partir ? delta : 0, visite, mouvementReduit());
+    const { visite, pause, signalerArrivee } = useNavigation.getState();
+    lecteur.avancer(partir ? delta : 0, visite, mouvementReduit(), pause);
     signalerArrivee(lecteur.arrivee);
     // En pause, le temps de la télé s'arrête : le jeu en cours finit sa durée à la reprise.
-    if (imagerie.avancer(telePause ? 0 : delta, mouvementReduit())) invalidate();
+    if (imagerie.avancer(pause ? 0 : delta, mouvementReduit())) invalidate();
     // Première image entièrement dessinée : on relève les compteurs, puis on retire « Chargement… ».
     images.current += 1;
     if (images.current === 2) {
@@ -286,7 +294,7 @@ export default function Scene() {
           <Panneau />
           <Barre scene={SCENE_DEPART} />
           <Ambiance>
-            <PauseTele />
+            <PauseAnimations />
             <div className={PASTILLE}>
               {/* Page rechargée : c'est `amorce.ts` qui choisit la version, et la 3D quitte la mémoire. */}
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}

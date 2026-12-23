@@ -91,12 +91,31 @@ export function cadrerSerre(boite: Boite, vers: Point, ecran: Ecran, marge: numb
   return { centre: [viser(0), viser(1), viser(2)], hauteur: metresParPixel * ecran.hauteur };
 }
 
+/** Milieu et étendue, à l'écran, de deux boîtes prises ensemble : au plus juste, sans le vide entre elles. */
+function reunir(a: Boite, b: Boite, droite: number[], haut: number[]) {
+  const milieu = milieuDe(a);
+  const versB = milieuDe(b).map((v, i) => v - milieu[i]!);
+  const [enLargeur, enHauteur] = [droite, haut].map((axe) => {
+    const ecart = axe.reduce((s, v, i) => s + v * versB[i]!, 0);
+    const [demiA, demiB] = [etendue(a, axe) / 2, etendue(b, axe) / 2];
+    const [debut, fin] = [Math.min(-demiA, ecart - demiB), Math.max(demiA, ecart + demiB)];
+    return { taille: fin - debut, decalage: (debut + fin) / 2 };
+  }) as [{ taille: number; decalage: number }, { taille: number; decalage: number }];
+  const viser = (i: 0 | 1 | 2) => milieu[i] + enLargeur.decalage * droite[i]! + enHauteur.decalage * haut[i]!;
+  return {
+    milieu: [viser(0), viser(1), viser(2)] as Point,
+    largeur: enLargeur.taille,
+    hauteur: enHauteur.taille,
+  };
+}
+
 /**
  * Cadre centré sur une boîte, vue depuis la direction `vers` (unitaire, de la cible vers la caméra). La boîte
  * reste au milieu de l'écran : la bande de la barre est donc réservée en bas et, par symétrie, en haut. Avec un
- * panneau, elle est au milieu de la place qu'il laisse au-dessus de la barre.
+ * panneau, elle est au milieu de la place qu'il laisse au-dessus de la barre. `aussi` : deuxième boîte à montrer en
+ * entier ; le cadre est alors centré sur les deux.
  */
-export function cadrerBoite(boite: Boite, vers: Point, ecran: Ecran): Cadre {
+export function cadrerBoite(boite: Boite, vers: Point, ecran: Ecran, aussi?: Boite): Cadre {
   const { droite, haut } = axes(vers);
   const part = 1 - 2 * MARGE_ZONE;
   // Écran presque aussi bas que la barre : on garde au moins un tiers de la hauteur pour la zone.
@@ -104,9 +123,10 @@ export function cadrerBoite(boite: Boite, vers: Point, ecran: Ecran): Cadre {
   const pris = panneau ? Math.max(panneau.bas, ecran.barre) : 2 * ecran.barre;
   const hauteurUtile = Math.max(ecran.hauteur - pris, ecran.hauteur / 3);
   const largeurUtile = ecran.largeur - (panneau?.droite ?? 0);
-  const metresParPixel =
-    Math.max(etendue(boite, haut) / hauteurUtile, etendue(boite, droite) / largeurUtile) / part;
-  const milieu = milieuDe(boite);
+  const { milieu, largeur, hauteur } = aussi
+    ? reunir(boite, aussi, droite, haut)
+    : { milieu: milieuDe(boite), largeur: etendue(boite, droite), hauteur: etendue(boite, haut) };
+  const metresParPixel = Math.max(hauteur / hauteurUtile, largeur / largeurUtile) / part;
   // La caméra vise à côté de la boîte : celle-ci passe du milieu de l'écran à celui de la place libre.
   const versDroite = ((panneau?.droite ?? 0) / 2) * metresParPixel;
   const versBas = panneau ? ((ecran.hauteur - hauteurUtile) / 2) * metresParPixel : 0;

@@ -30,7 +30,7 @@ Puis ouvrir http://localhost:3010. Pour la version construite : `npm run build`,
 | Échap                               | ferme le panneau, sinon vue d'ensemble |
 | « Vue d'ensemble »                  | retour à tout le salon                 |
 | « Ambiance »                        | Auto, Jour, Crépuscule ou Nuit         |
-| « Télé »                            | met les jeux de la télé en pause       |
+| « Animations »                      | met la télé et le personnage en pause  |
 | « Version texte », `/?texte`        | tous les hobbys, sans 3D ni image      |
 | `/?vue=<cible>`                     | ouvre directement une vue              |
 | `/?clip=<nom>`                      | joue une animation (page d'essai)      |
@@ -47,10 +47,13 @@ Puis ouvrir http://localhost:3010. Pour la version construite : `npm run build`,
 - **Version texte** : elle reprend `src/lib/hobbys.ts`, dans l'ordre des zones de `src/lib/vues.ts`. Elle s'affiche aussi sans
   JavaScript, sans WebGL 2, ou si la 3D échoue. Mise en page : `src/components/VersionTexte.tsx`.
 - **Petits écrans** : debout, ou couché sous 500 px de haut, la vue d'ensemble se serre sur le salon, et la vue Manga montre aussi
-  le départ du personnage. Réglages : `MARGE_SERREE` et `HAUTEUR_COUCHE` dans `src/lib/cadrage.ts`.
+  le départ du personnage. Les vues Guitare et Musique
+  montrent aussi le personnage arrivé, à côté. Réglages : `MARGE_SERREE` et `HAUTEUR_COUCHE` dans `src/lib/cadrage.ts`.
 - **Ombres** : 3072 sur ordinateur et tablette, 2048 sur téléphone (`OMBRES` dans `src/lib/ambiance.ts`).
+- **Pause** : « Animations » arrête les jeux de la télé, l'attente et la lecture du personnage. S'il est en route vers une zone,
+  il y va, puis se fige. Les changements de vue et d'ambiance restent animés.
 - **Mouvement réduit** (réglage du système) : tout se pose sans mouvement, le personnage et la télé ne bougent plus, et le bouton
-  « Télé » disparaît.
+  « Animations » disparaît.
 - **Lecteurs d'écran** : une phrase annonce l'arrivée du personnage. Elles sont dans `src/components/Annonce.tsx`.
 - **Clips** : `attente`, `marche`, `marche_manga`, `prendre_manga`, `asseoir`, `lire`, `se_lever`.
 - **Personnage** : il va à chaque zone choisie, par un clic, la barre, les flèches ou `?vue=`. Zone manga : il prend un tome à la

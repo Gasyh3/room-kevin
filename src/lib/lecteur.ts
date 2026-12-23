@@ -16,6 +16,7 @@ import { noeud, type Personnage, type Salon } from "./modeles";
 import type { Parametres } from "./parametres";
 import {
   avancer,
+  avancerEnPause,
   ecartLecture,
   estArrive,
   type Etat,
@@ -26,6 +27,7 @@ import {
   poseDe,
   poserEn,
 } from "./visite";
+import type { Cible } from "./vues";
 
 const APPARITION = "salon__wp_apparition";
 const BIBLIOTHEQUE = "salon__wp_bibliotheque";
@@ -60,6 +62,8 @@ export class Lecteur {
   private fige = false;
   /** Le fauteuil, et lui debout devant : tout ce que la caméra garde à l'image pendant la lecture. */
   private readonly lecture: Box3;
+  /** Son corps en attente, dans son repère : ce qu'il occupe une fois arrivé dans une zone sans geste. */
+  private readonly attente: Box3;
 
   constructor(
     private readonly personnage: Personnage,
@@ -93,6 +97,7 @@ export class Lecteur {
     this.monde = lireMonde(salon.points, milieux, personnage.extras, Math.atan2(x, z));
     this.etat = etatInitial(this.monde);
     this.appliquer();
+    this.attente = this.boiteCorps();
     this.lecture = this.boiteLecture();
   }
 
@@ -108,6 +113,14 @@ export class Lecteur {
     return { min: min.toArray(), max: max.toArray() };
   }
 
+  /** Tout son corps, une fois arrivé dans cette zone sans geste : il y est debout, tourné vers elle. */
+  corpsArrive(zone: Cible): Boite {
+    const { position, rotationY } = poseDe(poserEn(this.etat, zone, this.monde), this.monde);
+    const place = new Matrix4().makeRotationY(rotationY).setPosition(new Vector3(...position));
+    const { min, max } = this.attente.clone().applyMatrix4(place);
+    return { min: min.toArray(), max: max.toArray() };
+  }
+
   /** Point du sol d'où part la visite. */
   get depart(): Point {
     return this.point(APPARITION);
@@ -118,13 +131,17 @@ export class Lecteur {
     return !this.essai && estArrive(this.etat, this.monde) ? this.etat.zone : null;
   }
 
-  /** `zone` : dernière zone demandée. `immediat` (mouvement réduit) : posé à sa place finale, sans marche. */
-  avancer(delta: number, zone: string | null, immediat: boolean) {
+  /**
+   * `zone` : dernière zone demandée. `immediat` (mouvement réduit) : posé à sa place finale, sans marche. `pause` : il
+   * finit ce qu'on lui a demandé, puis se fige ; sur la page d'essai, le clip s'arrête.
+   */
+  avancer(delta: number, zone: string | null, immediat: boolean, pause: boolean) {
     if (this.fige) return;
-    this.ecoule += delta * this.cadence;
+    if (!pause) this.ecoule += delta * this.cadence;
     if (immediat) this.etat = poserEn(this.etat, zone, this.monde);
     // Mouvement réduit : le temps s'arrête, les boucles d'attente et de lecture aussi.
-    this.etat = avancer(this.etat, zone, immediat ? 0 : Math.min(delta, IMAGE_MAX), this.monde);
+    const faire = pause ? avancerEnPause : avancer;
+    this.etat = faire(this.etat, zone, immediat ? 0 : Math.min(delta, IMAGE_MAX), this.monde);
     this.appliquer();
   }
 
@@ -206,7 +223,7 @@ export class Lecteur {
       .setPosition(new Vector3(...position));
     return new Box3()
       .setFromObject(noeud(this.salon.scene, `${scene}__${assise.meuble}`))
-      .union(this.boiteCorps().applyMatrix4(devant));
+      .union(this.attente.clone().applyMatrix4(devant));
   }
 
   /** Boîte du corps tel qu'il est posé, dans le repère du personnage. */

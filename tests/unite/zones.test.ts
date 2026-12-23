@@ -69,6 +69,38 @@ describe("cadrage d'une zone, panneau ouvert", () => {
   });
 });
 
+describe("deux boîtes à montrer ensemble", () => {
+  const VOISINE: Boite = { min: [0.5, 0, 2], max: [1, 1.8, 2.6] };
+  const DROITE = new Vector3(0, 1, 0).cross(VERS).normalize();
+  const HAUT = VERS.clone().cross(DROITE);
+  it.each([
+    ["portrait", 390, 844, undefined],
+    ["tablette", 768, 1024, undefined],
+    ["portrait, panneau en bas", 390, 844, { droite: 0, bas: 410 }],
+    ["tablette, panneau à droite", 768, 1024, { droite: 336, bas: 0 }],
+  ])(
+    "%s : entières toutes les deux, au milieu de la place libre, aussi serré que possible",
+    (_nom, l, h, panneau) => {
+      const barre = 70;
+      const cadre = cadrerBoite(BOITE, VERS.toArray(), { largeur: l, hauteur: h, barre, panneau }, VOISINE);
+      const [xs, ys]: [number[], number[]] = [[], []];
+      for (const { min, max } of [BOITE, VOISINE])
+        for (let n = 0; n < 8; n++) {
+          const coin = new Vector3(...[0, 1, 2].map((i) => ((n >> i) & 1 ? max : min)[i]!));
+          coin.sub(new Vector3(...cadre.centre));
+          xs.push(l / 2 + (coin.dot(DROITE) * h) / cadre.hauteur);
+          ys.push(h / 2 - (coin.dot(HAUT) * h) / cadre.hauteur);
+        }
+      const dessus = panneau ? 0 : barre;
+      const libre = { l: l - (panneau?.droite ?? 0), h: h - Math.max(panneau?.bas ?? 0, barre) - dessus };
+      const [gauche, haut] = [Math.min(...xs), Math.min(...ys) - dessus];
+      expect(gauche + Math.max(...xs)).toBeCloseTo(libre.l, 6);
+      expect(haut + Math.max(...ys) - dessus).toBeCloseTo(libre.h, 6);
+      expect(Math.min(gauche - libre.l * MARGE_ZONE, haut - libre.h * MARGE_ZONE)).toBeCloseTo(0, 6);
+    },
+  );
+});
+
 describe("cadrages de P02, sans panneau", () => {
   // Boîtes du salon (P02 §2), direction et barre fixes ; résultats du code de P02 (f9bd47c), au chiffre près.
   const BOITES: Record<string, Boite> = {
