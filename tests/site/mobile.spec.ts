@@ -1,27 +1,12 @@
-import { expect as attendre, type Page, test } from "@playwright/test";
+import { expect as attendre, test } from "@playwright/test";
 import { OMBRES } from "../../src/lib/ambiance";
-import type { Point } from "../../src/lib/extras";
 import { commandes } from "../outils/controles";
 import { imagesPosees } from "../outils/faces";
 import { ouvrir } from "../outils/page";
+import { cadre, corpsEntier, deuxImages, hautBarre } from "../outils/places";
 import { coinsDesZones, coinsDuSalon } from "../outils/reference";
 
 const expect = attendre.configure({ timeout: 20_000 });
-
-/** Rectangle qui entoure ces points de la scène, en pixels. */
-const cadre = (page: Page, points: readonly Point[]) =>
-  page.evaluate((points) => {
-    const places = points.map((p) => window.__room!.projeter(p));
-    const [xs, ys] = [
-      places.map(([x]) => ((x + 1) / 2) * innerWidth),
-      places.map(([, y]) => ((1 - y) / 2) * innerHeight),
-    ];
-    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
-  }, points);
-const hautBarre = (page: Page) =>
-  page.evaluate(() => document.querySelector("nav > div")!.getBoundingClientRect().top);
-const deuxImages = (page: Page) =>
-  page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
 
 for (const [width, height, ombres] of [
   [390, 844, OMBRES.tailleTelephone],
@@ -107,24 +92,6 @@ for (const [width, height, ombres] of [
       expect(problemes).toEqual([]);
     });
   });
-
-/** Corps du personnage à l'écran, en pixels : sa boîte, telle qu'il est posé. */
-const corpsEntier = async (page: Page) => {
-  const { racine, boite } = await page.evaluate(() => window.__room!.mesurer());
-  const angle = (racine.rotationYDeg * Math.PI) / 180;
-  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-  const [px, py, pz] = racine.position;
-  const coins = [boite.min, boite.max].flatMap(([x]) =>
-    [boite.min, boite.max].flatMap(([, y]) =>
-      [boite.min, boite.max].map(([, , z]): Point => [
-        cos * x + sin * z + px,
-        y + py,
-        -sin * x + cos * z + pz,
-      ]),
-    ),
-  );
-  return cadre(page, coins);
-};
 
 for (const [width, height, vue] of [
   [390, 844, "guitare"],

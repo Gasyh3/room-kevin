@@ -1,11 +1,11 @@
-// Lancé par `npm run captures` : images de docs/captures/p07b/ (non versionné).
+// Lancé par `npm run captures` : images de docs/captures/p08/ (non versionné).
 import { expect, type Page, test } from "@playwright/test";
 import { imagesPosees } from "../outils/faces";
 import { mesurerSurfaces } from "../outils/lisibilite";
 import { ouvrir } from "../outils/page";
 import { relever } from "../outils/visibles";
 
-const DOSSIER = "docs/captures/p07c";
+const DOSSIER = "docs/captures/p08";
 const HEURES = { jour: "12:00", crepuscule: "19:00", nuit: "23:00" };
 const AMBIANCES = Object.keys(HEURES) as (keyof typeof HEURES)[];
 const GRAND = [1920, 1080] as const;
@@ -153,3 +153,18 @@ for (const [width, height] of [TELEPHONE, [844, 390], [768, 1024]] as const)
       await page.screenshot({ path: `${DOSSIER}/apres_${width}x${height}_texte.png`, fullPage: true });
     });
   });
+
+/** Source de `src/app/opengraph-image.jpg` : le salon seul, le personnage en train de lire. */
+test("image de partage", async ({ page }) => {
+  const problemes = await preparer(page, [1200, 630], "jour", "manga", async () => {
+    await page.evaluate(() => window.__room!.figer(25));
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => window.__room!.vue === "ensemble" && !window.__room!.enTransition);
+  });
+  await page.evaluate(() => {
+    for (const e of document.querySelectorAll<HTMLElement>("main > *"))
+      if (!e.querySelector("canvas")) e.style.visibility = "hidden";
+  });
+  await page.screenshot({ path: `${DOSSIER}/partage_1200x630.jpg`, type: "jpeg", quality: 88 });
+  expect(problemes).toEqual([]);
+});

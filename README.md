@@ -86,7 +86,7 @@ La mise en page des fiches est dans `src/lib/contenus.tsx`.
 | `npm run typecheck`    | TypeScript strict                                         |
 | `npm run lint`         | ESLint                                                    |
 | `npm run format:check` | Prettier (`npm run format` pour corriger)                 |
-| `npm run captures`     | images dans `docs/captures/p07/` (non versionné)          |
+| `npm run captures`     | images dans `docs/captures/p08/` (non versionné)          |
 
 Les tests ouvrent le site à midi, sauf demande contraire : troisième argument de `ouvrir()`, dans `tests/outils/page.ts`.
 
@@ -99,3 +99,10 @@ Playwright a besoin de Chromium : `npx playwright install chromium`, une seule f
 Les sources Blender et les GLB sont dans `assets-3d/` (contrat : `assets-3d/CONVENTIONS.md`). `npm run modeles` copie
 `salon.glb` et `personnage.glb` vers `public/modeles/`, avec leur empreinte dans le nom ; il est lancé tout seul avant
 `dev`, `build`, `typecheck` et `test`. Les rapports d'étape sont dans `docs/rapports/`.
+
+## Mettre en ligne
+
+Marche à suivre pour Vercel et essais sur téléphone : `docs/MISE_EN_LIGNE.md`.
+
+L'image de partage est `src/app/opengraph-image.jpg`. Pour la refaire : `npm run captures -- -g "image de partage"`, puis
+copier `docs/captures/p08/partage_1200x630.jpg` à sa place.

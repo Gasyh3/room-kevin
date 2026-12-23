@@ -1,6 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { coinsDesZones } from "../outils/reference";
+import { commandes } from "../outils/controles";
 import { ouvrir } from "../outils/page";
+import { cadre, corpsEntier, deuxImages, hautBarre } from "../outils/places";
 import { lignes } from "../outils/textes";
 import { type Pixel, relever } from "../outils/visibles";
 
@@ -284,3 +286,42 @@ for (const [width, height] of [
     expect(problemes).toEqual([]);
   });
 }
+
+for (const [width, height, vue] of [
+  [1024, 768, "guitare"],
+  [1280, 720, "guitare"],
+  [1920, 1080, "guitare"],
+  [1024, 768, "musique"],
+  [1280, 720, "musique"],
+  [1920, 1080, "musique"],
+] as const)
+  test(`vue ${vue}, panneau ouvert, ${width} × ${height} : personnage et zone entiers, hors du panneau`, async ({
+    page,
+  }) => {
+    const { problemes } = await ouvrir(page, `/?vue=${vue}`);
+    await page.evaluate(() => window.__room!.figer(25));
+    await page.setViewportSize({ width, height });
+    await bouton(page, "Découvrir").click();
+    await pose(page);
+    await page.waitForFunction((l) => document.querySelector("canvas")!.width === l, width);
+    await deuxImages(page);
+    expect(await page.evaluate(() => window.__room!.personnage)).toMatchObject({
+      zone: vue,
+      arrive: true,
+    });
+    const barre = await hautBarre(page);
+    const panneau = await page.evaluate(() => innerWidth - window.__room!.panneau.reserve.droite);
+    const boutons = (await commandes(page)).filter((c) => c.bottom < barre && c.right < panneau);
+    expect(boutons).toHaveLength(3);
+    for (const [qui, place] of [
+      ["personnage", await corpsEntier(page)],
+      [vue, await cadre(page, (await coinsDesZones())[vue]!)],
+    ] as const) {
+      console.log(`${width}x${height} ${qui} :`, JSON.stringify(place), "panneau", panneau, "barre", barre);
+      expect(place.left, qui).toBeGreaterThan(0);
+      expect(place.right, qui).toBeLessThan(panneau);
+      expect(place.top, qui).toBeGreaterThan(Math.max(...boutons.map((c) => c.bottom)));
+      expect(place.bottom, qui).toBeLessThan(barre);
+    }
+    expect(problemes).toEqual([]);
+  });

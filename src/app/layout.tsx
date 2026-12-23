@@ -2,10 +2,17 @@ import type { Metadata, Viewport } from "next";
 import { scriptAmorce } from "./amorce";
 import "./globals.css";
 
+const title = "Kevin's Room";
+const description =
+  "Le salon de Kévin en 3D, avec son personnage : découvre ses hobbys, la guitare, les jeux vidéo, les mangas et la musique.";
+
+// Image et icônes : fichiers `opengraph-image`, `icon` et `apple-icon` de ce dossier. Next.js donne leur adresse complète
+// à partir du domaine que Vercel fournit pendant le build (VERCEL_PROJECT_PRODUCTION_URL).
 export const metadata: Metadata = {
-  title: "Kevin's Room",
-  description:
-    "La maison de Kévin en 3D : des pièces en coupe, vues en isométrique, pour découvrir ses hobbys, la guitare, le basket, les mangas et les jeux vidéo.",
+  title,
+  description,
+  openGraph: { title, description, type: "website", locale: "fr_FR", siteName: title },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = { themeColor: "#9fd3f0" };

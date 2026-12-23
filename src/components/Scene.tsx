@@ -33,6 +33,7 @@ import type { Cible } from "@/lib/vues";
 import { Ambiance, BOUTON_HAUT, PASTILLE } from "./Ambiance";
 import { Annonce } from "./Annonce";
 import { Barre } from "./Barre";
+import { ContextePerdu } from "./ContextePerdu";
 import { Interaction } from "./Interaction";
 import { Message } from "./Message";
 import { Panneau } from "./Panneau";
@@ -72,7 +73,7 @@ async function preparer(): Promise<Contenu> {
   };
 }
 
-/** Zones où il s'arrête à côté : sur un petit écran, une image serrée sur la zone le couperait. */
+/** Zones où il s'arrête à côté : sur un petit écran, ou panneau ouvert, une image serrée sur la zone le couperait. */
 const ZONES_A_COTE: readonly Cible[] = ["guitare", "musique"];
 
 /**
@@ -120,7 +121,7 @@ function Camera({ salon, lecteur }: { salon: Salon; lecteur: Lecteur }) {
       // Petit écran : la bibliothèque et tout le trajet, sinon il part de derrière la barre.
       if (petit && vue === ZONE_MANGA && !suivi && !panneau)
         return cadrerSerre(boite, vers.toArray(), ecran, MARGE_ZONE, lecteur.depart);
-      const aCote = petit ? ZONES_A_COTE.find((z) => z === vue) : undefined;
+      const aCote = petit || panneau ? ZONES_A_COTE.find((z) => z === vue) : undefined;
       if (!aCote) return cadrerBoite(boite, vers.toArray(), ecran);
       // Couché, les boutons sont à gauche : toute la hauteur au-dessus de la barre sert, comme avec un panneau.
       const place = width < height ? ecran : { ...ecran, panneau: panneau ?? { droite: 0, bas: barre } };
@@ -236,7 +237,7 @@ function Animation({ contenu, onPret }: { contenu: Contenu; onPret: () => void }
 
 export default function Scene() {
   const [contenu, setContenu] = useState<Contenu | null>(null);
-  const [echec, setEchec] = useState(false);
+  const [echec, setEchec] = useState<string | null>(null);
   const [pret, setPret] = useState(false);
 
   useEffect(() => {
@@ -253,7 +254,7 @@ export default function Scene() {
       (erreur: unknown) => {
         if (abandonne) return;
         console.error(erreur);
-        setEchec(true);
+        setEchec("Le salon n'a pas pu être chargé. Recharge la page pour réessayer.");
       },
     );
     return () => {
@@ -262,7 +263,7 @@ export default function Scene() {
     };
   }, []);
 
-  if (echec) return <Repli>Le salon n&apos;a pas pu être chargé. Recharge la page pour réessayer.</Repli>;
+  if (echec) return <Repli>{echec}</Repli>;
 
   return (
     <>
@@ -285,6 +286,9 @@ export default function Scene() {
             <Lumieres contenu={contenu} pret={pret} />
             <primitive object={contenu.salon.scene} />
             <primitive object={contenu.personnage.support} />
+            <ContextePerdu
+              onPerdu={() => setEchec("L'affichage 3D s'est arrêté. Recharge la page pour le relancer.")}
+            />
             <Interaction visee={contenu.visee} eclairage={contenu.eclairage} />
           </Canvas>
         </div>
