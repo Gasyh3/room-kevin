@@ -4,7 +4,6 @@ import { useNavigation } from "@/lib/navigation";
 import { type Cible, estCible } from "@/lib/vues";
 
 const PHRASES: Record<Cible, string> = {
-  guitare: "Le personnage est près de la guitare.",
   jeux_video: "Le personnage est devant la télé.",
   manga: "Le personnage lit un manga dans le fauteuil.",
   musique: "Le personnage est près des vinyles.",

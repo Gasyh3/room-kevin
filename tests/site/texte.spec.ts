@@ -2,11 +2,11 @@ import { expect as attendre, type Page, test } from "@playwright/test";
 import { HOBBYS } from "../../src/lib/hobbys";
 import { commandes, contrastes } from "../outils/controles";
 import { surveiller } from "../outils/page";
-import { DROITS, lignes, TEXTES } from "../outils/textes";
+import { lignes, TEXTES } from "../outils/textes";
 
 const expect = attendre.configure({ timeout: 20_000 });
 
-const NOMS = { guitare: "Guitare", jeux_video: "Jeux vidéo", manga: "Manga", musique: "Musique" };
+const NOMS = { jeux_video: "Jeux vidéo", manga: "Manga", musique: "Musique" };
 /** Zones et titres, dans l'ordre de la page. */
 const ATTENDU = Object.entries(NOMS).flatMap(([cible, nom]) => [
   nom,
@@ -21,11 +21,11 @@ async function verifierTexte(page: Page) {
   for (const titre of Object.values(HOBBYS).flat())
     await expect(page.getByRole("heading", { name: titre.titre, exact: true })).toBeVisible();
   for (const cible of Object.keys(NOMS))
-    for (const ligne of lignes(cible).filter((l) => l !== DROITS))
-      await expect(page.getByText(ligne, { exact: true })).toBeVisible();
+    for (const ligne of lignes(cible)) await expect(page.getByText(ligne, { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Kevin's Room" })).toBeVisible();
   await expect(page.getByText("Chargement…")).toBeHidden();
   await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Droits et mentions" })).toHaveAttribute("href", "/mentions");
   await titres.last().scrollIntoViewIfNeeded();
   await expect(titres.last()).toBeInViewport({ ratio: 1 });
 }

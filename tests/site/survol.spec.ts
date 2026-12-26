@@ -11,6 +11,7 @@ const etat = (page: Page) =>
     curseur: getComputedStyle(document.querySelector("canvas")!).cursor,
   }));
 const RIEN = { survol: null, curseur: "auto" };
+const GUITARE = ["salon__guitare", "salon__support_guitare"];
 const milieu = (pixels: readonly Pixel[]) => pixels[Math.floor(pixels.length / 2)]!;
 
 async function survoler(page: Page, { x, y }: Pixel, survol: string | null) {
@@ -35,7 +36,7 @@ for (const [ambiance, heure] of [
   ["nuit", "23:00"],
 ] as const)
   test(`survol, ${ambiance} : chaque zone s'éclaire seule, objets et meuble ensemble`, async ({ page }) => {
-    // Assez grand pour voir chaque nœud, même le support de la guitare.
+    // Assez grand pour voir chaque nœud, même les plus petits.
     await page.setViewportSize({ width: 1280, height: 720 });
     const { problemes } = await ouvrir(page, "/", heure);
     expect(await page.evaluate(() => window.__room!.ambiance.nom)).toBe(ambiance);
@@ -43,13 +44,15 @@ for (const [ambiance, heure] of [
     await imagesPosees(page);
     const { zones, pixelsDe } = await relever(page);
     // Un relevé par nœud : un objet oublié dans l'éclairage ne se cache pas derrière les autres.
-    const releves = zones.flatMap(({ cible, noeuds }) =>
+    const releves = [...zones, { cible: "decor", noeuds: GUITARE }].flatMap(({ cible, noeuds }) =>
       noeuds
         .map((noeud) => ({ cible, noeud, pixels: pixelsDe([noeud], 3, 1) }))
         .filter(({ pixels }) => pixels.length > 0),
     );
     // Les quatre faces imagées sont bien relevées : leur contrôle ci-dessous n'est pas vide.
     expect(releves.filter((r) => FACES.includes(r.noeud))).toHaveLength(FACES.length);
+    // Simple décor : elle ne s'éclaire avec aucune zone.
+    expect(releves.some((r) => r.noeud === GUITARE[0])).toBe(true);
     const points = releves.flatMap((r) => r.pixels);
     await page.mouse.move(3, 3);
     const repos = await couleursPosees(page, points);
@@ -90,7 +93,7 @@ test("décor, barre et sortie de l'écran : rien n'est éclairé", async ({ page
   await page.evaluate(() => window.__room!.figer(0));
   const { pixelsDe } = await relever(page);
   const manga = milieu(pixelsDe(["salon__bibliotheque"]));
-  const decor = ["fauteuil", "canape", "tapis", "plante", "affiche_nord_image", "meuble_tele"];
+  const decor = ["fauteuil", "canape", "tapis", "plante", "affiche_nord_image", "meuble_tele", "guitare"];
   for (const nom of [...decor.map((n) => `salon__${n}`), PERSONNAGE]) {
     await survoler(page, manga, "manga");
     await survoler(page, milieu(pixelsDe([nom])), null);
@@ -109,19 +112,32 @@ test("décor, barre et sortie de l'écran : rien n'est éclairé", async ({ page
   expect(problemes).toEqual([]);
 });
 
-test("guitare devant le meuble vinyle : la guitare gagne, le meuble à côté reste à la musique", async ({
+test("guitare, simple décor : ni survol ni clic ; le meuble vinyle reste à la musique, jusqu'à son bord", async ({
   page,
 }) => {
   const { problemes } = await ouvrir(page, "/");
   await page.evaluate(() => window.__room!.figer(0));
   const { pixelsDe, vuA } = await relever(page);
-  const guitare = ["salon__guitare", "salon__support_guitare"];
-  const devant = pixelsDe(["salon__guitare"], 1, 1).filter((p) => vuA(p, guitare) === "salon__meuble_vinyle");
+  const corps = pixelsDe(["salon__guitare"], 1, 1);
+  const devant = corps.filter((p) => vuA(p, GUITARE) === "salon__meuble_vinyle");
   expect(devant.length).toBeGreaterThan(0);
-  await survoler(page, milieu(pixelsDe(["salon__meuble_vinyle"])), "musique");
-  await survoler(page, milieu(devant), "guitare");
-  await page.mouse.click(milieu(devant).x, milieu(devant).y);
-  expect(await page.evaluate(() => window.__room!.panneau.zone)).toBe("guitare");
+  for (const point of [milieu(devant), corps.at(-1)!, milieu(pixelsDe(["salon__support_guitare"], 1, 0))]) {
+    await survoler(page, milieu(pixelsDe(["salon__meuble_vinyle"])), "musique");
+    await survoler(page, point, null);
+    await page.mouse.click(point.x, point.y);
+    expect(await page.evaluate(() => [window.__room!.vue, window.__room!.panneau.ouvert])).toEqual([
+      "ensemble",
+      false,
+    ]);
+  }
+  // Tout ce que l'on voit du meuble, même contre la guitare, reste à la musique.
+  const bord = pixelsDe(["salon__meuble_vinyle"], 1, 0).filter(({ x, y }) =>
+    [-2, 2].some((dx) => GUITARE.includes(vuA({ x: x + dx, y }) ?? "")),
+  );
+  expect(bord.length).toBeGreaterThan(0);
+  await survoler(page, milieu(bord), "musique");
+  await page.mouse.click(milieu(bord).x, milieu(bord).y);
+  expect(await page.evaluate(() => window.__room!.panneau.zone)).toBe("musique");
   expect(problemes).toEqual([]);
 });
 

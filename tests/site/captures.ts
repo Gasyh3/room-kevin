@@ -1,11 +1,11 @@
-// Lancé par `npm run captures` : images de docs/captures/p08/ (non versionné).
+// Lancé par `npm run captures` : images de docs/captures/p09/ (non versionné).
 import { expect, type Page, test } from "@playwright/test";
-import { imagesPosees } from "../outils/faces";
+import { imagesPosees, JEUX } from "../outils/faces";
 import { mesurerSurfaces } from "../outils/lisibilite";
 import { ouvrir } from "../outils/page";
 import { relever } from "../outils/visibles";
 
-const DOSSIER = "docs/captures/p08";
+const DOSSIER = "docs/captures/p09";
 const HEURES = { jour: "12:00", crepuscule: "19:00", nuit: "23:00" };
 const AMBIANCES = Object.keys(HEURES) as (keyof typeof HEURES)[];
 const GRAND = [1920, 1080] as const;
@@ -32,7 +32,7 @@ async function preparer(
 
 for (const ambiance of AMBIANCES)
   for (const [format, vues] of [
-    [GRAND, ["ensemble", "guitare", "jeux_video", "manga", "musique"]],
+    [GRAND, ["ensemble", "jeux_video", "manga", "musique"]],
     [TELEPHONE, ["ensemble", "musique"]],
   ] as const)
     for (const vue of vues) {
@@ -49,7 +49,7 @@ for (const ambiance of AMBIANCES)
 
 /** Instants de la visite, en secondes depuis l'apparition : [zone, instant, panneau ouvert]. */
 const VISITE: Record<string, [string, number, boolean]> = {
-  marche_guitare: ["guitare", 2.5, false],
+  marche_musique: ["musique", 2.5, false],
   bibliotheque: ["manga", 7.5, false],
   retour_manga: ["manga", 13, false],
   arrivee_fauteuil: ["manga", 16.3, false],
@@ -57,7 +57,6 @@ const VISITE: Record<string, [string, number, boolean]> = {
   saut: ["manga", 18.35, false],
   assise: ["manga", 19.9, false],
   lecture: ["manga", 25, false],
-  zone_guitare: ["guitare", 10, true],
   zone_jeux_video: ["jeux_video", 10, true],
   zone_musique: ["musique", 10, true],
   zone_manga_prise: ["manga", 7.5, true],
@@ -119,7 +118,7 @@ test("musique survolée la nuit", async ({ page }) => {
 for (const [width, height] of [TELEPHONE, [844, 390], [768, 1024]] as const)
   test.describe(`appareil ${width}x${height}`, () => {
     test.use({ screen: { width, height }, isMobile: true, hasTouch: true });
-    for (const vue of ["ensemble", "guitare", "jeux_video", "manga", "musique"])
+    for (const vue of ["ensemble", "jeux_video", "manga", "musique"])
       test(`${vue}, ${width}x${height}`, async ({ page }) => {
         const problemes = await preparer(page, [width, height], "jour", vue);
         const prendre = async (nom: string, instant: number) => {
@@ -152,6 +151,22 @@ for (const [width, height] of [TELEPHONE, [844, 390], [768, 1024]] as const)
       await page.getByRole("heading", { name: "Musique" }).waitFor();
       await page.screenshot({ path: `${DOSSIER}/apres_${width}x${height}_texte.png`, fullPage: true });
     });
+  });
+
+/** Chaque jeu à la télé : les autres images échouent, la télé les saute. */
+for (const jeu of JEUX)
+  test(`télé, ${jeu.split("/").at(-1)}`, async ({ page }) => {
+    for (const autre of JEUX.filter((j) => j !== jeu)) await page.route(`**${autre}`, (r) => r.abort());
+    await preparer(page, [1280, 720], "jour", "jeux_video");
+    expect(await page.evaluate(() => window.__room!.images.jeu)).toBe(jeu);
+    await page.screenshot({ path: `${DOSSIER}/tele_${jeu.split("/").at(-1)!.replace(".webp", "")}.png` });
+  });
+
+for (const [width, height] of [GRAND, TELEPHONE] as const)
+  test(`mentions, ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/mentions");
+    await page.screenshot({ path: `${DOSSIER}/mentions_${width}x${height}.png`, fullPage: true });
   });
 
 /** Source de `src/app/opengraph-image.jpg` : le salon seul, le personnage en train de lire. */

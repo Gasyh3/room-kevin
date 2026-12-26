@@ -1,11 +1,19 @@
 // Boutons, liens et textes visibles : taille, place et contraste.
 import type { Page } from "@playwright/test";
 
-/** Boutons, liens et choix visibles, avec leur place à l'écran. */
+/**
+ * Boutons, liens et choix visibles, avec leur place à l'écran. Sans ceux qu'une liste qui défile cache, même en partie :
+ * leur place dépend du défilement.
+ */
 export const commandes = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("button, a, label")]
       .filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+      .filter((e) => {
+        const liste = e.closest("[role=dialog] > div")?.getBoundingClientRect();
+        const { top, bottom } = e.getBoundingClientRect();
+        return !liste || (top >= liste.top && bottom <= liste.bottom);
+      })
       .map((e) => {
         const { left, top, right, bottom } = e.getBoundingClientRect();
         return { nom: e.getAttribute("aria-label") ?? e.textContent!.trim(), left, top, right, bottom };

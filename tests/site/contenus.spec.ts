@@ -1,7 +1,7 @@
 import { expect as attendre, type Page, test } from "@playwright/test";
 import { imagesPosees } from "../outils/faces";
 import { ouvrir } from "../outils/page";
-import { IMAGES, lignes, TEXTES } from "../outils/textes";
+import { IMAGES, LIENS, lignes, TEXTES } from "../outils/textes";
 
 // Rendu logiciel : une seule image peut bloquer la page plus de 5 s, le délai par défaut.
 const expect = attendre.configure({ timeout: 20_000 });
@@ -45,11 +45,42 @@ const pose = (page: Page) =>
   page.locator("[role=dialog]").evaluate((p) => Promise.all(p.getAnimations().map((a) => a.finished)));
 
 test("flèches : chaque zone montre ses textes, dans une vraie liste", async ({ page }) => {
-  const { problemes } = await preparer(page, "/?vue=guitare");
+  const { problemes } = await preparer(page, "/?vue=jeux_video");
   await decouvrir(page);
   for (const cible of CIBLES) {
     await expect.poll(() => textes(page)).toEqual(lignes(cible));
     await expect(page.getByRole("dialog").getByRole("listitem")).toHaveCount(TEXTES[cible]!.length);
+    await page.keyboard.press("ArrowRight");
+  }
+  expect(problemes).toEqual([]);
+});
+
+test("liens : page officielle des titres vérifiés, dans un autre onglet, et droits sous chaque liste", async ({
+  page,
+}) => {
+  const { problemes } = await preparer(page, "/?vue=jeux_video");
+  await decouvrir(page);
+  for (const cible of CIBLES) {
+    await expect.poll(() => textes(page)).toEqual(lignes(cible));
+    const liens = await zoneDefilante(page).evaluate((d) =>
+      [...d.querySelectorAll("a")].map((a) => {
+        const { width, height } = a.getBoundingClientRect();
+        return {
+          adresse: a.getAttribute("href"),
+          onglet: a.target,
+          rel: a.rel,
+          texte: a.textContent,
+          cote: Math.min(width, height),
+        };
+      }),
+    );
+    expect(liens.map((l) => l.adresse)).toEqual([...LIENS[cible]!, "/mentions"]);
+    for (const [i, { cote, onglet, rel, texte }] of liens.entries()) {
+      expect(cote, texte!).toBeGreaterThanOrEqual(44);
+      if (i === liens.length - 1) continue;
+      expect([onglet, rel]).toEqual(["_blank", "noopener noreferrer"]);
+      expect(texte).toBe(`Page officielle de ${TEXTES[cible]![i]![0]}, dans un nouvel onglet`);
+    }
     await page.keyboard.press("ArrowRight");
   }
   expect(problemes).toEqual([]);
@@ -73,7 +104,7 @@ test("images : celles des faces à l'affichage, puis seulement celles de la zone
   expect(demandes().sort()).toEqual([...attendues].sort());
 
   await decouvrir(page);
-  for (const cible of ["manga", "musique", "guitare", "jeux_video"]) {
+  for (const cible of ["manga", "musique", "jeux_video"]) {
     await expect.poll(() => textes(page)).toEqual(lignes(cible));
     await expect(page.locator("img")).toHaveCount(IMAGES[cible]!.length);
     await imagesPretes(page);
@@ -194,7 +225,7 @@ for (const [width, height] of [
     page,
   }) => {
     await page.setViewportSize({ width, height });
-    const { problemes } = await preparer(page, "/?vue=guitare");
+    const { problemes } = await preparer(page, "/?vue=jeux_video");
     await decouvrir(page);
     for (const cible of CIBLES) {
       await expect.poll(() => textes(page)).toEqual(lignes(cible));

@@ -17,7 +17,7 @@ import {
 import { mondeGlb } from "../outils/monde";
 import { extrasPersonnage, lireGlb, noeudGlb } from "../outils/reference";
 
-const ZONES = ["guitare", "jeux_video", "manga", "musique"];
+const ZONES = ["jeux_video", "manga", "musique"];
 const IMAGE = 1 / 60;
 const FERME = "personnage__manga_ferme";
 const OUVERT = "personnage__manga_ouvert";
@@ -110,7 +110,7 @@ const LIRE = [
 ];
 
 describe("enchaînements", () => {
-  it.each(["guitare", "jeux_video", "musique"])("%s : marche jusqu'au point proche, puis attente", (zone) => {
+  it.each(["jeux_video", "musique"])("%s : marche jusqu'au point proche, puis attente", (zone) => {
     const releves = vers(zone);
     expect(gestes(releves)).toEqual([...PARTIR, "tour marche", "fondu attente", "boucle attente"]);
     const { pose } = releves.at(-1)!;
@@ -132,7 +132,7 @@ describe("enchaînements", () => {
     verifierRegles(releves);
   });
 
-  it.each(["guitare", "jeux_video", "musique"])("de la lecture vers %s : se lève, puis part", (zone) => {
+  it.each(["jeux_video", "musique"])("de la lecture vers %s : se lève, puis part", (zone) => {
     const releves = vers(zone, "manga");
     expect(gestes(releves)).toEqual([
       "fondu se_lever",
@@ -144,12 +144,6 @@ describe("enchaînements", () => {
       "boucle attente",
     ]);
     verifierRegles(releves);
-  });
-
-  it("guitare vers musique : même point, il se tourne seulement", () => {
-    const releves = vers("musique", "guitare");
-    expect(gestes(releves)).toEqual(["fondu marche", "tour marche", "fondu attente", "boucle attente"]);
-    for (const { pose } of releves) expect(ecart(pose.position, place("musique"))).toBeLessThan(1e-9);
   });
 
   it("demi-tour au fauteuil : par la gauche, d'un demi-tour", () => {
@@ -191,7 +185,7 @@ describe("mangas : instants des extras", () => {
       `prendre_manga ${borne(prendre_manga, FERME, 0)} ${FERME}`,
       `asseoir ${borne(asseoir, OUVERT, 0)} ${OUVERT}`,
     ]);
-    expect(changements(avancer(etatInitial(monde), "manga", 60, monde), "guitare")).toEqual([
+    expect(changements(avancer(etatInitial(monde), "manga", 60, monde), "musique")).toEqual([
       `se_lever ${borne(se_lever, FERME, 0)} ${FERME}`,
       `se_lever ${borne(se_lever, FERME, 1)} aucun`,
     ]);
@@ -246,8 +240,9 @@ describe("changement de zone", () => {
     let essais = 0;
     for (const [de, premiere] of [
       [undefined, "manga"],
-      [undefined, "guitare"],
+      [undefined, "musique"],
       ["manga", "jeux_video"],
+      ["jeux_video", "manga"],
     ] as const)
       for (const [nom, instant] of milieux(vers(premiere, de)))
         for (const derniere of ZONES.filter((z) => z !== premiere)) {
@@ -272,14 +267,14 @@ describe("changement de zone", () => {
   };
 
   it("pendant la prise : finit le geste, le tome disparaît, puis il part les mains vides", () => {
-    const releves = apres("prendre_manga", "guitare");
+    const releves = apres("prendre_manga", "musique");
     expect(gestes(releves).slice(0, 4)).toEqual(["jouer prendre_manga", ...PARTIR]);
     const marche = releves.filter(({ etat }) => etat.image.clip === "marche");
     for (const { pose } of marche) expect(pose.mangas).toEqual([]);
   });
 
   it("pendant l'assise : finit de s'asseoir, se lève, puis part", () => {
-    expect(gestes(apres("asseoir", "guitare")).slice(0, 5)).toEqual([
+    expect(gestes(apres("asseoir", "musique")).slice(0, 5)).toEqual([
       "jouer asseoir",
       "fondu se_lever",
       "jouer se_lever",
@@ -290,7 +285,7 @@ describe("changement de zone", () => {
 
   it("pendant le lever, retour à la zone manga : il finit de se lever, puis retourne prendre un tome", () => {
     const assis = avancer(etatInitial(monde), "manga", 60, monde);
-    const leve = avancer(assis, "guitare", 2, monde);
+    const leve = avancer(assis, "musique", 2, monde);
     expect(leve.image.clip).toBe("se_lever");
     expect(gestes(jouer(leve, () => "manga"))).toEqual([
       "jouer se_lever",
@@ -302,11 +297,11 @@ describe("changement de zone", () => {
   });
 
   it("en marche, zone devant lui : il change de route sans s'arrêter ; zone derrière : il s'arrête pieds au sol", () => {
-    // Vers la bibliothèque depuis la guitare, puis vers les jeux vidéo : même route jusqu'à l'apparition.
-    const depart = avancer(etatInitial(monde), "guitare", 60, monde);
+    // Vers la bibliothèque depuis les vinyles, puis vers les jeux vidéo : même route jusqu'à l'apparition.
+    const depart = avancer(etatInitial(monde), "musique", 60, monde);
     const enRoute = avancer(depart, "jeux_video", 2, monde);
     expect(gestes(jouer(enRoute, () => "manga")).slice(0, 2)).toEqual(["marche marche", PRENDRE[0]]);
-    const retour = jouer(enRoute, () => "guitare");
+    const retour = jouer(enRoute, () => "musique");
     expect(gestes(retour).slice(0, 3)).toEqual(["marche marche", "tour marche", "marche marche"]);
     // Il s'arrête en moins d'un demi-cycle.
     expect(retour.findIndex(({ etat }) => etat.geste.type === "tour") * IMAGE).toBeLessThan(0.33);
@@ -314,7 +309,7 @@ describe("changement de zone", () => {
 
   it("clics rapides : seul le dernier compte", () => {
     const direct = vers("jeux_video").at(-1)!;
-    const clics = ["guitare", "manga", "musique", "manga", "jeux_video"];
+    const clics = ["musique", "manga", "musique", "manga", "jeux_video"];
     const releves = jouer(etatInitial(monde), (t) => clics[Math.min(Math.floor(t / 0.1), 4)]!, 0.5);
     expect(releves.at(-1)!.pose.position).toEqual(direct.pose.position);
     expect(releves.every(({ etat }) => !etat.image.clip.includes("manga"))).toBe(true);
@@ -328,7 +323,7 @@ describe("changement de zone", () => {
     for (let n = 0; n < 200; n++) {
       const clics = Array.from({ length: 4 }, () => ({
         t: hasard() * 25,
-        zone: ZONES[Math.floor(hasard() * 4)]!,
+        zone: ZONES[Math.floor(hasard() * ZONES.length)]!,
       }));
       clics.sort((a, b) => a.t - b.t);
       const zoneA = (t: number) => clics.findLast((c) => c.t <= t)?.zone ?? null;
@@ -449,7 +444,7 @@ describe("animations en pause", () => {
   );
 
   it("figé dans une zone, il repart vers la suivante si on la demande", () => {
-    const fige = suivre(etatInitial(monde), "guitare").at(-1)!;
+    const fige = suivre(etatInitial(monde), "musique").at(-1)!;
     const arrive = suivre(fige, "jeux_video").at(-1)!;
     expect(arrive.place).toEqual(poserEn(etatInitial(monde), "jeux_video", monde).place);
   });

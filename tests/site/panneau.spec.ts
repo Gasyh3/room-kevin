@@ -9,7 +9,6 @@ import { type Pixel, relever } from "../outils/visibles";
 test.use({ viewport: { width: 960, height: 540 } });
 
 const NOMS: Record<string, string> = {
-  guitare: "Guitare",
   jeux_video: "Jeux vidéo",
   manga: "Manga",
   musique: "Musique",
@@ -28,7 +27,7 @@ async function ouvrirFige(page: Page, adresse = "/") {
   return releve;
 }
 
-test("clic sur les quatre zones : vue et panneau ensemble, avant la fin du mouvement", async ({ page }) => {
+test("clic sur les trois zones : vue et panneau ensemble, avant la fin du mouvement", async ({ page }) => {
   const { problemes } = await ouvrirFige(page);
   const { zones, pixelsDe } = await relever(page);
   expect(zones.map((z) => z.cible).sort()).toEqual(Object.keys(NOMS).sort());
@@ -114,16 +113,16 @@ test("flèches : panneau fermé, il le reste ; ouvert, il suit la vue sans prend
 }) => {
   const { problemes } = await ouvrirFige(page);
   await page.keyboard.press("ArrowRight");
-  expect(await etat(page)).toEqual({ vue: "guitare", panneau: null });
+  expect(await etat(page)).toEqual({ vue: "jeux_video", panneau: null });
   await bouton(page, "Découvrir").click();
-  await expect(titre(page, "guitare")).toBeFocused();
+  await expect(titre(page, "jeux_video")).toBeFocused();
   await bouton(page, "Fermer").focus();
   await page.keyboard.press("ArrowRight");
-  expect(await etat(page)).toEqual({ vue: "jeux_video", panneau: "jeux_video" });
-  await expect(titre(page, "jeux_video")).toBeVisible();
+  expect(await etat(page)).toEqual({ vue: "manga", panneau: "manga" });
+  await expect(titre(page, "manga")).toBeVisible();
   await expect(bouton(page, "Fermer")).toBeFocused();
   await bouton(page, "Zone précédente").click();
-  await expect(titre(page, "guitare")).toBeVisible();
+  await expect(titre(page, "jeux_video")).toBeVisible();
   await expect(bouton(page, "Zone précédente")).toBeFocused();
   await bouton(page, "Vue d'ensemble").click();
   expect(await etat(page)).toEqual({ vue: "ensemble", panneau: null });
@@ -164,7 +163,7 @@ test("« Découvrir » au clavier : focus au titre, puis retour au bouton", asyn
 });
 
 test("flèches ignorées dans un champ, une liste ou une zone modifiable", async ({ page }) => {
-  const { problemes } = await ouvrirFige(page, "/?vue=guitare");
+  const { problemes } = await ouvrirFige(page, "/?vue=jeux_video");
   await bouton(page, "Découvrir").click();
   await page.evaluate(() => {
     const zone = document.querySelector("[role=dialog] > div")!;
@@ -177,27 +176,27 @@ test("flèches ignorées dans un champ, une liste ou une zone modifiable", async
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("ArrowRight");
-    expect(await etat(page), id).toEqual({ vue: "guitare", panneau: "guitare" });
+    expect(await etat(page), id).toEqual({ vue: "jeux_video", panneau: "jeux_video" });
   }
   await page.locator("#i").focus();
   await page.keyboard.press("Escape");
-  expect(await etat(page)).toEqual({ vue: "guitare", panneau: null });
+  expect(await etat(page)).toEqual({ vue: "jeux_video", panneau: null });
   expect(problemes).toEqual([]);
 });
 
 test("le panneau s'ouvre sous un pointeur immobile : la zone derrière lui s'éteint", async ({ page }) => {
-  // Panneau en bas : il recouvre la place où était le corps de la guitare.
+  // Panneau en bas : il recouvre la place où était le bas de la bibliothèque.
   await page.setViewportSize({ width: 390, height: 844 });
-  const { problemes } = await ouvrirFige(page, "/?vue=guitare");
+  const { problemes } = await ouvrirFige(page, "/?vue=manga");
   const { pixelsDe } = await relever(page);
-  const { x, y } = pixelsDe(["salon__guitare"], 4).reduce((a, b) => (b.y > a.y ? b : a));
+  const { x, y } = pixelsDe(["salon__bibliotheque"], 4).reduce((a, b) => (b.y > a.y ? b : a));
   await page.mouse.move(x, y);
   const survol = () => page.evaluate(() => window.__room!.survol);
-  await expect.poll(survol).toBe("guitare");
+  await expect.poll(survol).toBe("manga");
   // Au clavier : le pointeur ne bouge plus.
   await bouton(page, "Découvrir").focus();
   await page.keyboard.press("Enter");
-  await expect(titre(page, "guitare")).toBeFocused();
+  await expect(titre(page, "manga")).toBeFocused();
   await pose(page);
   expect((await page.getByRole("dialog").boundingBox())!.y).toBeLessThan(y);
   await expect.poll(survol).toBeNull();
@@ -207,8 +206,8 @@ test("le panneau s'ouvre sous un pointeur immobile : la zone derrière lui s'ét
 test.describe("mouvement réduit", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } });
   test("ouvrir et fermer recadre en une image, sans transition", async ({ page }) => {
-    const { problemes } = await ouvrirFige(page, "/?vue=guitare");
-    const coin = (await coinsDesZones()).guitare![0]!;
+    const { problemes } = await ouvrirFige(page, "/?vue=jeux_video");
+    const coin = (await coinsDesZones()).jeux_video![0]!;
     for (const nom of ["Découvrir", "Fermer"]) {
       const places = await page.evaluate(
         async ([point, texte]) => {
@@ -243,7 +242,7 @@ for (const [width, height] of [
     page,
   }) => {
     await page.setViewportSize({ width, height });
-    const { problemes } = await ouvrirFige(page, "/?vue=guitare");
+    const { problemes } = await ouvrirFige(page, "/?vue=jeux_video");
     await bouton(page, "Découvrir").click();
     const zones = await coinsDesZones();
     const boite = async (nom: string) => (await bouton(page, nom).boundingBox())!;
@@ -288,9 +287,6 @@ for (const [width, height] of [
 }
 
 for (const [width, height, vue] of [
-  [1024, 768, "guitare"],
-  [1280, 720, "guitare"],
-  [1920, 1080, "guitare"],
   [1024, 768, "musique"],
   [1280, 720, "musique"],
   [1920, 1080, "musique"],

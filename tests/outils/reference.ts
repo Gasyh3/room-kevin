@@ -128,10 +128,16 @@ const huitCoins = ({ min, max }: { min: readonly number[]; max: readonly number[
     (k) => [0, 1, 2].map((i) => ((k >> i) & 1 ? max : min)[i]!) as unknown as Point,
   );
 
+/** Zones de clic que l'application propose. Celle de la guitare reste dans le modèle, mais l'objet n'est qu'un décor. */
+export const zonesDeClic = (salon: Document): Node[] =>
+  salon
+    .getRoot()
+    .listNodes()
+    .filter((n) => n.getExtras().cliquable && n.getExtras().cible !== "guitare");
+
 /** Huit coins de chaque zone de clic, lus dans le GLB sans three. */
 export async function coinsDesZones(): Promise<Record<string, Point[]>> {
-  const noeuds = (await lireGlb("salon")).getRoot().listNodes();
-  const zones = noeuds.filter((n) => n.getExtras().cliquable);
+  const zones = zonesDeClic(await lireGlb("salon"));
   return Object.fromEntries(
     zones.map((n) => {
       return [n.getExtras().cible as string, huitCoins(getBounds(n))];

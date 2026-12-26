@@ -15,7 +15,7 @@ beforeAll(async () => {
   meubles = blocs(salon);
 });
 
-const ZONES = ["guitare", "jeux_video", "manga", "musique"];
+const ZONES = ["jeux_video", "manga", "musique"];
 
 describe("courbe", () => {
   const graphe = {
@@ -74,9 +74,9 @@ describe("trajets dans le salon", () => {
     [null, "manga"],
     ["musique", "manga"],
     ["jeux_video", "manga"],
-    ["manga", "guitare"],
+    ["manga", "musique"],
     [null, "jeux_video"],
-    ["guitare", "jeux_video"],
+    ["musique", "jeux_video"],
   ] as const)(
     "%s → %s : aucun membre dans un meuble, corps entier dans le salon",
     { timeout: 60_000 },
@@ -124,7 +124,7 @@ describe("trajets dans le salon", () => {
       const pire = { nom: "aucun", m: 0, cas: "" };
       const instants = [5.2, 5.5, 5.8, 6.1, 9.3, 9.6, 9.9, 10.3, 15.8, 16.1, 16.4, 16.7, 17, 17.3, 17.7];
       for (const instant of instants)
-        for (const puis of ["guitare", "jeux_video"]) {
+        for (const puis of ["musique", "jeux_video"]) {
           let etat = avancer(etatInitial(monde), "manga", instant, monde);
           for (let t = 0; t < 3; t += 1 / 15) {
             etat = avancer(etat, puis, 1 / 15, monde);

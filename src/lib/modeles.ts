@@ -28,7 +28,7 @@ import {
 } from "./extras";
 import { limiterPortee } from "./portee";
 import type { SceneDisponible } from "./scenes";
-import { ordonner, type Zone } from "./vues";
+import { estDecor, ordonner, type Zone } from "./vues";
 
 export interface ZoneSalon extends Zone {
   /** Boîte de clic du GLB, jamais dessinée. */
@@ -39,7 +39,7 @@ export interface ZoneSalon extends Zone {
 
 export interface Salon {
   scene: Object3D;
-  /** Zones de clic (`cliquable`), dans l'ordre de la navigation. */
+  /** Zones de clic (`cliquable`), sans les décors, dans l'ordre de la navigation. */
   zones: ZoneSalon[];
   /** Points de passage du personnage. */
   points: { name: string; userData: Record<string, unknown>; position: Point }[];
@@ -133,7 +133,8 @@ function preparerSalon(scene: Object3D, nom: SceneDisponible): Salon {
   scene.traverse((o) => {
     if (o.userData.cliquable) {
       o.visible = false;
-      zones.push(lireZone(o, scene, nom));
+      const zone = lireZone(o, scene, nom);
+      if (!estDecor(zone.cible)) zones.push(zone);
     }
     if (o.name.startsWith(`${nom}__lumiere_`)) {
       const { lumiere, led, portee } = creerLumiere(o);

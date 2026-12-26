@@ -15,7 +15,7 @@ import {
   Vector3,
 } from "three";
 import type { ExtrasZone } from "../../src/lib/extras";
-import { lireGlb } from "./reference";
+import { lireGlb, zonesDeClic } from "./reference";
 
 export interface Pixel {
   x: number;
@@ -31,14 +31,10 @@ export interface ZoneGlb {
 }
 
 export function zonesGlb(doc: Document): ZoneGlb[] {
-  return doc
-    .getRoot()
-    .listNodes()
-    .filter((n) => n.getExtras().cliquable)
-    .map((n) => {
-      const { cible, objets, meuble } = n.getExtras() as unknown as ExtrasZone;
-      return { cible, noeuds: [...objets, ...(meuble ? [meuble] : [])].map((r) => `salon__${r}`) };
-    });
+  return zonesDeClic(doc).map((n) => {
+    const { cible, objets, meuble } = n.getExtras() as unknown as ExtrasZone;
+    return { cible, noeuds: [...objets, ...(meuble ? [meuble] : [])].map((r) => `salon__${r}`) };
+  });
 }
 
 function maillage(noeud: Node, primitive: Primitive): Mesh {

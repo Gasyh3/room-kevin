@@ -1,6 +1,6 @@
 # room-kevin
 
-Kevin's Room : un site qui montre les hobbys de Kévin (guitare, basket, manga, jeux vidéo) dans des pièces 3D en
+Kevin's Room : un site qui montre les hobbys de Kévin (jeux vidéo, manga, musique) dans des pièces 3D en
 coupe, vues en isométrique, avec un personnage animé. Next.js, React Three Fiber, modèles faits dans Blender.
 
 ## Installer
@@ -32,11 +32,13 @@ Puis ouvrir http://localhost:3010. Pour la version construite : `npm run build`,
 | « Ambiance »                        | Auto, Jour, Crépuscule ou Nuit         |
 | « Animations »                      | met la télé et le personnage en pause  |
 | « Version texte », `/?texte`        | tous les hobbys, sans 3D ni image      |
+| « Mentions », `/mentions`           | droits, retrait, hébergeur, données    |
 | `/?vue=<cible>`                     | ouvre directement une vue              |
 | `/?clip=<nom>`                      | joue une animation (page d'essai)      |
 | `/?clip=marche&vitesse=<0.5 à 2>`   | règle la marche (avec un point, 1.5)   |
 
-- **Vues** : `ensemble`, `guitare`, `jeux_video`, `manga`, `musique`. Elles viennent des zones de clic du modèle.
+- **Vues** : `ensemble`, `jeux_video`, `manga`, `musique`. Elles viennent des zones de clic du modèle. La guitare est un
+  simple décor : sa zone reste dans le modèle, mais l'application l'ignore (`DECORS` dans `src/lib/vues.ts`).
 - **Ambiances** : en Auto, l'heure du visiteur décide. Jour de 07:00 à 18:00, crépuscule de 18:00 à 20:30, nuit de 20:30 à
   07:00. Un choix manuel tient jusqu'au rechargement. Heures, couleurs, lumières, rideaux et survol : tout se règle dans
   `src/lib/ambiance.ts`.
@@ -47,8 +49,8 @@ Puis ouvrir http://localhost:3010. Pour la version construite : `npm run build`,
 - **Version texte** : elle reprend `src/lib/hobbys.ts`, dans l'ordre des zones de `src/lib/vues.ts`. Elle s'affiche aussi sans
   JavaScript, sans WebGL 2, ou si la 3D échoue. Mise en page : `src/components/VersionTexte.tsx`.
 - **Petits écrans** : debout, ou couché sous 500 px de haut, la vue d'ensemble se serre sur le salon, et la vue Manga montre aussi
-  le départ du personnage. Les vues Guitare et Musique
-  montrent aussi le personnage arrivé, à côté. Réglages : `MARGE_SERREE` et `HAUTEUR_COUCHE` dans `src/lib/cadrage.ts`.
+  le départ du personnage. La vue Musique
+  montre aussi le personnage arrivé, à côté. Réglages : `MARGE_SERREE` et `HAUTEUR_COUCHE` dans `src/lib/cadrage.ts`.
 - **Ombres** : 3072 sur ordinateur et tablette, 2048 sur téléphone (`OMBRES` dans `src/lib/ambiance.ts`).
 - **Pause** : « Animations » arrête les jeux de la télé, l'attente et la lecture du personnage. S'il est en route vers une zone,
   il y va, puis se fige. Les changements de vue et d'ambiance restent animés.
@@ -72,11 +74,16 @@ Tout est dans `src/lib/hobbys.ts` : une liste de titres par zone, dans l'ordre d
   vérifie les textes exacts.
 - **Ajouter un mot de Kévin** : ajouter une ligne `mot: "…",` au titre, sans guillemets français : ils s'affichent tout
   seuls.
-- **Retirer une image** : supprimer son fichier dans `public/images/hobbys/` et sa ligne `image`. La fiche reste
-  correcte. Dans le salon, la pochette redevient grise et la télé saute le jeu. Les tests, eux, nomment les images : adapter
+- **Refaire les cartes** : `npm run cartes` dessine les images de `public/images/hobbys/` avec Chromium (celui des tests) et
+  la police Ubuntu Sans du système (paquet `fonts-ubuntu`). Pour un titre changé ou ajouté, adapter `CARTES` dans
+  `scripts/cartes.mjs` : le script s'arrête si les textes ne correspondent plus. Pour voir une planche sans rien changer :
+  `npm run cartes -- --vers <dossier>`. Compositions originales seulement : jamais de logo, de personnage ni de jaquette.
+- **Lien vers la page officielle** : ligne `lien`, seulement après avoir ouvert la page. Recopier dans `tests/outils/textes.ts`.
+- **Retirer une carte** : supprimer son fichier dans `public/images/hobbys/`, sa ligne `image` et sa composition. La fiche
+  reste correcte. Dans le salon, la pochette redevient grise et la télé saute le jeu. Les tests, eux, nomment les images : adapter
   `tests/outils/faces.ts`.
 
-La mise en page des fiches est dans `src/lib/contenus.tsx`.
+La mise en page des fiches est dans `src/lib/contenus.tsx`. Le texte des droits est dans `src/app/mentions/page.tsx`.
 
 ## Tester
 
@@ -86,7 +93,7 @@ La mise en page des fiches est dans `src/lib/contenus.tsx`.
 | `npm run typecheck`    | TypeScript strict                                         |
 | `npm run lint`         | ESLint                                                    |
 | `npm run format:check` | Prettier (`npm run format` pour corriger)                 |
-| `npm run captures`     | images dans `docs/captures/p08/` (non versionné)          |
+| `npm run captures`     | images dans `docs/captures/p09/` (non versionné)          |
 
 Les tests ouvrent le site à midi, sauf demande contraire : troisième argument de `ouvrir()`, dans `tests/outils/page.ts`.
 
@@ -105,4 +112,4 @@ Les sources Blender et les GLB sont dans `assets-3d/` (contrat : `assets-3d/CONV
 Marche à suivre pour Vercel et essais sur téléphone : `docs/MISE_EN_LIGNE.md`.
 
 L'image de partage est `src/app/opengraph-image.jpg`. Pour la refaire : `npm run captures -- -g "image de partage"`, puis
-copier `docs/captures/p08/partage_1200x630.jpg` à sa place.
+copier `docs/captures/p09/partage_1200x630.jpg` à sa place.

@@ -3,7 +3,6 @@ import { coinsDesZones } from "../outils/reference";
 import { ouvrir } from "../outils/page";
 
 const NOMS: Record<string, string> = {
-  guitare: "Guitare",
   jeux_video: "Jeux vidéo",
   manga: "Manga",
   musique: "Musique",
@@ -24,7 +23,7 @@ test("boutons : suivante, précédente, vue d'ensemble", async ({ page }) => {
   const { problemes } = await ouvrir(page, "/");
   await arrivee(page, "ensemble");
   const bouton = (name: string) => page.getByRole("button", { name, exact: true });
-  for (const vue of [...ZONES, "guitare"]) {
+  for (const vue of [...ZONES, "jeux_video"]) {
     await bouton("Zone suivante").click();
     await arrivee(page, vue);
   }
@@ -42,14 +41,14 @@ test("clavier : flèches en boucle, Échap, focus visible", async ({ page }) => 
   await page.keyboard.press("ArrowLeft");
   await arrivee(page, "musique");
   await page.keyboard.press("ArrowRight");
-  await arrivee(page, "guitare");
+  await arrivee(page, "jeux_video");
   await page.keyboard.press("Escape");
   await arrivee(page, "ensemble");
   await page.keyboard.press("ArrowRight");
-  await arrivee(page, "guitare");
+  await arrivee(page, "jeux_video");
   // Alt + flèche est laissé au navigateur.
   await page.keyboard.press("Alt+ArrowUp");
-  expect((await etat(page)).vue).toBe("guitare");
+  expect((await etat(page)).vue).toBe("jeux_video");
 
   await page.keyboard.press("Tab");
   const premier = page.getByRole("button", { name: "Zone précédente" });
@@ -63,10 +62,11 @@ test("clavier : flèches en boucle, Échap, focus visible", async ({ page }) => 
 test("changer de vue pendant le mouvement : finit sur la dernière demande", async ({ page }) => {
   const { problemes } = await ouvrir(page, "/");
   await page.keyboard.press("ArrowRight");
-  expect(await etat(page)).toEqual({ vue: "guitare", enTransition: true });
+  expect(await etat(page)).toEqual({ vue: "jeux_video", enTransition: true });
   await page.waitForTimeout(150);
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
   expect(await etat(page)).toEqual({ vue: "manga", enTransition: true });
   await arrivee(page, "manga");
   const coins = (await coinsDesZones()).manga!;
@@ -85,6 +85,11 @@ test("?vue= : ouverture directe, valeur inconnue, et ?clip= en même temps", asy
   await page.goto("/?vue=grenier");
   await page.waitForFunction(() => window.__room?.pret);
   await arrivee(page, "ensemble");
+
+  // Simple décor : son ancienne vue n'existe plus.
+  await page.goto("/?vue=guitare");
+  await page.waitForFunction(() => window.__room?.pret);
+  await arrivee(page, "ensemble");
   expect(problemes).toEqual([]);
 });
 
@@ -92,7 +97,7 @@ test.describe("mouvement réduit", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } });
   test("la caméra arrive en une image", async ({ page }) => {
     const { problemes } = await ouvrir(page, "/");
-    const coin = (await coinsDesZones()).guitare![0]!;
+    const coin = (await coinsDesZones()).jeux_video![0]!;
     // Place d'un point à l'écran à chaque image, de la demande à la fin annoncée.
     const places = await page.evaluate(async (point) => {
       const room = window.__room!;
@@ -106,7 +111,7 @@ test.describe("mouvement réduit", () => {
     }, coin);
     // Deux places seulement : celle de départ et celle d'arrivée.
     expect(new Set(places.map((x) => x.toFixed(6))).size).toBe(2);
-    await arrivee(page, "guitare");
+    await arrivee(page, "jeux_video");
     expect(problemes).toEqual([]);
   });
 });

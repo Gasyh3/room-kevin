@@ -1,4 +1,5 @@
 import { Contenu } from "@/lib/contenus";
+import { MENTIONS } from "@/lib/mentions";
 import { CIBLES, nomZone } from "@/lib/vues";
 
 /**
@@ -23,9 +24,15 @@ export function VersionTexte() {
           <h2 id={`texte-${cible}`} className="mb-3 text-xl font-semibold">
             {nomZone(cible)}
           </h2>
-          <Contenu cible={cible} sansImages />
+          <Contenu cible={cible} sansCartes />
         </section>
       ))}
+      <a
+        href={MENTIONS}
+        className="mt-8 flex h-11 w-fit items-center rounded text-sm underline underline-offset-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
+      >
+        Droits et mentions
+      </a>
     </div>
   );
 }

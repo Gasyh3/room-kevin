@@ -3,22 +3,20 @@ import { type Document, getBounds, type Node } from "@gltf-transform/core";
 import { Box3, Matrix4, Triangle, Vector3 } from "three";
 import type { Point } from "../../src/lib/extras";
 import { lireMonde, type Monde, type Pose } from "../../src/lib/visite";
-import { extrasPersonnage, noeudGlb, poser } from "./reference";
+import { extrasPersonnage, noeudGlb, poser, zonesDeClic } from "./reference";
 
 export function mondeGlb(salon: Document, personnage: Document): Monde {
   const noeuds = salon.getRoot().listNodes();
   const points = noeuds
     .filter((n) => n.getExtras().wp)
     .map((n) => ({ name: n.getName(), userData: n.getExtras(), position: n.getWorldTranslation() }));
-  const zones = noeuds
-    .filter((n) => n.getExtras().cliquable)
-    .map((n) => {
-      const { min, max } = getBounds(n);
-      return {
-        cible: n.getExtras().cible as string,
-        milieu: min.map((v, i) => (v + max[i]!) / 2) as unknown as Point,
-      };
-    });
+  const zones = zonesDeClic(salon).map((n) => {
+    const { min, max } = getBounds(n);
+    return {
+      cible: n.getExtras().cible as string,
+      milieu: min.map((v, i) => (v + max[i]!) / 2) as unknown as Point,
+    };
+  });
   const { azimut_deg } = noeudGlb(salon, "salon__camera_cible").getExtras();
   return lireMonde(points, zones, extrasPersonnage(personnage), ((azimut_deg as number) * Math.PI) / 180);
 }

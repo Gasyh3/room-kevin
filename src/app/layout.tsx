@@ -4,7 +4,7 @@ import "./globals.css";
 
 const title = "Kevin's Room";
 const description =
-  "Le salon de Kévin en 3D, avec son personnage : découvre ses hobbys, la guitare, les jeux vidéo, les mangas et la musique.";
+  "Le salon de Kévin en 3D, avec son personnage : découvre ses hobbys, les jeux vidéo, les mangas et la musique.";
 
 // Image et icônes : fichiers `opengraph-image`, `icon` et `apple-icon` de ce dossier. Next.js donne leur adresse complète
 // à partir du domaine que Vercel fournit pendant le build (VERCEL_PROJECT_PRODUCTION_URL).

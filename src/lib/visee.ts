@@ -21,8 +21,8 @@ type Role = { zone: string } | "structure" | "decor";
 
 /**
  * Trouve la zone visée par le pointeur : celle du premier objet visible sous lui. Un décor (canapé, fauteuil,
- * affiche, plante, tapis, personnage) arrête le rayon. Sur la structure nue (mur, sol), la boîte de clic la plus
- * proche prend le relais : un objet fin, comme la guitare, reste facile à viser.
+ * affiche, plante, tapis, guitare, personnage) arrête le rayon. Sur la structure nue (mur, sol), la boîte de clic la
+ * plus proche prend le relais : un objet fin reste facile à viser.
  */
 export class Visee {
   private readonly rayon = new Raycaster();
@@ -34,9 +34,9 @@ export class Visee {
     private readonly zones: readonly ZoneVisee[],
     private readonly personnage: Object3D,
   ) {
-    const volumes = new Set(zones.map((z) => z.volume));
     const visiter = (o: Object3D, herite: Role) => {
-      if (volumes.has(o)) return;
+      // Boîtes de clic, y compris celles que l'application ignore : le rayon les traverse.
+      if (o.userData.cliquable) return;
       const zone = zones.find((z) => z.noeuds.includes(o));
       const decor = o.userData.meuble || o.userData.petit_objet;
       const role: Role = zone ? { zone: zone.cible } : decor ? "decor" : herite;

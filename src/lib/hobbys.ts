@@ -13,39 +13,38 @@ export interface Titre {
   detail: string;
   /** Phrase de Kévin, sans guillemets. Absente : rien ne s'affiche à sa place. */
   mot?: string;
-  /** Pour retirer une image : supprimer cette ligne et le fichier. La fiche reste correcte. */
+  /** Carte dessinée par `npm run cartes`. Pour la retirer : supprimer cette ligne et le fichier. La fiche reste correcte. */
   image?: Image;
+  /** Page officielle du titre, ouverte et vérifiée à la main. Absente : pas de lien. */
+  lien?: string;
 }
-
-/** Affiché à la place d'une liste vide. */
-export const A_VENIR = "Contenu à venir.";
-
-/** Affiché sous une liste qui a au moins une image. */
-export const DROITS_IMAGES = "Images : © leurs ayants droit respectifs.";
 
 /** Titres de chaque zone, dans l'ordre d'affichage. Une `cible` oubliée est une erreur de type. */
 export const HOBBYS: Record<Cible, readonly Titre[]> = {
-  guitare: [],
   jeux_video: [
     {
       titre: "Elden Ring",
       detail: "FromSoftware · 2022",
       image: { src: "/images/hobbys/elden-ring.webp", largeur: 720, hauteur: 405 },
+      lien: "https://en.bandainamcoent.eu/elden-ring/elden-ring",
     },
     {
       titre: "League of Legends",
       detail: "Riot Games · 2009",
       image: { src: "/images/hobbys/league-of-legends.webp", largeur: 720, hauteur: 405 },
+      lien: "https://www.leagueoflegends.com/fr-fr/",
     },
     {
       titre: "Grand Theft Auto VI",
       detail: "Rockstar Games · 2026",
       image: { src: "/images/hobbys/gta-vi.webp", largeur: 720, hauteur: 405 },
+      lien: "https://www.rockstargames.com/VI",
     },
     {
       titre: "NBA 2K27",
       detail: "Visual Concepts · 2026",
       image: { src: "/images/hobbys/nba-2k27.webp", largeur: 720, hauteur: 405 },
+      lien: "https://nba.2k.com/2k27/",
     },
   ],
   manga: [

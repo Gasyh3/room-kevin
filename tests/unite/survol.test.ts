@@ -95,6 +95,7 @@ describe("visée", () => {
     const [a, b] = [boite("a", mat, 0, 2, 0.4), boite("b", mat, 0, 0, 2)];
     const [va, vb] = [boite("va", mat, 0, 2, 1), boite("vb", mat, 0, 0, 2.4)];
     va.visible = vb.visible = false;
+    va.userData.cliquable = vb.userData.cliquable = true;
     salon.add(mur, a, b, va, vb);
     const zones = [
       { cible: "a", volume: va, noeuds: [a] },
@@ -126,6 +127,15 @@ describe("visée", () => {
     decor.userData[extra] = true;
     salon.add(decor);
     expect(pret()(0)).toBeNull();
+  });
+  it("boîte de clic d'un décor, inconnue des zones : le rayon la traverse", () => {
+    const { mat, salon, pret } = monter();
+    const ignoree = boite("ignoree", mat, 1.1, 4, 2.5);
+    ignoree.visible = false;
+    ignoree.userData.cliquable = true;
+    salon.add(ignoree);
+    const viser = pret();
+    expect([viser(0), viser(1.1), viser(2)]).toEqual(["a", "b", null]);
   });
   it("un décor derrière la boîte de clic n'est pas cliquable non plus", () => {
     const { mat, salon, pret } = monter();

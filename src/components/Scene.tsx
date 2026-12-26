@@ -35,6 +35,7 @@ import { Annonce } from "./Annonce";
 import { Barre } from "./Barre";
 import { ContextePerdu } from "./ContextePerdu";
 import { Interaction } from "./Interaction";
+import { LienMentions } from "./LienMentions";
 import { Message } from "./Message";
 import { Panneau } from "./Panneau";
 import { PauseAnimations } from "./PauseAnimations";
@@ -74,7 +75,7 @@ async function preparer(): Promise<Contenu> {
 }
 
 /** Zones où il s'arrête à côté : sur un petit écran, ou panneau ouvert, une image serrée sur la zone le couperait. */
-const ZONES_A_COTE: readonly Cible[] = ["guitare", "musique"];
+const ZONES_A_COTE: readonly Cible[] = ["musique"];
 
 /**
  * Caméra orthographique, d'azimut et d'élévation fixes : seuls changent le point visé et la hauteur visible. Dans la
@@ -307,6 +308,7 @@ export default function Scene() {
               </a>
             </div>
           </Ambiance>
+          <LienMentions />
           <Annonce />
         </>
       )}

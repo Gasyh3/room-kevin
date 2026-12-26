@@ -3,7 +3,6 @@ import type { Cible } from "../../src/lib/vues";
 
 /** Textes attendus dans chaque panneau, recopiés de la consigne P04 : titre, puis détail. */
 export const TEXTES: Record<string, readonly (readonly [string, string])[]> = {
-  guitare: [],
   jeux_video: [
     ["Elden Ring", "FromSoftware · 2022"],
     ["League of Legends", "Riot Games · 2009"],
@@ -30,12 +29,21 @@ export const IMAGES: Record<string, readonly string[]> = Object.fromEntries(
   ]),
 );
 
-export const DROITS = "Images : © leurs ayants droit respectifs.";
+/** Pages officielles vérifiées, dans l'ordre des titres. */
+export const LIENS: Record<string, readonly string[]> = {
+  jeux_video: [
+    "https://en.bandainamcoent.eu/elden-ring/elden-ring",
+    "https://www.leagueoflegends.com/fr-fr/",
+    "https://www.rockstargames.com/VI",
+    "https://nba.2k.com/2k27/",
+  ],
+  manga: [],
+  musique: [],
+};
 
-/** Texte du panneau, sans son titre ni son bouton, une ligne par élément. Les mots de Kévin viennent des données. */
+/** Texte du panneau, sans son titre, ses liens ni son bouton, une ligne par élément. Les mots de Kévin viennent des données. */
 export function lignes(cible: string): string[] {
   const titres = TEXTES[cible]!;
-  if (titres.length === 0) return ["Contenu à venir."];
   const mots = HOBBYS[cible as Cible].map(({ mot }) => (mot ? [`«\u00a0${mot}\u00a0»`] : []));
-  return [...titres.flatMap((t, i) => [...t, ...mots[i]!]), ...(IMAGES[cible]!.length > 0 ? [DROITS] : [])];
+  return titres.flatMap((t, i) => [...t, ...mots[i]!]);
 }

@@ -8,11 +8,9 @@ import type { Cible } from "./vues";
 // d'après la pose, la place et la zone voulue. Le dernier choix gagne donc toujours, à n'importe quel moment.
 
 /**
- * Point de passage où il s'arrête pour chaque zone sans geste. À `guitare`, il cacherait 91 % de la guitare à la
- * caméra : il s'arrête un point avant. La zone manga suit les extras de ses clips.
+ * Point de passage où il s'arrête pour chaque zone sans geste. La zone manga suit les extras de ses clips.
  */
 export const POINT_PAR_ZONE: Record<Exclude<Cible, "manga">, string> = {
-  guitare: "sud_fauteuil",
   jeux_video: "tele",
   musique: "sud_fauteuil",
 };

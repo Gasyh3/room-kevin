@@ -32,10 +32,9 @@ function dureePrevue(zone: string): number {
 }
 
 for (const [zone, touches] of [
-  ["guitare", 1],
-  ["jeux_video", 2],
-  ["manga", 3],
-  ["musique", 4],
+  ["jeux_video", 1],
+  ["manga", 2],
+  ["musique", 3],
 ] as const)
   test(`${zone} : panneau ouvert tout de suite, puis le personnage arrive à son heure`, async ({ page }) => {
     const { problemes } = await ouvrir(page, "/");
@@ -185,7 +184,7 @@ test("vue Manga en direct : fixe pendant la prise, puis elle le suit ; Échap et
   await page.waitForFunction(() => !window.__room!.enTransition);
   await page.evaluate(() => window.__room!.figer(25));
   const loin = await page.evaluate(() => window.__room!.mesurer().ecran);
-  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowRight");
   await page.waitForFunction(() => window.__room!.vue === "manga" && !window.__room!.enTransition);
   expect(await page.evaluate(horsCadre)).toBeNull();
   expect(await page.evaluate(() => window.__room!.mesurer().ecran)).not.toEqual(loin);
@@ -201,7 +200,7 @@ test("?vue= : même visite qu'un clic ; Échap ne l'arrête pas, une autre zone 
   await page.waitForTimeout(500);
   expect(await etat(page)).toMatchObject({ zone: "manga", arrive: false });
   // Clics rapides : seul le dernier compte.
-  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
   await expect
     .poll(() => etat(page), { timeout: 40_000 })
     .toMatchObject({ zone: "musique", arrive: true, clip: "attente" });
@@ -209,7 +208,7 @@ test("?vue= : même visite qu'un clic ; Échap ne l'arrête pas, une autre zone 
 });
 
 test("page d'essai ?clip= : le personnage ne suit pas les zones", async ({ page }) => {
-  const { problemes } = await ouvrir(page, "/?clip=attente&vue=guitare");
+  const { problemes } = await ouvrir(page, "/?clip=attente&vue=musique");
   await page.waitForTimeout(2500);
   const { racine } = await page.evaluate(() => window.__room!.mesurer());
   expect(ecart(racine.position, [0, 0, 0])).toBeLessThan(1e-4);
@@ -220,7 +219,7 @@ test.describe("mouvement réduit", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } });
   test("posé directement à la place finale, sans marche", async ({ page }) => {
     const { problemes } = await ouvrir(page, "/");
-    for (const zone of ["guitare", "jeux_video", "manga", "musique"]) {
+    for (const zone of ["jeux_video", "manga", "musique"]) {
       const places = await page.evaluate(async () => {
         const room = window.__room!;
         const place = () => room.mesurer().racine.position.join();

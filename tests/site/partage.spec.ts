@@ -8,6 +8,8 @@ test("partage : titre, description, icônes et image d'aperçu", async ({ page, 
   await expect(page).toHaveTitle("Kevin's Room");
   const description = await meta("description");
   expect(description).toContain("Le salon de Kévin en 3D");
+  expect(description).toContain("les jeux vidéo, les mangas et la musique");
+  expect(description).not.toContain("guitare");
   for (const reseau of ["og", "twitter"]) {
     expect(await meta(`${reseau}:title`)).toBe("Kevin's Room");
     expect(await meta(`${reseau}:description`)).toBe(description);
@@ -31,7 +33,7 @@ test("partage : titre, description, icônes et image d'aperçu", async ({ page, 
 });
 
 test("CSP sur chaque réponse, sans 'unsafe-eval'", async ({ request }) => {
-  for (const adresse of ["/", "/?texte", "/nulle-part", "/icon.svg"]) {
+  for (const adresse of ["/", "/?texte", "/mentions", "/nulle-part", "/icon.svg"]) {
     const csp = (await request.get(adresse)).headers()["content-security-policy"]!;
     expect(csp, adresse).toContain("default-src 'self'");
     expect(csp, adresse).not.toContain("'unsafe-eval'");

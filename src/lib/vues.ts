@@ -11,11 +11,15 @@ export interface Zone {
 
 /** Nom affiché de chaque `cible`. L'ordre des lignes est celui de la navigation. */
 const NOMS_PAR_CIBLE = {
-  guitare: "Guitare",
   jeux_video: "Jeux vidéo",
   manga: "Manga",
   musique: "Musique",
 } as const;
+
+/** Zones de clic du modèle que l'application ignore : leurs objets sont de simples décors. */
+const DECORS: readonly string[] = ["guitare"];
+
+export const estDecor = (cible: string) => DECORS.includes(cible);
 
 /** Zones que l'application sait nommer. */
 export type Cible = keyof typeof NOMS_PAR_CIBLE;

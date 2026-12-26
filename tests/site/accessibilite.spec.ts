@@ -62,7 +62,7 @@ test("pause : l'attente se fige, une marche demandée se termine puis se fige, t
   await page.keyboard.press("ArrowRight");
   await page.waitForFunction(() => window.__room!.personnage.geste === "marche");
   await page.waitForFunction(() => window.__room!.personnage.arrive, null, { timeout: 60_000 });
-  await expect(annonce(page)).toHaveText("Le personnage est près de la guitare.");
+  await expect(annonce(page)).toHaveText("Le personnage est devant la télé.");
   expect(await poses(page, 1500)).toBe(1);
   await relance(page).click();
   expect(await poses(page, 1500)).toBeGreaterThan(3);
@@ -99,7 +99,6 @@ test("annonce : une seule phrase, à l'arrivée du personnage", async ({ page })
     }).observe(p, { childList: true, characterData: true, subtree: true });
   });
   await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowRight");
   await page.waitForFunction(() => window.__room!.personnage.arrive, null, { timeout: 60_000 });
   await expect(annonce(page)).toHaveText("Le personnage est devant la télé.");
   // Il repart : la phrase s'efface, sans rien dire de ses gestes.
@@ -122,9 +121,9 @@ test.describe("mouvement réduit", () => {
     await expect(pause(page)).toHaveCount(0);
     expect(await poses(page, 1500)).toBe(1);
     for (const phrase of [
-      "Le personnage est près de la guitare.",
       "Le personnage est devant la télé.",
       "Le personnage lit un manga dans le fauteuil.",
+      "Le personnage est près des vinyles.",
     ]) {
       await page.keyboard.press("ArrowRight");
       await expect(annonce(page)).toHaveText(phrase);
@@ -146,7 +145,7 @@ test("clavier : toutes les commandes dans l'ordre, contour visible, textes contr
   await page.getByRole("button", { name: "Découvrir", exact: true }).click();
   await page.locator("[role=dialog]").evaluate((p) => Promise.all(p.getAnimations().map((a) => a.finished)));
   const suite: string[] = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 10; i++) {
     await page.keyboard.press("Tab");
     const { nom, contour } = await page.evaluate(() => {
       const e = document.activeElement!;
@@ -162,6 +161,7 @@ test("clavier : toutes les commandes dans l'ordre, contour visible, textes contr
   expect(suite).toEqual([
     "Fermer",
     "liste",
+    "Droits et mentions",
     "Zone précédente",
     "Zone suivante",
     "Vue d'ensemble",

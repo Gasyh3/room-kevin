@@ -55,10 +55,11 @@ for (const [width, height, ombres] of [
         "Ambiance",
         "Mettre les animations en pause",
         "Version texte",
+        "Mentions",
       ]);
 
       // Vue Manga, panneau fermé : tout le corps, du départ à la lecture.
-      for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+      for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowRight");
       await page.waitForFunction(() => !window.__room!.enTransition);
       for (const t of [0, 0.5, 1, 2, 4, 6, 7.5, 13, 25]) {
         await page.evaluate((t) => window.__room!.figer(t), t);
@@ -94,9 +95,6 @@ for (const [width, height, ombres] of [
   });
 
 for (const [width, height, vue] of [
-  [390, 844, "guitare"],
-  [844, 390, "guitare"],
-  [768, 1024, "guitare"],
   [390, 844, "musique"],
   [844, 390, "musique"],
   [768, 1024, "musique"],

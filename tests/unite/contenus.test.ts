@@ -8,7 +8,7 @@ import { type Cible, CIBLES, nomZone } from "@/lib/vues";
 import { VersionTexte } from "@/components/VersionTexte";
 import { zonesGlb } from "../outils/visibles";
 import { lireGlb } from "../outils/reference";
-import { DROITS, IMAGES, lignes, TEXTES } from "../outils/textes";
+import { LIENS, lignes, TEXTES } from "../outils/textes";
 
 const cibles = Object.keys(HOBBYS) as Cible[];
 const tous: Titre[] = cibles.flatMap((c) => [...HOBBYS[c]]);
@@ -28,17 +28,20 @@ describe("contenu des panneaux", () => {
     for (const cible of cibles) {
       const html = renderToStaticMarkup(createElement(Contenu, { cible }));
       for (const ligne of lignes(cible)) expect(html).toContain(`>${ligne}<`);
-      expect(html.includes(DROITS)).toBe(IMAGES[cible]!.length > 0);
+      const liens = [...html.matchAll(/<a href="([^"]*)"/g)].map((m) => m[1]);
+      expect(liens).toEqual([...LIENS[cible]!, "/mentions"]);
+      expect(html).not.toContain("ayants droit");
       expect(html).not.toContain("style=");
     }
   });
   it("version texte : toutes les zones dans l'ordre de la navigation, tous les titres, aucune image", () => {
     const html = renderToStaticMarkup(createElement(VersionTexte));
-    const attendu = CIBLES.flatMap((c) => [nomZone(c), ...lignes(c).filter((l) => l !== DROITS)]);
+    const attendu = CIBLES.flatMap((c) => [nomZone(c), ...lignes(c)]);
     const textes = [...html.matchAll(/<(?:h2|h3|p)[^>]*>([^<]*)</g)].map((m) => m[1]);
     expect(textes.slice(1)).toEqual(attendu);
     expect(tous.every((t) => textes.includes(t.titre))).toBe(true);
-    expect(html).not.toMatch(/<img|style=|images\//);
+    expect(html).not.toMatch(/<img|style=|images\/|https:|uitare/);
+    expect(html).toContain('href="/mentions"');
   });
   it("textes exacts, dans l'ordre, aucun titre, détail ni mot vide", () => {
     for (const cible of cibles) expect(HOBBYS[cible].map((t) => [t.titre, t.detail])).toEqual(TEXTES[cible]);
@@ -60,6 +63,7 @@ describe("contenu des panneaux", () => {
     expect(html).toContain("Titre</h3>");
     expect(html).toContain("Détail</p>");
     expect(html).not.toContain("<img");
+    expect(html).not.toContain("<a");
     expect(html).not.toContain("«");
     expect(html.match(/<p/g)).toHaveLength(1);
   });

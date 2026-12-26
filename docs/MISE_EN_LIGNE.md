@@ -8,7 +8,7 @@ Vercel met en ligne la branche `main` par défaut. Or `main` ne contient **pas**
 est sur `local`. Deux solutions :
 
 - **Conseillé : amener `main` au niveau de `local`.** `main` est un ancêtre de `local`, il n'y a donc aucun conflit
-  possible. À faire par Kévin, après le commit de P08 :
+  possible. À faire par Kévin, après le dernier commit :
 
   ```bash
   git push origin local:main
@@ -104,6 +104,8 @@ Un iPhone (Safari) et un Android (Chrome) si possible. Noter l'appareil et ce qu
 - [ ] VoiceOver ou TalkBack : les boutons sont nommés, l'arrivée du personnage est annoncée.
 - [ ] Texte agrandi au maximum : les boutons restent utilisables.
 - [ ] « Version texte », puis « Voir le salon en 3D ».
+- [ ] « Mentions », puis « Revenir au salon ». Si tu actives un outil de mesure de Vercel (Analytics, Speed Insights), la partie
+      « Données » de cette page devient fausse : la corriger d'abord.
 
 **Partage**
 

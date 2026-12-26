@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { useNavigation } from "@/lib/navigation";
 import { ENSEMBLE } from "@/lib/vues";
 
-const CIBLES = ["guitare", "jeux_video", "manga", "musique"];
+const CIBLES = ["jeux_video", "manga", "musique"];
 const nav = () => useNavigation.getState();
 const etat = () => ({ vue: nav().vue, panneau: nav().panneau });
 
@@ -23,10 +23,10 @@ describe("ouverture et fermeture du panneau", () => {
   });
   it("changer de vue n'ouvre pas le panneau, et ne le ferme pas d'une zone à l'autre", () => {
     nav().avancer(1);
-    expect(etat()).toEqual({ vue: "guitare", panneau: false });
-    nav().decouvrir("guitare");
+    expect(etat()).toEqual({ vue: "jeux_video", panneau: false });
+    nav().decouvrir("jeux_video");
     nav().avancer(1);
-    expect(etat()).toEqual({ vue: "jeux_video", panneau: true });
+    expect(etat()).toEqual({ vue: "manga", panneau: true });
   });
   it("vue d'ensemble : ferme aussi le panneau", () => {
     nav().decouvrir("musique");
@@ -40,17 +40,17 @@ describe("ouverture et fermeture du panneau", () => {
     expect({ ...etat(), t: nav().enTransition }).toEqual({ vue: "musique", panneau: false, t: true });
   });
   it("Échap : le panneau d'abord, la vue d'ensemble ensuite", () => {
-    nav().decouvrir("guitare");
+    nav().decouvrir("jeux_video");
     nav().echapper();
-    expect(etat()).toEqual({ vue: "guitare", panneau: false });
+    expect(etat()).toEqual({ vue: "jeux_video", panneau: false });
     nav().echapper();
     expect(etat()).toEqual({ vue: ENSEMBLE, panneau: false });
   });
   it("découvrir la zone déjà ouverte : redemande le focus, sans mouvement", () => {
-    nav().decouvrir("guitare");
+    nav().decouvrir("jeux_video");
     nav().arriver();
     const { ouvertures } = nav();
-    nav().decouvrir("guitare");
+    nav().decouvrir("jeux_video");
     expect(nav().ouvertures).toBe(ouvertures + 1);
     expect(nav().enTransition).toBe(false);
   });
@@ -58,7 +58,7 @@ describe("ouverture et fermeture du panneau", () => {
   it("dernière zone demandée : suit clics, flèches et ?vue=, et reste la même dans la vue d'ensemble", () => {
     const { ouvrir, decouvrir, avancer, echapper, aller } = useNavigation.getState();
     const visite = () => useNavigation.getState().visite;
-    ouvrir(["guitare", "manga"], "ensemble");
+    ouvrir(["jeux_video", "manga"], "ensemble");
     expect(visite()).toBeNull();
     decouvrir("manga");
     expect(visite()).toBe("manga");
@@ -67,10 +67,10 @@ describe("ouverture et fermeture du panneau", () => {
     expect(useNavigation.getState().vue).toBe("ensemble");
     expect(visite()).toBe("manga");
     avancer(1);
-    expect(visite()).toBe("guitare");
+    expect(visite()).toBe("jeux_video");
     aller("ensemble");
-    expect(visite()).toBe("guitare");
-    ouvrir(["guitare", "manga"], "manga");
+    expect(visite()).toBe("jeux_video");
+    ouvrir(["jeux_video", "manga"], "manga");
     expect(visite()).toBe("manga");
   });
 });
