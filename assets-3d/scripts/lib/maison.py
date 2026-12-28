@@ -94,7 +94,7 @@ def elements(nom):
     led = s["led"]
     zl = (hb - led["hauteur"], hb)
     e = led["saillie"]
-    return {
+    res = {
         "dalle": ((x0 - d["debord_sous_murs"], y0, -d["epaisseur"]), (x1, y1 + d["debord_sous_murs"], 0.0)),
         "mur_nord": ((x0 - t, y1, 0.0), (x1, y1 + t, hb)),
         "mur_ouest": ((x0 - t, y0, 0.0), (x0, y1, hb)),
@@ -103,6 +103,12 @@ def elements(nom):
         "led_nord": ((x0, y1 - e, zl[0]), (x1, y1, zl[1])),
         "led_ouest": ((x0, y0, zl[0]), (x0 + e, y1 - e, zl[1])),
     }
+    bas = _bloc_fige(nom).get("led_basse", _brute(nom).get("led_basse"))
+    if bas:                                  # A12 : seconde bande, posée sur les plinthes
+        z0, z1, e = p["sol_z"] + bas["z"], p["sol_z"] + bas["z"] + bas["hauteur"], bas["saillie"]
+        res["led_bas_nord"] = ((x0, y1 - e, z0), (x1, y1, z1))
+        res["led_bas_ouest"] = ((x0, y0, z0), (x0 + e, y1 - e, z1))
+    return res
 
 
 def figer(nom, cle):

@@ -28,14 +28,21 @@ def _lissage():
     return maison.style_meubles()["modeles"]["lissage"]
 
 
-def _pave(cle, a, b, mat, chanfrein, segments=1, pied=False, lisse=None):
-    """Pavé (boîte locale) ; `lisse` = angle de lissage (°), par défaut celui des chanfreins droits."""
+def est_tapis(m):
+    """Meuble posé à plat, qui ne gêne pas le passage : tapis rectangulaire (A02) ou rond (A12)."""
+    return m["type"] in ("tapis", "tapis_rond")
+
+
+def _pave(cle, a, b, mat, chanfrein, segments=1, pied=False, lisse=None, cotes=None, coins=None):
+    """Pavé (boîte locale) ; `lisse` = angle de lissage (°), par défaut celui des chanfreins droits. A12 : `cotes` =
+    cylindre vertical à ce nombre de côtés inscrit dans la boîte ; `coins` = huit sommets d'un pied incliné (ordre de
+    `_pave_maillage`), la boîte est alors sa boîte englobante. Les contrôles se font toujours sur la boîte."""
     if not all(b[i] - a[i] > EPS for i in range(3)):
         raise ValueError(f"pavé {cle} vide : {a} -> {b}")
     if lisse is None:
         lisse = _lissage()["chanfrein_deg"]
     return {"cle": cle, "boite": (tuple(a), tuple(b)), "mat": mat, "chanfrein": chanfrein, "segments": segments,
-            "pied": pied, "lisse": lisse}
+            "pied": pied, "lisse": lisse, "cotes": cotes, "coins": coins}
 
 
 def _type(nom):
@@ -185,6 +192,121 @@ def _tapis(m, md):
     return [_pave("tapis", (-L / 2, -P / 2, 0.0), (L / 2, P / 2, H), "tapis", md["chanfrein"])]
 
 
+# ====================================================================== A12 : meubles du bureau
+
+def _pied_incline(cle, x0, x1, y, h, c, mat):
+    """Pied de section carrée `c`, du sol (x0 = bord bas) au dessous de la traverse (x1 = bord haut), à la profondeur y."""
+    coins = [(x0, y, 0.0), (x0 + c, y, 0.0), (x0 + c, y + c, 0.0), (x0, y + c, 0.0),
+             (x1, y, h), (x1 + c, y, h), (x1 + c, y + c, h), (x1, y + c, h)]
+    return _pave(cle, (min(x0, x1), y, 0.0), (max(x0, x1) + c, y + c, h), mat, 0.0, coins=coins)
+
+
+@_type("bureau_treteaux")
+def _bureau_treteaux(m, md):
+    """Plateau sur tréteaux : pour chaque x de `treteaux`, une traverse sous le plateau, quatre pieds écartés, deux barres."""
+    L, P, H = m["dimensions"]
+    e, c, r, d = md["plateau_ep"], md["section"], md["retrait"], md["ecart_pieds"]
+    tl, th = md["traverse"]
+    res = [_pave("plateau", (-L / 2, -P / 2, H - e), (L / 2, P / 2, H), "bois_clair", md["chanfrein"])]
+    y0, y1 = -P / 2 + r, P / 2 - r
+    zt, zb = H - e, md["barre_h"]
+    for i, x in enumerate(m["treteaux"]):
+        res.append(_pave(f"traverse_{i}", (x - tl / 2, y0, zt - th), (x + tl / 2, y1, zt), "metal_noir", 0.0))
+        for cote, n in ((-1, "g"), (1, "d")):
+            haut = x + tl / 2 if cote > 0 else x - tl / 2 - c           # contre la traverse, jusqu'au plateau
+            bas = haut + cote * d
+            for k, y in enumerate((y0, y1 - c)):
+                res.append(_pied_incline(f"pied_{i}_{n}{k}", bas, haut, y, zt, c, "metal_noir"))
+            xb = bas + (haut - bas) * zb / zt
+            res.append(_pave(f"barre_{i}_{n}", (xb, y0 + c, zb), (xb + c, y1 - c, zb + c), "metal_noir", 0.0))
+    return res
+
+
+@_type("caisson_tiroirs")
+def _caisson_tiroirs(m, md):
+    L, P, H = m["dimensions"]
+    x0, y0, j = -L / 2, -P / 2, md["jeu"]
+    ys, yf = y0 + md["saillie_poignee"], y0 + md["saillie_poignee"] + md["ep_facade"]
+    res = [_pave("corps", (x0, yf, 0.0), (-x0, -y0, H), "laque_blanche", md["chanfrein"])]
+    n = md["tiroirs"]
+    h = (H - (n + 1) * j) / n
+    pl, ph = md["poignee"]
+    for i in range(n):
+        z = j + i * (h + j)
+        res.append(_pave(f"tiroir_{i}", (x0 + j, ys, z), (-x0 - j, yf, z + h), "bois_clair", md["chanfrein"]))
+        zp = z + 0.75 * h
+        res.append(_pave(f"poignee_{i}", (-pl / 2, y0, zp), (pl / 2, ys, zp + ph), "metal_noir", 0.0))
+    return res
+
+
+@_type("chaise_bureau")
+def _chaise_bureau(m, md):
+    """Chaise de bureau : croix à roulettes, colonne, platine, assise, dossier et appui-tête en tissu, montant, accoudoirs."""
+    L, P, H = m["dimensions"]
+    y0, y1, za = -P / 2, P / 2, m["assise"]
+    ch, cc, sc, lc, seg = md["chanfrein"], md["chanfrein_coussin"], md["segments_coussin"], _lissage()["coussin_deg"], md["segments"]
+    rl, rw, rh = md["roulette"]
+    bl, bw, bh = md["branche"]
+    rm, rc = md["moyeu_r"], md["colonne_r"]
+    n = "metal_noir"
+    res = []
+    for i, (ux, uy) in enumerate(((1, 0), (0, 1), (-1, 0), (0, -1))):
+        def carre(d0, d1, w, z0, z1, cle, **k):
+            a = (ux * d0 - uy * w / 2, uy * d0 - ux * w / 2)
+            b = (ux * d1 + uy * w / 2, uy * d1 + ux * w / 2)
+            return _pave(cle, (min(a[0], b[0]), min(a[1], b[1]), z0), (max(a[0], b[0]), max(a[1], b[1]), z1), n, ch, **k)
+        res.append(carre(bl - rl, bl, rw, 0.0, rh, f"roulette_{i}", pied=True))
+        res.append(carre(rm, bl, bw, rh, rh + bh, f"branche_{i}"))
+    px, py, pz = md["platine"]
+    zs = za - md["assise_ep"]
+    res.append(_pave("moyeu", (-rm, -rm, rh), (rm, rm, rh + 2 * bh), n, 0.0, cotes=seg))
+    res.append(_pave("colonne", (-rc, -rc, rh + 2 * bh), (rc, rc, zs - pz), n, 0.0, cotes=seg))
+    res.append(_pave("platine", (-px / 2, -py / 2, zs - pz), (px / 2, py / 2, zs), n, ch))
+    ym = y1 - md["dossier_ep"]                      # avant du montant ; le coussin de dossier est devant lui
+    yc = ym - md["coussin_dossier_ep"]
+    al = md["assise_l"]
+    res.append(_pave("assise", (-al / 2, y0, zs), (al / 2, yc, za), "tissu_chaise", cc, sc, lisse=lc))
+    mw, mep = md["montant"]
+    res.append(_pave("equerre", (-mw / 2, py / 2, zs - pz), (mw / 2, ym + mep, zs), n, ch))
+    zd = md["dossier_bas"]
+    tl, th = md["appui_tete"]
+    hd = H - th - md["appui_tete_jeu"]              # haut du dossier
+    res.append(_pave("montant", (-mw / 2, ym, zs), (mw / 2, ym + mep, H - th / 2), n, ch))
+    dl = md["dossier_l"]
+    res.append(_pave("dossier", (-dl / 2, yc, zd), (dl / 2, ym, hd), "tissu_chaise", cc, sc, lisse=lc))
+    res.append(_pave("appui_tete", (-tl / 2, yc, H - th), (tl / 2, ym, H), "tissu_chaise", cc, sc, lisse=lc))
+    aw, ap, ae = md["accoudoir"]
+    zc, ya = md["accoudoir_h"], md["accoudoir_y"]
+    for cote, k in ((-1, "g"), (1, "d")):
+        def boite(xa, xb, *reste):
+            a, b = sorted((cote * xa, cote * xb))
+            (ya0, za0), (yb0, zb0) = reste
+            return (a, ya0, za0), (b, yb0, zb0)
+        xe = L / 2
+        a, b = boite(px / 2, xe - 0.008, (ya - bw / 2, zs - pz), (ya + bw / 2, zs))
+        res.append(_pave(f"bras_{k}", a, b, n, ch))
+        a, b = boite(xe - 0.03, xe - 0.008, (ya - bw / 2, zs), (ya + bw / 2, zc - ae))
+        res.append(_pave(f"support_{k}", a, b, n, ch))
+        a, b = boite(xe - aw, xe, (ya - ap / 2, zc - ae), (ya + ap / 2, zc))
+        res.append(_pave(f"accoudoir_{k}", a, b, n, 0.006))
+    return res
+
+
+@_type("pouf")
+def _pouf(m, md):
+    L, P, H = m["dimensions"]
+    r, h, c = md["socle_retrait"], md["socle_h"], md["segments"]
+    return [_pave("socle", (-L / 2 + r, -P / 2 + r, 0.0), (L / 2 - r, P / 2 - r, h), "metal_noir", 0.0, cotes=c),
+            _pave("corps", (-L / 2, -P / 2, h), (L / 2, P / 2, H), "tissu", md["chanfrein"], md["segments_coussin"],
+                  lisse=_lissage()["coussin_deg"], cotes=c)]
+
+
+@_type("tapis_rond")
+def _tapis_rond(m, md):
+    L, P, H = m["dimensions"]
+    return [_pave("tapis", (-L / 2, -P / 2, 0.0), (L / 2, P / 2, H), "tapis", md["chanfrein"], cotes=md["segments"])]
+
+
 def parties(m):
     """Pavés d'un meuble (repère local), selon son type et son modèle de maison.json."""
     if m["type"] not in _TYPES:
@@ -196,14 +318,17 @@ def parties_monde(nom):
     """{meuble: (m, [pavé avec 'monde' = boîte dans le repère de la pièce])} ; les pieds posés sur un tapis sont
     raccourcis de son épaisseur (le dessus du meuble reste de niveau)."""
     ms = maison.meubles(nom)
-    tapis = [t["emprise"] for t in ms if t["type"] == "tapis"]
+    tapis = [(t["emprise"], t) for t in ms if est_tapis(t)]
     res = {}
     for m in ms:
         ps = parties(m)
         for p in ps:
             a, b = maison.boite_monde(p["boite"], m["position"], m["rotation_deg"])
-            if p["pied"] and m["type"] != "tapis":
-                for (ta, tb) in tapis:
+            if p["pied"] and not est_tapis(m):
+                for (ta, tb), t in tapis:
+                    if t["type"] == "tapis_rond" and max(math.dist(t["position"], (x, y)) for x in (a[0], b[0])
+                                                         for y in (a[1], b[1])) > t["dimensions"][0] / 2:
+                        continue                 # A12 : pied hors du disque
                     if ta[0] - EPS <= a[0] and b[0] <= tb[0] + EPS and ta[1] - EPS <= a[1] and b[1] <= tb[1] + EPS:
                         a = (a[0], a[1], tb[2])
                         p["boite"] = ((p["boite"][0][0], p["boite"][0][1], tb[2]), p["boite"][1])
@@ -252,14 +377,17 @@ def _distance_segment_rect(p, q, r):
 
 def obstacles(nom):
     """Emprises au sol des meubles qui gênent le passage (tout sauf les tapis)."""
-    return {m["nom"]: m["emprise"] for m in maison.meubles(nom) if m["type"] != "tapis"}
+    return {m["nom"]: m["emprise"] for m in maison.meubles(nom) if not est_tapis(m)}
 
 
 def passages(nom):
-    """Distances horizontales entre les meubles (sauf tapis), deux à deux : [(a, b, distance)], triées."""
+    """Distances horizontales entre les meubles (sauf tapis), deux à deux : [(a, b, distance)], triées. A12 : deux
+    éléments d'un même `ensemble` (bureau en L et son caisson) forment un seul obstacle, sans passage entre eux."""
     obs = obstacles(nom)
     noms = sorted(obs)
-    res = [(a, b, _distance_rect(obs[a], obs[b])) for i, a in enumerate(noms) for b in noms[i + 1:]]
+    ens = {m["nom"]: m.get("ensemble") for m in maison.meubles(nom)}
+    res = [(a, b, _distance_rect(obs[a], obs[b])) for i, a in enumerate(noms) for b in noms[i + 1:]
+           if ens[a] is None or ens[a] != ens[b]]
     return sorted(res, key=lambda t: t[2])
 
 
@@ -480,10 +608,19 @@ def _pave_maillage(nom, p, col, materiau):
     (x0, y0, z0), (x1, y1, z1) = p["boite"]
     me = bpy.data.meshes.new(nom)
     bm = bmesh.new()
-    v = [bm.verts.new(c) for c in ((x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
-                                   (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1))]
-    for idx in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (2, 3, 7, 6), (3, 0, 4, 7), (1, 2, 6, 5)):
-        bm.faces.new([v[i] for i in idx])
+    if p.get("cotes"):                           # A12 : cylindre vertical inscrit dans la boîte
+        n, cx, cy, rx, ry = p["cotes"], (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
+        tour = [(cx + rx * math.cos(2 * math.pi * i / n), cy + ry * math.sin(2 * math.pi * i / n)) for i in range(n)]
+        bas, haut = ([bm.verts.new((x, y, z)) for x, y in tour] for z in (z0, z1))
+        bm.faces.new(bas[::-1])
+        bm.faces.new(haut)
+        for i in range(n):
+            bm.faces.new((bas[i], bas[(i + 1) % n], haut[(i + 1) % n], haut[i]))
+    else:
+        v = [bm.verts.new(c) for c in p.get("coins") or ((x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+                                                         (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1))]
+        for idx in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (2, 3, 7, 6), (3, 0, 4, 7), (1, 2, 6, 5)):
+            bm.faces.new([v[i] for i in idx])
     bm.to_mesh(me)
     bm.free()
     o = bpy.data.objects.new(nom, me)
@@ -499,6 +636,8 @@ def _pave_maillage(nom, p, col, materiau):
         mod.use_clamp_overlap = True
         outils.lisser(o, p["lisse"])
         outils.appliquer_modificateurs([o])
+    elif p.get("cotes"):
+        outils.lisser(o, p["lisse"])
     return o
 
 
@@ -517,7 +656,7 @@ def construire(nom, col, mats):
         o["meuble"] = True
         o["type"] = m["type"]
         o["dimensions"] = [float(x) for x in m["dimensions"]]
-        if m["type"] == "tapis":
+        if est_tapis(m):
             uv_tapis(o, m)
         res[nm] = o
     bpy.context.view_layer.update()

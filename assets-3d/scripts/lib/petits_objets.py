@@ -510,6 +510,7 @@ def _guitare(nom, o, md):
             "infos": {"inclinaison_deg": alpha}}
 
 
+@_type("moniteur")
 @_type("tele")
 def _tele(nom, o, md):
     """Écran plat sur pied : cadre, dos, col, socle (nœud principal) ; dalle 16:9 (nœud « dalle »), UV 0-1."""
@@ -530,7 +531,8 @@ def _tele(nom, o, md):
     cx, cy = md["col"]
     parties.append(_boite("col", (-cx / 2, y1, sz), (cx / 2, y1 + cy, zc), "noir_cadre"))
     zd, yd = zb + (H - dh) / 2, y0 - md["decalage_dalle"]
-    dalle = _quad("dalle", [(-dl / 2, yd, zd), (dl / 2, yd, zd), (dl / 2, yd, zd + dh), (-dl / 2, yd, zd + dh)], "ecran",
+    dalle = _quad("dalle", [(-dl / 2, yd, zd), (dl / 2, yd, zd), (dl / 2, yd, zd + dh), (-dl / 2, yd, zd + dh)],
+                  f"ecran_{o['nom']}" if o.get("couleur_dalle") else "ecran",
                   [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
     dalle["noeud"] = "dalle"
     parties.append(dalle)
@@ -758,6 +760,7 @@ def _rideaux(nom, o, md):
                       "haut_z": z1, "bas_z": z0}}
 
 
+@_type("diplome")
 @_type("affiche")
 def _affiche(nom, o, md):
     """A04 : cadre noir (quatre baguettes sans face arrière, nœud principal) et image (nœud « image »,
@@ -784,6 +787,8 @@ def _affiche(nom, o, md):
             "infos": {"image": {"largeur_m": w, "hauteur_m": h, "ratio": f"{rw}:{rh}", "image_px": list(md["image_px"])}}}
 
 
+@_type("plante_haute")
+@_type("plante_petite")
 @_type("plante")
 def _plante(nom, o, md):
     """A04 : plante basse : pot (tronc de cône, bord, terreau) et feuilles arquées en volumes opaques (une pièce
@@ -850,6 +855,266 @@ def _plante(nom, o, md):
     return {"parties": p, "appuis": [], "infos": {"hauteur": haut}}
 
 
+# ====================================================================== A12 : petits objets du bureau (pur)
+
+@_type("clavier")
+def _clavier(nom, o, md):
+    L, P, H = md["corps"]
+    mg, j, n = md["marge"], md["jeu"], md["rangs"]
+    p = [_boite("corps", (-L / 2, -P / 2, 0.0), (L / 2, P / 2, H), "noir_mat")]
+    w, d = L - 2 * mg, (P - 2 * mg - (n - 1) * j) / n
+    for k in range(n):
+        y = -P / 2 + mg + k * (d + j)
+        for i, (a, b) in enumerate(md["blocs"]):
+            p.append(_boite(f"rang_{k}_{i}", (-L / 2 + mg + a * w, y, H), (-L / 2 + mg + b * w, y + d, H + md["touche_h"]),
+                            "touche_clavier", sans_bas=True))
+    return {"parties": p, "appuis": [], "infos": {}}
+
+
+@_type("rehausseur")
+def _rehausseur(nom, o, md):
+    L, P, H = md["taille"]
+    e = md["ep"]
+    p = [_boite("tablette", (-L / 2, -P / 2, H - e), (L / 2, P / 2, H), "bois_clair_uni")]
+    p += [_boite(f"joue_{i}", (x, -P / 2, 0.0), (x + e, P / 2, H - e), "bois_clair_uni") for i, x in enumerate((-L / 2, L / 2 - e))]
+    return {"parties": p, "appuis": [], "infos": {}}
+
+
+@_type("tapis_souris")
+def _tapis_souris(nom, o, md):
+    L, P, H = md["taille"]
+    return {"parties": [_boite("tapis", (-L / 2, -P / 2, 0.0), (L / 2, P / 2, H), "tapis_souris", sans_bas=True)], "appuis": [],
+            "infos": {}}
+
+
+@_type("lattes")
+def _lattes(nom, o, md):
+    """Lattes verticales contre le mur (origine au milieu du bas), sans face arrière."""
+    W, H = md["taille"]
+    n, l = md["nombre"], md["largeur"]
+    p = []
+    for i in range(n):
+        x = -W / 2 + i * (W - l) / (n - 1)
+        q = _rx(x, x + l, 0.0, H, 0.0, md["epaisseur"], "bois_latte", sans_bas=True)
+        q["cle"] = f"latte_{i}"
+        p.append(q)
+    return {"parties": p, "appuis": [], "infos": {}}
+
+
+@_type("souris")
+def _souris(nom, o, md):
+    L, P, H = md["taille"]
+    c = [(0.5, -0.25), (0.5, 0.25), (0.28, 0.5), (-0.28, 0.5), (-0.5, 0.25), (-0.5, -0.25), (-0.28, -0.5), (0.28, -0.5)]
+    bas = [(x * L, y * P, 0.0) for x, y in c]
+    haut = [(x * L * 0.7, y * P * 0.75, H) for x, y in c]
+    n = len(c)
+    faces = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [tuple(range(n, 2 * n))]
+    return {"parties": [_polyedre("corps", bas + haut, faces, "plastique", faces_cachees=[tuple(range(n))])], "appuis": [],
+            "infos": {}}
+
+
+@_type("lampe")
+def _lampe(nom, o, md):
+    r, h = md["socle"]
+    t, s = md["tete"], md["segments"]
+    pts = [tuple(q) for q in md["bras"]]
+    p = [_cylindre("socle", r, h, s, (0.0, 0.0, 0.0), "moutarde")]
+    p += [_barre(f"bras_{i}", pts[i], pts[i + 1], md["section"], "noir_satine") for i in range(len(pts) - 1)]
+    tete = [_tronc("tete", t["r0"], t["r1"], -t["hauteur"], 0.0, s, "abat_jour", sans_bas=True),
+            _tronc("diffuseur", t["r0"] * 0.96, t["r0"] * 0.9, -t["hauteur"] - 0.003, -t["hauteur"], s, "ampoule")]
+    return {"parties": p + _transformer(tete, rotation(t["angle_deg"], 0.0, 0.0), pts[-1]), "appuis": [], "infos": {}}
+
+
+@_type("tour_pc")
+def _tour_pc(nom, o, md):
+    """Tour PC : façade -y, côté vitré -x (nœud « couvercle »)."""
+    L, P, H = md["taille"]
+    e, z0, v = md["paroi"], md["pieds"], md["vitre_ep"]
+    x0, x1, y0, y1 = -L / 2, L / 2, -P / 2, P / 2
+    n = "noir_mat"
+    p = [_boite(f"pied_{i}", (x0 + 0.02, y, 0.0), (x1 - 0.02, y + 0.04, z0), n) for i, y in enumerate((y0 + 0.03, y1 - 0.07))]
+    p += [_boite("fond_bas", (x0, y0, z0), (x1, y1, z0 + e), n), _boite("dessus", (x0, y0, H - e), (x1, y1, H), n),
+          _boite("facade", (x0, y0, z0 + e), (x1, y0 + e, H - e), n), _boite("arriere", (x0, y1 - e, z0 + e), (x1, y1, H - e), n),
+          _boite("cote", (x1 - e, y0 + e, z0 + e), (x1, y1 - e, H - e), n)]
+    xi, zi, hi = x1 - e, z0 + e, H - z0 - 2 * e                 # intérieur
+    rv, ev = md["ventilateur"]
+    nb = md["ventilateurs"]
+    for i in range(nb):
+        zc = zi + hi * (i + 0.5) / nb
+        for cle, ray, c0, c1, mat in (("anneau", rv, 0.0, ev, "led_tour"), ("helice", rv * 0.82, ev, 2 * ev, "gris_clair")):
+            p.append(_cylindre(f"{cle}_{i}", ray, c1 - c0, md["segments"], (0.0, y0 - c0, zc), mat, rot=rotation(90.0, 0.0, 0.0)))
+    cx, cy, cz = md["carte"]
+    zc = zi + hi / 2
+    p.append(_boite("carte", (xi - cx, y1 - e - 0.02 - cy, zc - cz / 2), (xi, y1 - e - 0.02, zc + cz / 2), "carte"))
+    gx, gy, gz = md["carte_graphique"]
+    p.append(_boite("carte_graphique", (xi - cx - gx, y1 - e - 0.02 - gy, zc - 0.08), (xi - cx, y1 - e - 0.02, zc - 0.08 + gz), "alu"))
+    vr, vl = md["ventirad"]
+    p.append(_cylindre("ventirad", vr, vl, md["segments"], (xi - cx, y1 - 0.15, zc + 0.08), "led_tour", rot=rotation(0.0, -90.0, 0.0)))
+    rx, ry, rz = md["reglette"]
+    p.append(_boite("reglette", (x0 + 0.02, -ry / 2, H - e - rz), (x0 + 0.02 + rx, ry / 2, H - e), "led_tour"))
+    vitre = _boite("vitre", (x0, y0 + e, z0 + e), (x0 + v, y1 - e, H - e), "verre_tour")
+    vitre["noeud"] = "couvercle"
+    p.append(vitre)
+    return {"parties": p, "appuis": [], "infos": {}}
+
+
+@_type("panneau_perfore")
+def _panneau_perfore(nom, o, md):
+    """Panneau contre le mur (origine au milieu du bas) : corps sans face avant ni arrière, face à trous (UV 0-1),
+    plaquettes de l'objet [x, z, largeur, hauteur, couleur, rond]."""
+    W, H = md["taille"]
+    e = md["epaisseur"]
+    corps = _rx(-W / 2, W / 2, 0.0, H, 0.0, e, "bois_clair_uni", sans_bas=True)
+    corps["cle"] = "corps"
+    corps["faces"] = [f for f in corps["faces"] if f[0] != "haut"]
+    face = _quad("face", [(-W / 2, -e, 0.0), (W / 2, -e, 0.0), (W / 2, -e, H), (-W / 2, -e, H)], f"perfore_{o['nom']}",
+                 [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+    p = [corps, face]
+    c0 = e + md["entretoise"]
+    c1 = c0 + md["plaquette_ep"]
+    rr, re = md["rond"]
+    for i, (x, z, l, h, coul, rond) in enumerate(o["plaquettes"]):
+        if x < -W / 2 or x + l > W / 2 or z < 0 or z + h > H:
+            raise ValueError(f"{o['nom']} : plaquette {i} hors du panneau")
+        q = _rx(x, x + l, z, z + h, c0, c1, f"plaquette_{coul}")
+        q["cle"] = f"plaquette_{i}"
+        t = _rx(x + l / 2 - 0.01, x + l / 2 + 0.01, z + h * 0.8, z + h * 0.8 + 0.02, e, c0, "noir_satine", sans_bas=True)
+        t["cle"] = f"attache_{i}"
+        p += [q, t]
+        if rond:
+            p.append(_cylindre(f"rond_{i}", rr, re, md["segments"], (x + l / 2, -c1, z + h / 2), "ceramique", rot=rotation(90.0, 0.0, 0.0)))
+    return {"parties": p, "appuis": [], "infos": {}}
+
+
+@_type("etagere")
+def _etagere(nom, o, md):
+    L, P, e = md["taille"]
+    s, ep, eh = md["equerre"]
+    p = [_boite("tablette", (-L / 2, -P, eh), (L / 2, 0.0, eh + e), "bois_clair_uni")]
+    for i, x in enumerate((-md["equerre_x"], md["equerre_x"])):
+        p.append(_boite(f"equerre_{i}", (x - s / 2, -s / 2, 0.0), (x + s / 2, 0.0, eh), "noir_satine"))
+        p.append(_boite(f"console_{i}", (x - s / 2, -ep, eh - s / 2), (x + s / 2, -s / 2, eh), "noir_satine"))
+    return {"parties": p, "appuis": [], "infos": {}}
+
+
+@_type("livres")
+def _livres(nom, o, md):
+    """Livres debout côte à côte, rangée centrée sur l'objet."""
+    rng = random.Random(o["graine"])
+    nb = len(maison.style_meubles()["materiaux"]["livres"]["couleurs"])
+    ls = [(rng.uniform(*md["largeur"]), rng.uniform(*md["hauteur"])) for _ in range(o["nombre"])]
+    x = -(sum(l for l, _ in ls) + md["ecart"] * (len(ls) - 1)) / 2
+    p, avant = [], None
+    for i, (l, h) in enumerate(ls):
+        c = rng.choice([k for k in range(nb) if k != avant])
+        avant = c
+        d = md["profondeur"]
+        p.append(_boite(f"livre_{i}", (x, -d / 2, 0.0), (x + l, d / 2, h), f"livre_{c}", sans_bas=True))
+        x += l + md["ecart"]
+    return {"parties": p, "appuis": [], "infos": {}}
+
+
+@_type("tasse")
+def _tasse(nom, o, md):
+    h, r1, s = md["hauteur"], md["r1"], md["segments"]
+    ax, ay, az = md["anse"]
+    z0 = (h - az) / 2
+    p = [_tronc("tasse", md["r0"], r1, 0.0, h, s, "ceramique", sans_bas=True),
+         _cylindre("cafe", r1 * 0.85, 0.001, s, (0.0, 0.0, h), "touche")]
+    y = -(md["r0"] + r1) / 2 * math.cos(math.pi / s)
+    for i, (za, zb, ya, yb) in enumerate(((z0, z0 + ax, y - ay, y + 0.004), (z0 + az - ax, z0 + az, y - ay, y + 0.004),
+                                          (z0 + ax, z0 + az - ax, y - ay, y - ay + ax))):
+        p.append(_boite(f"anse_{i}", (-ax / 2, ya, za), (ax / 2, yb, zb), "ceramique"))
+    return {"parties": p, "appuis": [], "infos": {}}
+
+
+@_type("carnets")
+def _carnets(nom, o, md):
+    L, P, e = md["taille"]
+    return {"parties": [_boite_c(f"carnet_{i}", (L, P, e), (0.0, 0.0, (i + 0.5) * e), f"livre_{c}", rot=rotation(0.0, 0.0, a))
+                        for i, (c, a) in enumerate(zip(o["couleurs"], md["angles_deg"]))], "appuis": [], "infos": {}}
+
+
+@_type("pot_crayons")
+def _pot_crayons(nom, o, md):
+    h, c = md["hauteur"], md["crayon"]
+    mats = ("moutarde", "plaquette_c", "plaquette_a")
+    return {"parties": [_tronc("pot", md["r0"], md["r1"], 0.0, h, md["segments"], "noir_satine", sans_bas=True)]
+            + [_boite(f"crayon_{i}", (x - c / 2, y - c / 2, h), (x + c / 2, y + c / 2, z), mats[i % 3], sans_bas=True)
+               for i, (x, y, z) in enumerate(md["crayons"])], "appuis": [], "infos": {}}
+
+
+def image_diplome(o):
+    """Image provisoire neutre d'un diplôme (h, w, 3) sRGB, ligne 0 = haut : papier, filet, barres à la place des lignes,
+    pastille de la couleur de l'objet. Sans texte."""
+    import numpy as np
+    md = style()["modeles"]["diplome"]
+    w, h = md["image_px"]
+    k = 4
+    y, x = np.mgrid[0:h * k, 0:w * k]
+    x, y = (x + 0.5) / k / h, (y + 0.5) / k / h                 # unité : hauteur de l'image
+    W = w / h
+
+    def srgb(c):
+        return np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+    img = np.empty((h * k, w * k, 3))
+    img[:] = srgb(md["papier"])
+    m, f = md["marge"], md["filet"]
+    d = np.minimum(np.minimum(x, W - x), np.minimum(y, 1 - y))
+    img[(d >= m) & (d <= m + f)] = srgb(o["pastille"])
+    for yc, l, e in ((0.24, 0.62, 0.075), (0.42, 0.8, 0.03), (0.5, 0.7, 0.03), (0.58, 0.76, 0.03), (0.8, 0.3, 0.02)):
+        img[(np.abs(y - yc) <= e / 2) & (np.abs(x - W / 2 + (0.3 if yc > 0.7 else 0.0)) <= l / 2)] = srgb(md["encre"])
+    img[(x - W * 0.76) ** 2 + (y - 0.78) ** 2 <= 0.075 ** 2] = srgb(o["pastille"])
+    return img.reshape(h, k, w, k, 3).mean(axis=(1, 3))
+
+
+def image_ecran(o):
+    """Fond d'écran abstrait (h, w, 3) sRGB, ligne 0 = haut : vagues superposées ; `fond_u` = part du panorama montrée par
+    l'écran, pour que les vagues continuent d'un écran à l'autre."""
+    import numpy as np
+    md = style()["modeles"][o["type"]]
+    w, h = md["image_px"]
+    k = 2
+    u0, u1 = o["fond_u"]
+    y, x = np.mgrid[0:h * k, 0:w * k]
+    u, v = u0 + (u1 - u0) * (x + 0.5) / (w * k), 1.0 - (y + 0.5) / (h * k)
+    cs = [np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]) for c in md["fond"]]
+    img = np.empty((h * k, w * k, 3))
+    img[:] = cs[-1]
+    n = len(cs) - 1
+    for i in range(n - 1, -1, -1):               # de la vague du fond (haute) à celle de devant (basse)
+        haut = (i + 1) / (n + 0.6) + 0.13 * np.sin(2 * np.pi * (u * (1.0 + 0.35 * i) + 0.23 * i)) \
+            + 0.04 * np.sin(2 * np.pi * (u * 2.7 + 0.41 * i))
+        d = haut - v
+        ombre = 0.72 + 0.28 * np.exp(-np.clip(d, 0, None) * 5.0)      # crête plus claire
+        img = np.where((d >= 0)[..., None], cs[i] * ombre[..., None], img)
+    return img.reshape(h, k, w, k, 3).mean(axis=(1, 3))
+
+
+def image_perforee():
+    """Face du panneau perforé (h, w, 3) sRGB : trous ronds au pas du modèle, grille centrée."""
+    import numpy as np
+    md = style()["modeles"]["panneau_perfore"]
+    W, H = md["taille"]
+    pas, n, k = md["pas_trou"], md["px_par_trou"], 4
+    w, h = (int(round(v / pas)) * n for v in (W, H))
+    y, x = np.mgrid[0:h * k, 0:w * k]
+    x, y = ((x + 0.5) / k / n) % 1.0 - 0.5, ((y + 0.5) / k / n) % 1.0 - 0.5
+
+    def srgb(c):
+        return np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+    img = np.where((x * x + y * y <= (md["rayon_trou"] / pas) ** 2)[..., None], srgb(md["trou"]), srgb(md["couleur"]))
+    return img.reshape(h, k, w, k, 3).mean(axis=(1, 3))
+
+
+def _dessus(nom, o):
+    """Dessus d'un objet porteur (support « objet ») : ((x0, y0, z), (x1, y1, z)) dans le repère de la pièce."""
+    origine, rot = _pose(nom, o)
+    ps = _TYPES[o["type"]](nom, o, style()["modeles"][o["type"]])["parties"]
+    a, b = boite(_transformer(ps, rotation(0.0, 0.0, rot), origine))
+    return (a[0], a[1], b[2]), b
+
+
 def _distance_mur(nom, o, mur):
     """Distance (m) de l'origine d'un objet à la face intérieure du mur `mur`, le long de +y local (le dos de
     l'objet doit être tourné vers ce mur)."""
@@ -910,6 +1175,8 @@ def _pose(nom, o):
         raise ValueError(f"{nom} : {o['nom']} : mur {sup['mur']} (nord ou ouest)")
     if sup["type"] == "tringle":             # A04 : rideaux : repère de leur tringle
         return _pose(nom, _objet(nom, sup["objet"]))
+    if sup["type"] == "objet":               # A12 : posé sur un autre petit objet (étagère)
+        return (o["position"][0], o["position"][1], _dessus(nom, _objet(nom, sup["objet"]))[0][2]), float(o.get("rotation_deg", 0.0))
     m = _meuble(nom, sup["meuble"])
     if sup["type"] == "meuble":
         return (o["position"][0], o["position"][1], m["emprise"][1][2]), float(o.get("rotation_deg", 0.0))
@@ -968,6 +1235,8 @@ def extras(nom, nn, n):
                    "ratio": e["ratio"], "diagonale_pouces": e["diagonale_pouces"],
                    "normale_gltf": [round(v, 6) + 0.0 for v in maison.vers_gltf(*_normale_dalle(n))],
                    "uv": "TEXCOORD_0 : u de 0 à 1 de gauche à droite vu de face ; glTF : v = 0 en HAUT, 1 en bas"})
+        if o.get("fond_u"):                  # A12 : écran allumé, image en texture d'émission
+            ex.update({"eteint": False, "image": f"{nom}_{nn}", "image_px": list(style()["modeles"][o["type"]]["image_px"])})
     if n["cle"] == "couvercle":
         ex["vitre"] = True
     if o["type"] == "pochettes" and n["cle"] is None:
@@ -984,7 +1253,9 @@ def extras(nom, nn, n):
                    "image_px": e["image_px"], "image": f"{nom}_{o['nom']}",
                    "normale_gltf": [round(v, 6) + 0.0 for v in maison.vers_gltf(*_normale_dalle(n))],
                    "uv": "TEXCOORD_0 : u de 0 à 1 de gauche à droite vu de face ; glTF : v = 0 en HAUT, 1 en bas"})
-    if o["type"] == "affiche" and n["cle"] is None:
+    if n["cle"] == "image" and o["type"] == "diplome":      # A12
+        ex.update({"diplome": True, "rang": o["rang"]})
+    if o["type"] in ("affiche", "diplome") and n["cle"] is None:
         ex["image_noeud"] = f"{nom}__{o['noeuds']['image']}"
     if o["type"] == "rideaux":               # A04 : deux états dans un maillage (forme de base + morph target)
         md = style()["modeles"]["rideaux"]
@@ -1478,7 +1749,7 @@ def masquage(nom, ns=None):
     points visibles sans elle. Seuil : `controle.masquage_max`. Renvoie (lignes, ok)."""
     ns = ns or noeuds(nom)
     sc = style()["controle"]
-    deco = [nn for nn, n in ns.items() if n["objet"]["type"] == "plante"]
+    deco = [nn for nn, n in ns.items() if n["objet"]["type"].startswith("plante") and n["objet"]["support"]["type"] == "sol"]
     if not deco:
         return [], True
     c = maison.camera_piece(nom)
@@ -1546,6 +1817,12 @@ def controler(nom):
             dedans = e[0][0] - EPS <= ba[0] and bb[0] <= e[1][0] + EPS and e[0][1] - EPS <= ba[1] and bb[1] <= e[1][1] + EPS
             ou = (f"{'base ' if o.get('contre') else ''}sur le dessus de {m['nom']} (X {e[0][0]:+.3f} … {e[1][0]:+.3f}, "
                   f"Y {e[0][1]:+.3f} … {e[1][1]:+.3f})")
+        elif sup["type"] == "objet":           # A12 : sur une étagère
+            e = _dessus(nom, _objet(nom, sup["objet"]))
+            bas = e[0][2]
+            base = [v for q in groupe for v in q["sommets"] if v[2] <= a[2] + tol]
+            dedans = all(e[0][i] - EPS <= v[i] <= e[1][i] + EPS for v in base for i in (0, 1))
+            ou = f"base sur le dessus de {sup['objet']}"
         elif sup["type"] in ("mur", "tringle"):
             ls, bon_ = _pose_mur(nom, o, groupe, ns, tol)
             noms = [k for k, v in ns.items() if v["objet"] is o]

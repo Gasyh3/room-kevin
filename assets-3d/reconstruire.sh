@@ -51,6 +51,9 @@
 # Depuis A11 (trois pochettes côte à côte, une face par nœud) : a04_salon et a08_personnage écrivent leurs aperçus dans apercus/a11/ ;
 # apercus/a10/ devient une archive figée (comparaison.png et comparaison_meuble.png en reprennent les images). apercus/a11/site_*.png :
 # captures du site, faites à la main, que la chaîne ne sait pas refaire : gardées par --zero, seulement contrôlées (taille, SHA-256).
+# Depuis A12 (le bureau) : a12_bureau, après a08_personnage, écrit export/brut/bureau.glb et apercus/a12/ ; bureau est vérifié
+# après personnage (mémoire de la scène bureau + personnage) ; a12_masquage.py (Python pur) contrôle à la fin les trois zones de
+# clic vues par la caméra. bureau_test (maquette d'A00b) reste dans la chaîne.
 # Blender : variable BLENDER si l'emplacement par défaut ne convient pas.
 # Journaux : assets-3d/controle/journaux/ (non versionnés).
 
@@ -86,6 +89,7 @@ SCRIPTS=(
   a01_salon
   a04_salon
   a08_personnage
+  a12_bureau
   a00c_apercus
 )
 # Scènes exportées (un GLB par scène), dans l'ordre d'optimisation et de vérification, avec leurs attentes
@@ -97,6 +101,7 @@ PIECES=(
   exterieur_test
   salon
   personnage
+  bureau
 )
 BUDGETS="--budget-structure 3000 --taille-max 1500000 --memoire-max-mo 64"
 declare -A ATTENTES=(
@@ -106,12 +111,14 @@ declare -A ATTENTES=(
   [exterieur_test]="--piece exterieur --wp 0 --lumieres 0 --zones 0 --anims 0 $BUDGETS"
   [salon]="--piece salon --wp 9 --lumieres 2 --zones 4 --anims 0 --fenetres 1 --vitres 1 --meubles 6 --assises 2 --petits-objets 22 --morphs 1 --budget-petits 3000 $BUDGETS"
   [personnage]="--piece personnage --taille-max 1500000 --memoire-max-mo 64"   # budgets propres : personnage.details.budget
+  [bureau]="--piece bureau --wp 4 --lumieres 2 --zones 3 --anims 0 --fenetres 1 --vitres 1 --meubles 6 --assises 2 --petits-objets 29 --morphs 0 --budget-petits 3000 $BUDGETS"
 )
 # Produits de la chaîne (supprimés par --zero) : aperçus, AO, .blend.
 APERCUS=(
   assets-3d/apercus/a00b
   assets-3d/apercus/a01
   assets-3d/apercus/a11
+  assets-3d/apercus/a12
   assets-3d/apercus/a00c
 )
 # Aperçus d'étapes dont le code a changé depuis (archives versionnées) : contrôlés, jamais effacés ni refaits.
@@ -139,11 +146,11 @@ declare -A OPTIONS_PIECE=( [personnage]="--sans-perte" )
 
 if [[ "${1:-}" == "--zero" ]]; then
   echo "=== --zero : suppression des produits de la chaîne (blend/a00b_*.blend, blend/a01_*.blend, blend/a01_salon.glb," \
-       "blend/a02_*.blend, blend/a03_*.blend, blend/a04_*.blend, blend/a06_*.blend, blend/a06_tmp/, blend/a07_*.blend, blend/a07_tmp/, blend/a08_*.blend, blend/a08_tmp/, blend/textures/, blend/ao_a00b/, blend/ao_a01/, blend/ao_a02/," \
+       "blend/a02_*.blend, blend/a03_*.blend, blend/a04_*.blend, blend/a06_*.blend, blend/a06_tmp/, blend/a07_*.blend, blend/a07_tmp/, blend/a08_*.blend, blend/a08_tmp/, blend/a12_*.blend, blend/ao_a12/, blend/textures/, blend/ao_a00b/, blend/ao_a01/, blend/ao_a02/," \
        "blend/ao_a03/, blend/ao_a04/, blend/a00c_avant.png," \
        "export/brut/<scènes>, export/<scènes>, ${APERCUS[*]}, $JOURNAUX/) ; rien de C04, de C09, de apercus/a00/ ni de" \
        "${FIGES[*]}"
-  rm -rf assets-3d/blend/textures assets-3d/blend/a06_tmp assets-3d/blend/a07_tmp assets-3d/blend/a08_tmp assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 assets-3d/blend/ao_a02 assets-3d/blend/ao_a03 assets-3d/blend/ao_a04 \
+  rm -rf assets-3d/blend/textures assets-3d/blend/a06_tmp assets-3d/blend/a07_tmp assets-3d/blend/a08_tmp assets-3d/blend/ao_a00b assets-3d/blend/ao_a01 assets-3d/blend/ao_a02 assets-3d/blend/ao_a03 assets-3d/blend/ao_a04 assets-3d/blend/ao_a12 \
          "$JOURNAUX"
   for d in "${APERCUS[@]}"; do [[ ! -d "$d" ]] || find "$d" -mindepth 1 -maxdepth 1 ! -name 'site_*.png' -delete; done
   rm -f assets-3d/blend/a00b_*.blend assets-3d/blend/a00b_*.blend1 assets-3d/blend/a01_*.blend assets-3d/blend/a01_*.blend1 \
@@ -151,7 +158,7 @@ if [[ "${1:-}" == "--zero" ]]; then
         assets-3d/blend/a03_*.blend assets-3d/blend/a03_*.blend1 assets-3d/blend/a04_*.blend assets-3d/blend/a04_*.blend1 \
         assets-3d/blend/a06_*.blend assets-3d/blend/a06_*.blend1 \
         assets-3d/blend/a07_*.blend assets-3d/blend/a07_*.blend1 \
-        assets-3d/blend/a08_*.blend assets-3d/blend/a08_*.blend1 \
+        assets-3d/blend/a08_*.blend assets-3d/blend/a08_*.blend1 assets-3d/blend/a12_*.blend assets-3d/blend/a12_*.blend1 \
         assets-3d/blend/a00c_avant.png
   for piece in "${PIECES[@]}"; do rm -f "$BRUT/$piece.glb" "$EXPORT/$piece.glb"; done
 fi
@@ -208,6 +215,9 @@ grep -aE "$LIGNES" "$JOURNAUX/a08_relecture.log"
 
 echo "=== a09_masquage (Python pur : ce que le fauteuil cache à la caméra du salon)"
 python3 assets-3d/scripts/a09_masquage.py | tee "$JOURNAUX/a09_masquage.log"
+
+echo "=== a12_masquage (Python pur : zones de clic du bureau vues par sa caméra)"
+python3 assets-3d/scripts/a12_masquage.py | tee "$JOURNAUX/a12_masquage.log"
 
 echo "=== inspect"
 for piece in "${PIECES[@]}"; do

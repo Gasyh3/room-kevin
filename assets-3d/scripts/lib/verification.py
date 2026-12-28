@@ -676,9 +676,10 @@ def controler_petits_objets(g, gb, a, par_role, tailles_images, couleurs):
             pm = mt.get("pbrMetallicRoughness", {})
             if att["cle"] == "dalle":
                 if mt.get("alphaMode", "OPAQUE") != "OPAQUE" or "occlusionTexture" in mt or "TEXCOORD_1" in pr["attributes"] \
-                        or "TEXCOORD_0" not in pr["attributes"] or "emissiveTexture" in mt \
-                        or max(mt.get("emissiveFactor", [0, 0, 0])) > 0:
-                    defauts.append(f"dalle {mt['name']} : opaque, sans AO ni TEXCOORD_1, avec TEXCOORD_0, sans émission")
+                        or "TEXCOORD_0" not in pr["attributes"] or ("emissiveTexture" in mt) == ex.get("eteint", True) \
+                        or (max(mt.get("emissiveFactor", [0, 0, 0])) > 0) == ex.get("eteint", True):
+                    defauts.append(f"dalle {mt['name']} : opaque, sans AO ni TEXCOORD_1, avec TEXCOORD_0, sans émission si "
+                                   "`eteint`, sinon texture d'émission (A12)")
                 continue
             if att["cle"] == "couvercle":
                 if mt.get("alphaMode") != "BLEND" or "occlusionTexture" in mt or "TEXCOORD_1" in pr["attributes"]:
@@ -738,7 +739,9 @@ def controler_petits_objets(g, gb, a, par_role, tailles_images, couleurs):
     print(f"TRIANGLES petits objets : {total} / budget {a['budget_petits']}")
     if total > a["budget_petits"]:
         erreur(f"petits objets : {total} triangles > {a['budget_petits']}")
-    if rouge is None:
+    if not any(n_["objet"]["type"] == "guitare" for n_ in attendus.values()):
+        pass                                     # A12 : pièce sans guitare (bureau)
+    elif rouge is None:
         erreur("guitare : matériau rouge_guitare introuvable")
     else:
         lab_g = pbr.lineaire_vers_oklab(np.array(rouge))
@@ -1190,6 +1193,20 @@ def main():
           + f" · total {sum(tri.values())} · structure {structure} / budget {a['budget_structure']}")
     if structure > a["budget_structure"]:
         erreur(f"structure : {structure} triangles > {a['budget_structure']}")
+    plafond = None if a["piece"] == "exterieur" or a["petits_objets"] == 0 else maison._brute(a["piece"]).get("budget_triangles")
+    if plafond is not None:                              # A12 : plafond de la pièce entière, zones de clic non dessinées
+        dessines = sum(v for k, v in tri.items() if "__zone_clic_" not in k)
+        print(f"TRIANGLES dessinés (hors zones de clic) : {dessines} / plafond {plafond}")
+        if dessines > plafond:
+            erreur(f"{dessines} triangles dessinés > {plafond}")
+        perso = os.path.join(os.path.dirname(a["glb"]), "personnage.glb")
+        gp, bp = lire_glb(perso)
+        mo = [memoire_textures(g, binaire) / 1e6, memoire_textures(gp, bp) / 1e6, memoire_geometrie(g) / 1e6, memoire_geometrie(gp) / 1e6]
+        cible = maison.donnees()["personnage"]["details"]["budget"]["memoire_scene_mo"]
+        print(f"MEMOIRE scène : {a['piece']} {mo[0]:.2f} Mo de textures + {mo[2]:.2f} Mo de géométrie · personnage {mo[1]:.2f} + "
+              f"{mo[3]:.2f} Mo · textures {mo[0] + mo[1]:.2f} Mo · total {sum(mo):.2f} Mo / {cible:g} Mo")
+        if sum(mo) > cible:
+            erreur(f"mémoire de la scène {sum(mo):.2f} Mo > {cible:g}")
     taille = os.path.getsize(a["glb"])
     print(f"TAILLE {os.path.basename(a['glb'])} : {taille} octets (brut {os.path.getsize(a['brut'])}) / budget "
           f"{a['taille_max']}")

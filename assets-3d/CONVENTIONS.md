@@ -18,6 +18,7 @@ salon agrandie à 2,6 × 1,9 m, allège 0,6, 6 carreaux ; bibliothèque poussée
 cacher le meuble vinyle à la caméra (mêmes scripts `a04_salon.py` et `a08_personnage.py`, `a09_masquage.py`). **A10** (2026-12-22) : vinyles dans les deux cases de
 la colonne nord du meuble vinyle (mêmes scripts, atlas inchangé). **A11** (2026-12-22) : trois pochettes de face côte à côte sur le meuble vinyle, une face par nœud,
 prête à recevoir une image (mêmes scripts).
+**A12** (2026-12-26) : le bureau, deuxième pièce finie et meublée (`a12_bureau.py`, `a12_masquage.py`).
 Elles s'appliquent à chaque script `aXX` et à
 l'application (§12). Toute exception est écrite ici et dans `JOURNAL.md`. Les valeurs « à valider à l'œil »
 sont signalées ; Kévin tranche.
@@ -58,6 +59,9 @@ importé, `main()` en erreur). À la fin, `python3 scripts/a09_masquage.py` (Pyt
 **Depuis A10**, les deux mêmes scripts écrivent dans `apercus/a10/` ; `apercus/a09/`, où ces deux cases sont vides, est une archive figée.
 **Depuis A11**, ils écrivent dans `apercus/a11/` ; `apercus/a10/`, où les pochettes sont l'une derrière l'autre, est une archive figée. Les captures du
 site `apercus/a11/site_*.png` ne viennent pas de la chaîne : `--zero` les garde.
+**Depuis A12**, `a12_bureau`, après `a08_personnage`, écrit `export/brut/bureau.glb` et `apercus/a12/` ; `bureau` est vérifié après `personnage`
+(mémoire de la scène bureau + personnage). À la fin, `python3 scripts/a12_masquage.py` (Python pur) contrôle les zones de clic du bureau.
+Le salon et le personnage gardent leurs scripts et leurs aperçus d'A11. `bureau_test` (maquette d'A00b) reste dans la chaîne.
 **Valeurs figées (A04b)** : `a00b_test` et `a01_salon` sont des étapes archivées qui lisent encore la fenêtre du
 salon (et `a01_salon` son wp `fenetre`) ; pour que leurs sorties restent identiques au bit près, leur `main()`
 appelle `maison.figer("salon", "figees_avant_a04b")` : `maison.ouvertures` et `maison.points_de_passage` lisent alors
@@ -212,10 +216,20 @@ posés sur les murs, LED sous le chapeau sur la face intérieure, ouvertures dan
 les murs, les chapeaux, les LED), menuiserie dans son trou (seul l'appui déborde dans la pièce) sans
 chevauchement entre ses 13 pièces, jour des battants positif.
 
+**Bureau (A12)**, repère de la pièce, m : bureau en L dans l'angle nord-ouest (`plan_ouest` 2,73 × 0,70, `plan_nord` 2,03 × 0,65, dessus à 0,74 ; même
+clé `ensemble` que `caisson` : aucun passage exigé entre eux, volumes communs toujours contrôlés), `chaise` (−0,56 ; 0,58) face à l'ouest, dossier haut et appui-tête (1,24 m), `pouf` Ø 0,64
+(1,3 ; −0,75) face au sud, `tapis` rond Ø 1,9 (−0,5 ; 0,3). Diplômes au mur ouest (centres Y 0,06, 0,60, 1,14 ; bas à 1,42), panneau perforé et deux
+étagères au mur nord, plantes en (1,75 ; 1,72) et (−1,85 ; −1,5). Points de passage : `apparition` (0 ; −1,4), `bureau` (−1,2 ; −0,2, regard ouest), `chaise`
+et `pouf` (calculés, avec `assise` à 0,45 m) ; graphe `pouf` – `apparition` – `bureau` – `chaise`. Nouveaux types de meubles : `bureau_treteaux`,
+`caisson_tiroirs`, `chaise_bureau`, `pouf`, `tapis_rond` ; un pavé peut être un cylindre (`cotes`) ou un pied incliné (`coins`), contrôlé par sa boîte.
+Nouveau support de petit objet : `objet` (posé sur une étagère, le rehausseur ou le tapis de souris). Seconde bande LED sur les plinthes (`pieces[].led_basse`),
+fusionnée dans `bureau__led` : même matériau, même `led_intensite`, aucune lumière `__lumiere_*` de plus. Le salon n'en a pas, ni la maquette `bureau_test`
+(`figees_avant_a12`, `maison.figer`).
+
 **État d'une pièce** (`maison.json`, `pieces[].etat`) : `"maquette"` (A00b : `<pièce>_test.glb`, sol uni, trous
 sans menuiserie) ou `"construite"` (A01 et suivantes : `<pièce>.glb`, sol en lames, plinthes, fenêtres) ;
-`etape` donne l'étape qui l'a construite. Salon : `"etape": "A01", "etat": "construite"` ; bureau et chambre :
-`"maquette"`. Les points de passage d'une pièce construite sont dans `maison.json` (`points_de_passage` : nom,
+`etape` donne l'étape qui l'a construite. Salon : `"etape": "A01", "etat": "construite"` ; bureau :
+`"A12"`, `"construite"` ; chambre : `"maquette"`. Les points de passage d'une pièce construite sont dans `maison.json` (`points_de_passage` : nom,
 position (x, y) dans le repère de la pièce, voisins réciproques ; `apparition` obligatoire). Salon (A02) :
 `apparition` (0 ; 0, inchangé), `fond` (−0,5 ; 2,4 : déplacé depuis −2,0 ; 2,5 pour desservir le coin télé),
 `fenetre` (−2,2 ; 0 ; **A04b : (−2,2 ; 0,3)**, face au centre de la fenêtre agrandie), `fauteuil` (**A09 : (−0,93 ; −0,95)**, calculé : `devant_m` = 0,4 m
@@ -427,6 +441,12 @@ et cohérent avec `rotation_y_deg`, point dans l'emprise du siège à sa hauteur
 siège (côté regard) ; aucun autre nœud ne porte `assise`. Le canapé n'a qu'**un** point d'assise (au milieu) ;
 plusieurs places viendront si besoin.
 
+**Bureau (A12)** : zones `bureau__zone_clic_projets` (deux écrans, tour), `_diplomes` (trois cadres), `_competences` (panneau perforé), sans pixel commun à
+la caméra. Dalles `bureau__ecran_1` (gauche vu de la chaise) et `bureau__ecran_2` : mêmes extras que `salon__ecran`, UV 0–1, un matériau chacune, mais **allumées** :
+`eteint` = false, image abstraite en `emissiveTexture` sur une base presque noire, extras `image` et `image_px`.
+Images des diplômes `bureau__diplome_<rang>_image` : extras des affiches (`affiche`, `image_px`, `ratio` 420:297…) plus `diplome` et `rang` (1 = sud, à gauche
+à l'écran). `bureau__tour_pc_vitre` : extra `vitre`. Aucun `__anim_`, aucun morph target.
+
 **Supprimés en version 2** : murs à masquer côté caméra (`__mur_<côté>` et leur extra), surface du dessus de la
 pièce, numéro d'étage de la racine, `cadrage_m` (remplacé par `ortho_hauteur`), points de passage entre étages,
 scène du toit.
@@ -505,6 +525,10 @@ pixels écrêtés. Une teinte très claire et saturée (un canal près de 255) �
 fois), et sa clé de cache contient celle de sa base. Ses images portent son propre nom
 (`mur_briques_exterieur_<carte>`).
 
+**Bureau (A12)** : `bois_clair` (dessin de `bois_meuble`, autre graine, #CF9A62), `tissu` du salon, `tapis_bureau` (image carrée 648 px, bord anthracite, centre crème), aplats
+`metal_noir`, `laque_blanche`, `tissu_chaise`, `bois_latte` ; fonds d'écran 512 × 288 px générés ; face du panneau perforé 420 × 308 px et images de diplômes 396 × 280 px générées. `led_tour` est émissif (0,8, sans
+`KHR_materials_emissive_strength`) : ventilateurs de la tour visibles la nuit, sans lumière ajoutée ; même principe pour `abat_jour` (0,9) et les écrans (1,0).
+
 **Cache** : `blend/textures/<matériau>/` (PNG finaux + `cle.txt`). Clé = SHA-256 de la source (aucune pour un
 procédural maison), des réglages, du code de `materiaux.py`, `pbr.py`, `cuisson.py` et de la version de Blender ;
 toute modification relance la cuisson (≈ 4 min pour le mur, ≈ 6 s pour les lames). Recuisson du mur après les
@@ -523,6 +547,10 @@ Budgets **par scène** (inchangés depuis A00 ; une scène = une pièce ou l'ext
 | Mémoire graphique des textures | **calculée et notée**, cible ≤ 64 Mo en WebP | **A04b : 58,0 Mo** (inchangée : mêmes images, mêmes tailles) ; A04 : 58,0 Mo (+ 2 images d'affiches 360 × 504, 0,97 Mo chacune ; atlas toujours 512²) ; A03 : 56,1 Mo (+ AO commune et atlas des petits objets, 512² chacun, 2 × 1,40 Mo) ; A02b : 53,3 Mo (structure 39,8 + meubles 13,5 ; inchangée en A02b) | 39,8 Mo (7 images 1024² + 2 AO 256²) | 28,0 Mo chacune (5 images 1024²) | 39,1 Mo (7 images, inchangée en A00c) |
 | Petits objets (A03) | **≤ 3 000 triangles** par pièce (`style_petits_objets.budget_triangles`) | **2 164** en A11, inchangé (pochettes 36 → 30 + 3 × 2) ; 2 164 en A10 (vinyles 84 → 168) ; 2 080 en A04b (rideaux 288 → 352 : 11 plis par pan) ; 2 016 en A04 (+ plante 372, rideaux 288, tringle 64, cadres 2 × 40, pochettes 36, jeux 12, images 2 × 2 ; sous-budgets A04 : rideaux ≤ 600, plante ≤ 400, le reste ≤ 200) ; 1 160 en A03 (guitare 380, platine 244, manette 140, support 132, mangas 96, vinyles 84, téléviseur 48, console 24, couvercle 10, dalle 2) | — | — | — |
 | Objets | fixés à leur étape | A04 : 30 maillages (6 meubles, 19 nœuds de petits objets dont 1 à morph target), 4 zones de clic, 2 lumières, racine, cible, 8 wp ; A03 : 21 maillages (6 meubles, 10 nœuds de petits objets), 4 zones de clic, 2 lumières, racine, cible, 8 wp ; A02b : 11 maillages (dont 6 meubles), 2 zones de clic, 2 lumières, racine, cible, 5 wp | 5 maillages, 2 lumières, racine, cible, 3 wp | — | — |
+
+**Bureau (A12)** : structure 844, meubles 2 404, petits objets 2 974 / 3 000, soit **6 222 triangles dessinés** pour un plafond de **6 500** par pièce entière
+(`pieces[].budget_triangles`, proposé d'après les 6 488 du salon, à valider) ; `bureau.glb` 789 856 o ; textures 58,15 Mo, 59,55 avec le personnage,
+60,16 Mo avec la géométrie, sur 64.
 
 Détail du salon A01 : couleur, normale et ORM du sol (3 × 1024²), couleur et normale du mur, ORM des briques
 (1024²), AO de `__statique` (1024²), AO de `__chapeau` et de `__fenetre` (256² chacune, ≈ 0,35 Mo) ; la vitre et
@@ -671,12 +699,17 @@ soit 20 px/m de densité médiane au lieu de 79 : suffisant pour un ombrage auss
 - A11 (`apercus/a11/`) : mêmes vues qu'A10 ; `comparaison.png` (salon) et `comparaison_meuble.png` (gros plan) montrent A10 à gauche et A11 à droite.
   `damiers.png` (gros plan) et `damiers_ensemble.png` (morceau de la vue d'ensemble d'un écran 1920 × 1080, sans réduction) : damiers numérotés
   posés sur les faces le temps du rendu, jamais exportés. `site_*.png` : captures du site, faites à la main.
+- A12 (`apercus/a12/`, `a12_bureau.py`) : `bureau.png`, `bureau_nuit.png`, `bureau_nuit_cible.png` (avec des lumières d'aperçu absentes du GLB), `plan_bureau.png` (vue de dessus cotée : passages, points, zones),
+  `gros_plan_bureau.png` (928 × 522, sinon plus de 600 Ko).
 - Les aperçus sont **ouverts et décrits** dans le rapport de chaque étape.
 
 **Masquage par le siège** (A09, `pieces[].masquage_siege`, `scripts/a09_masquage.py`, lignes `MASQUAGE`) : maillages des GLB bruts
 projetés à la caméra de la pièce, pixels de 4 mm ; part de chaque cible cachée par le fauteuil seul, puis avec le personnage assis
 (union de 12 images de `lire`). La façade du meuble vinyle ne doit pas être cachée à plus de `max` = 2 %, sinon `reconstruire.sh` s'arrête.
 Autre place à l'essai, sans rien construire : `--fauteuil <x> <z>` (glTF).
+
+**Zones de clic du bureau** (A12, `pieces[].masquage_zones`, `scripts/a12_masquage.py`, lignes `MASQUAGE`) : même projection ; aucun pixel commun entre deux
+zones ; part de chaque zone cachée par le reste de la pièce ≤ `max` (10 %), et ≤ `max_avec_personnage` (25 %) avec le personnage assis sur la chaise ou le pouf.
 
 ## §9 Export, optimisation, compression
 
@@ -762,6 +795,9 @@ zstd pour normale, ORM et AO), **désactivée et jamais lancée** (non testée).
 
 10. A11 : faces des pochettes (extra `pochette`) opaques, sans texture, sans AO ni TEXCOORD_1, UV 0–1 au réimport ; rangs 1 à n sans trou ; un
    matériau par face, utilisé nulle part ailleurs.
+
+11. A12 : pièce à `budget_triangles` : triangles dessinés (hors zones de clic) sous le plafond, mémoire de la scène avec le personnage ≤ 64 Mo ; une dalle
+   à `eteint` = false porte une texture d'émission, une dalle éteinte n'en a pas ; les contrôles de la guitare ne s'appliquent qu'à une pièce qui en a une.
 
 Puis `gltf-transform inspect` (journal `controle/journaux/inspect_<pièce>.md`).
 

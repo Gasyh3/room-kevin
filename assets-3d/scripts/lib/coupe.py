@@ -151,6 +151,9 @@ def structure_piece(nom, mats, col, outils_col):
     chapeau = prisme_l(f"{nom}__chapeau", el["chapeau_ouest"], el["chapeau_nord"], col, mats["chapeau"])
     chanfreiner(chapeau, s["chapeau"]["chanfrein"], sauf_z=(p["dessous_chapeau_z"],))
     led = prisme_l(f"{nom}__led", el["led_ouest"], el["led_nord"], col, mats["led"])
+    if "led_bas_nord" in el:                 # A12 : bande basse, dans le même nœud
+        led = outils.fusionner([led, prisme_l(f"{nom}__led_bas", el["led_bas_ouest"], el["led_bas_nord"], col, mats["led"])],
+                               f"{nom}__led")
     return {"dalle": dalle, "murs": murs, "chapeau": chapeau, "led": led}
 
 

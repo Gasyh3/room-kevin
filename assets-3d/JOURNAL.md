@@ -2,6 +2,25 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-26 — A12 : le bureau
+
+**Résumé** : deuxième pièce finie. Bureau en L sur tréteaux dans l'angle nord-ouest, caisson, deux écrans allumés sur rehausseur, tour PC vitrée, lampe allumée,
+lattes murales, chaise haute, pouf, tapis rond, trois diplômes neutres, panneau perforé, deux étagères, trois plantes, LED basse ; zones `projets`, `diplomes`,
+`competences` ; quatre points de passage dont deux assis. Script `a12_bureau.py`, contrôle `a12_masquage.py`. CONVENTIONS §1, §4, §5, §6, §7, §8, §10.
+Repris une fois après comparaison avec deux références (lumière, puis chaise, écrans, tapis et bois).
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` puis sans option ; preuves dans `docs/rapports/A12.md`.
+
+**Mesures** : 6 222 triangles dessinés / 6 500 (structure 844, meubles 2 404, petits objets 2 974 / 3 000), 93 primitives ; `bureau.glb` 789 856 o ;
+textures 59,55 Mo avec le personnage, 60,16 Mo avec la géométrie / 64. Zones cachées à 0 %, aucun pixel commun. `salon.glb`, `personnage.glb` et maquettes inchangés.
+
+**Écarts** : écrans, abat-jour et LED basse brillent sans éclairer (pas de lumière projetée dans le GLB) ; `src/lib/eclairage.ts` remplacerait l'émission des
+objets cliquables. `a11/salon_nuit.png` change encore de quelques valeurs d'un niveau d'un rendu à l'autre (connu depuis A04b).
+
+**Leçons** : (1) un cylindre de 24 côtés (15° entre faces) étire l'AO dépliée à 15° : 16 côtés pour le pouf ; (2) deux tréteaux trop près de l'angle se
+confondent à l'écran : les écarter ; (3) un verre à alpha 0,35 éteint l'intérieur de la tour, 0,18 le laisse voir ; (4) une clé ajoutée à une pièce atteint aussi
+sa maquette d'A00b : la figer (`figees_avant_a12`) et comparer tous les SHA avec ceux d'avant l'étape.
+
 ## 2026-12-22 — A11 : trois pochettes de face côte à côte, une face par nœud
 
 **Résumé** : les trois pochettes du meuble vinyle, l'une derrière l'autre depuis A04, sont côte à côte (31,5 × 31,5 cm, 1 cm d'écart, Y −2,290 … −1,325).

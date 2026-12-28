@@ -853,6 +853,29 @@ REGLAGES.update({
 })
 
 
+REGLAGES["bois_clair"] = dict(                # A12 : dessin de bois_meuble, autre graine, veines plus discrètes
+    REGLAGES["bois_meuble"], procedural="bois_clair (A12, numpy)", teinte=_MM["bois_clair"]["couleur"],
+    rugosite=_MM["bois_clair"]["rugosite"], veines={"long_m": 0.9, "large_m": 0.012, "clarte": 0.045}, graine=204)
+
+
+def reglage_tapis_rond(nom, dimensions):
+    """A12 : réglages d'un tapis rond (image carrée, UV propres), comme `reglage_tapis`."""
+    t = _MM["tapis_rond"]
+    D = dimensions[0]
+    n = int(round(D * DENSITE_PX_M / 4)) * 4
+    REGLAGES[nom] = {
+        "procedural": "tapis rond (A12, numpy)", "fabrique": "tapis_rond", "sans_teinte": True, "unique": True,
+        "dimensions_m": [D, D], "taille_px": [n, n], "cartes": ["couleur", "normale"], "rugosite": t["rugosite"],
+        "couleurs": {"fond": t["fond"], "motif": t["motif"], "bord": t["bord"]},
+        "bord_largeur": t["bord_largeur"], "anneaux": [list(a) for a in t["anneaux"]],
+        "laine": {"long_m": 0.003, "large_m": 0.003, "clarte": 0.06},
+        "abrash": {"long_m": 0.6, "large_m": 0.03, "clarte": 0.03},
+        "poils": {"long_m": 0.005, "large_m": 0.005, "relief_m": 0.0012},
+        "creux_motif_m": 0.0015, "graine": 205, "surechantillonnage": 2,
+    }
+    return nom
+
+
 def reglage_tapis(nom, dimensions):
     """Réglages d'un tapis (image unique, UV propres au tapis), enregistrés dans REGLAGES[nom] : dimensions du
     tapis (m) et motif de maison.json (style_meubles.materiaux.tapis). Taille de l'image : la densité des murs
@@ -1009,4 +1032,29 @@ def _fabriquer_tapis(nom):
     return px
 
 
-_FABRIQUES = {"bois": _fabriquer_bois, "tissu": _fabriquer_tissu, "tapis": _fabriquer_tapis}
+def _fabriquer_tapis_rond(nom):
+    """Tapis rond (A12) : bord, anneaux concentriques, laine chinée et relief du tapis du salon ; hors du disque, le bord."""
+    r = REGLAGES[nom]
+    (D, _), n = r["dimensions_m"], r["taille_px"][0] * r["surechantillonnage"]
+    p = D / n
+    rng = np.random.default_rng(outils.GRAINE + r["graine"])
+    c = (np.arange(n) + 0.5) * p - D / 2
+    d = np.hypot(c[None, :], c[:, None])
+    bord = np.clip((d - (D / 2 - r["bord_largeur"])) / p + 0.5, 0, 1)
+    motif = np.zeros((n, n))
+    for r0, l in r["anneaux"]:
+        motif = np.maximum(motif, np.clip((d - r0) / p + 0.5, 0, 1) * np.clip((r0 + l - d) / p + 0.5, 0, 1))
+    labs = {k: _lab_cible(v) for k, v in r["couleurs"].items()}
+    lab = (bord[:, :, None] * labs["bord"] + (1 - bord)[:, :, None] * (
+        motif[:, :, None] * labs["motif"] + (1 - motif)[:, :, None] * labs["fond"]))
+    laine, abrash, poils = (_bruit_rect(rng, n, n, D, D, r[k]["long_m"], r[k]["large_m"]) for k in ("laine", "abrash", "poils"))
+    lab[:, :, 0] *= 1 + r["laine"]["clarte"] * laine + r["abrash"]["clarte"] * abrash
+    hauteur = r["poils"]["relief_m"] * np.tanh(poils) - r["creux_motif_m"] * motif
+    px = _assembler(r, lab, hauteur, np.full((n, n), r["rugosite"]), p, p)
+    print(f"[controle] {nom} : Ø {D:g} m, image {r['taille_px'][0]} px ({r['taille_px'][0] / D:.1f} px/m) ; bord "
+          f"{r['bord_largeur'] * 100:g} cm, {len(r['anneaux'])} anneaux")
+    return px
+
+
+_FABRIQUES = {"bois": _fabriquer_bois, "tissu": _fabriquer_tissu, "tapis": _fabriquer_tapis,
+              "tapis_rond": _fabriquer_tapis_rond}
