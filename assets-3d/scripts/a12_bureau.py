@@ -8,7 +8,7 @@ les petits objets (pas les dalles, la vitre de la tour ni les images des diplôm
 Produit (chemins relatifs à assets-3d/) :
   blend/a12_bureau.blend, blend/ao_a12/*.png   scène de travail, AO et images (non versionnés)
   export/brut/bureau.glb                       export brut ; optimisé par reconstruire.sh -> export/bureau.glb
-  apercus/a12/bureau.png, bureau_nuit.png, bureau_nuit_cible.png, plan_bureau.png, gros_plan_bureau.png
+  apercus/a12b/bureau.png (apercus/a12/ : archive figée depuis A12b), bureau_nuit.png, bureau_nuit_cible.png, plan_bureau.png, gros_plan_bureau.png
 
 Lancement, depuis la racine du dépôt (voir reconstruire.sh) :
   "/mnt/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup \\
@@ -46,14 +46,15 @@ ASSETS = os.path.dirname(ICI)
 BLEND = os.path.join(ASSETS, "blend", "a12_bureau.blend")
 AO_DOSSIER = os.path.join(ASSETS, "blend", "ao_a12")
 BRUT = os.path.join(ASSETS, "export", "brut", f"{NOM}.glb")
-APERCUS = os.path.join(ASSETS, "apercus", "a12")
+APERCUS = os.path.join(ASSETS, "apercus", "a12b")
 COL, COL_OUTILS, COL_APERCU = "PIECE_BUREAU", "OUTILS_A12", "APERCU_A12"
 BUDGET_STRUCTURE = a01_salon.BUDGET_STRUCTURE
 TAILLE_APERCU = a01_salon.TAILLE_APERCU
 TAILLE_GROS_PLAN = (928, 522)             # en 1024 × 576, le PNG dépasse 600 Ko
 Z_PLAN = 3.2
 COULEURS_ZONES = {"projets": "#0E6BA8", "diplomes": "#7B3FA0", "competences": "#C2410C"}
-ETIQUETTES_ZONES = {"projets": (-1.05, 1.3), "diplomes": (-3.1, 0.6), "competences": (-0.7, 2.75)}   # plan
+ETIQUETTES_ZONES = {"projets": (-3.1, 1.5), "diplomes": (-3.1, 0.6), "competences": (-0.7, 2.75)}   # plan
+ETIQUETTES_WP = {"diplomes": (-0.12, 0.2), "competences": (0.1, 0.2)}      # plan : décalage de l'étiquette (sinon dessous)
 SILHOUETTE = (1.95, 0.85)                 # aperçus : silhouette de 1,75 m, à côté du tapis
 erreur = outils.erreur
 
@@ -224,8 +225,8 @@ def elements_plan(col):
     wps = {w["nom"]: w for w in maison.points_de_passage(NOM)}
     for w in wps.values():
         res.append(disque(f"APERCU_wp_{w['nom']}", col, w["position"], Z_PLAN, 0.06, "#1F4E8C"))
-        res += etiquette(f"APERCU_txt_wp_{w['nom']}", w["nom"], col, (w["position"][0], w["position"][1] - 0.17, Z_PLAN + 0.02),
-                         0.13, "#123A6B")
+        res += etiquette(f"APERCU_txt_wp_{w['nom']}", w["nom"], col, (w["position"][0] + ETIQUETTES_WP.get(w["nom"], (0.0, -0.17))[0],
+                         w["position"][1] + ETIQUETTES_WP.get(w["nom"], (0.0, -0.17))[1], Z_PLAN + 0.02), 0.13, "#123A6B")
         for v in w["voisins"]:
             if w["nom"] < v:
                 res.append(barre(f"APERCU_trajet_{w['nom']}_{v}", col, w["position"], wps[v]["position"], Z_PLAN - 0.01, "#6F8FB8",

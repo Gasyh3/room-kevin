@@ -241,7 +241,8 @@ def _caisson_tiroirs(m, md):
 
 @_type("chaise_bureau")
 def _chaise_bureau(m, md):
-    """Chaise de bureau : croix à roulettes, colonne, platine, assise, dossier et appui-tête en tissu, montant, accoudoirs."""
+    """Chaise de bureau : croix à roulettes, colonne, platine, assise et dossier en tissu, montant, accoudoirs. A12b : `appui_tete` null = pas d'appui-tête,
+    le montant s'arrête alors à `montant_prise` de la hauteur du dossier, contre son dos."""
     L, P, H = m["dimensions"]
     y0, y1, za = -P / 2, P / 2, m["assise"]
     ch, cc, sc, lc, seg = md["chanfrein"], md["chanfrein_coussin"], md["segments_coussin"], _lissage()["coussin_deg"], md["segments"]
@@ -269,12 +270,18 @@ def _chaise_bureau(m, md):
     mw, mep = md["montant"]
     res.append(_pave("equerre", (-mw / 2, py / 2, zs - pz), (mw / 2, ym + mep, zs), n, ch))
     zd = md["dossier_bas"]
-    tl, th = md["appui_tete"]
-    hd = H - th - md["appui_tete_jeu"]              # haut du dossier
-    res.append(_pave("montant", (-mw / 2, ym, zs), (mw / 2, ym + mep, H - th / 2), n, ch))
+    if md["appui_tete"]:
+        tl, th = md["appui_tete"]
+        hd = H - th - md["appui_tete_jeu"]          # haut du dossier
+        zm = H - th / 2
+    else:
+        hd = H
+        zm = zd + md["montant_prise"] * (hd - zd)
+    res.append(_pave("montant", (-mw / 2, ym, zs), (mw / 2, ym + mep, zm), n, ch))
     dl = md["dossier_l"]
-    res.append(_pave("dossier", (-dl / 2, yc, zd), (dl / 2, ym, hd), "tissu_chaise", cc, sc, lisse=lc))
-    res.append(_pave("appui_tete", (-tl / 2, yc, H - th), (tl / 2, ym, H), "tissu_chaise", cc, sc, lisse=lc))
+    res.append(_pave("dossier", (-dl / 2, yc, zd), (dl / 2, ym, hd), "tissu_chaise", md["chanfrein_dossier"], sc, lisse=lc))
+    if md["appui_tete"]:
+        res.append(_pave("appui_tete", (-tl / 2, yc, H - th), (tl / 2, ym, H), "tissu_chaise", md["chanfrein_dossier"], sc, lisse=lc))
     aw, ap, ae = md["accoudoir"]
     zc, ya = md["accoudoir_h"], md["accoudoir_y"]
     for cote, k in ((-1, "g"), (1, "d")):

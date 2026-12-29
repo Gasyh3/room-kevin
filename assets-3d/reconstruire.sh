@@ -54,6 +54,9 @@
 # Depuis A12 (le bureau) : a12_bureau, après a08_personnage, écrit export/brut/bureau.glb et apercus/a12/ ; bureau est vérifié
 # après personnage (mémoire de la scène bureau + personnage) ; a12_masquage.py (Python pur) contrôle à la fin les trois zones de
 # clic vues par la caméra. bureau_test (maquette d'A00b) reste dans la chaîne.
+# Depuis A12b (chaise à dossier bas, points diplomes et competences) : a12_bureau écrit ses aperçus dans apercus/a12b/ ; apercus/a12/ devient
+# une archive figée. À la fin, a12b_controle.py (Python pur) mesure le personnage assis et debout dans le bureau et compare les variantes
+# de la chaise (controle/a12b_mesures.json), puis a12b_apercus.py (Blender) rend le personnage assis et la planche des variantes.
 # Blender : variable BLENDER si l'emplacement par défaut ne convient pas.
 # Journaux : assets-3d/controle/journaux/ (non versionnés).
 
@@ -111,14 +114,14 @@ declare -A ATTENTES=(
   [exterieur_test]="--piece exterieur --wp 0 --lumieres 0 --zones 0 --anims 0 $BUDGETS"
   [salon]="--piece salon --wp 9 --lumieres 2 --zones 4 --anims 0 --fenetres 1 --vitres 1 --meubles 6 --assises 2 --petits-objets 22 --morphs 1 --budget-petits 3000 $BUDGETS"
   [personnage]="--piece personnage --taille-max 1500000 --memoire-max-mo 64"   # budgets propres : personnage.details.budget
-  [bureau]="--piece bureau --wp 4 --lumieres 2 --zones 3 --anims 0 --fenetres 1 --vitres 1 --meubles 6 --assises 2 --petits-objets 29 --morphs 0 --budget-petits 3000 $BUDGETS"
+  [bureau]="--piece bureau --wp 6 --lumieres 2 --zones 3 --anims 0 --fenetres 1 --vitres 1 --meubles 6 --assises 2 --petits-objets 29 --morphs 0 --budget-petits 3000 $BUDGETS"
 )
 # Produits de la chaîne (supprimés par --zero) : aperçus, AO, .blend.
 APERCUS=(
   assets-3d/apercus/a00b
   assets-3d/apercus/a01
   assets-3d/apercus/a11
-  assets-3d/apercus/a12
+  assets-3d/apercus/a12b
   assets-3d/apercus/a00c
 )
 # Aperçus d'étapes dont le code a changé depuis (archives versionnées) : contrôlés, jamais effacés ni refaits.
@@ -134,6 +137,7 @@ FIGES=(
   assets-3d/apercus/a08
   assets-3d/apercus/a09
   assets-3d/apercus/a10
+  assets-3d/apercus/a12
 )
 # GLB bruts hérités d'étapes retirées de la chaîne (gardés, ni optimisés ni vérifiés) : piece_test (a00_test, v1).
 HERITES=(
@@ -218,6 +222,13 @@ python3 assets-3d/scripts/a09_masquage.py | tee "$JOURNAUX/a09_masquage.log"
 
 echo "=== a12_masquage (Python pur : zones de clic du bureau vues par sa caméra)"
 python3 assets-3d/scripts/a12_masquage.py | tee "$JOURNAUX/a12_masquage.log"
+
+echo "=== a12b_controle (Python pur : personnage assis sur la chaise, debout devant les zones, variantes de la chaise)"
+python3 assets-3d/scripts/a12b_controle.py | tee "$JOURNAUX/a12b_controle.log"
+
+echo "=== a12b_apercus (Blender : personnage assis, planche des variantes)"
+lancer_blender a12b_apercus --python assets-3d/scripts/a12b_apercus.py
+grep -aE "$LIGNES" "$JOURNAUX/a12b_apercus.log"
 
 echo "=== inspect"
 for piece in "${PIECES[@]}"; do

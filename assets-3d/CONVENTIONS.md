@@ -19,6 +19,7 @@ cacher le meuble vinyle à la caméra (mêmes scripts `a04_salon.py` et `a08_per
 la colonne nord du meuble vinyle (mêmes scripts, atlas inchangé). **A11** (2026-12-22) : trois pochettes de face côte à côte sur le meuble vinyle, une face par nœud,
 prête à recevoir une image (mêmes scripts).
 **A12** (2026-12-26) : le bureau, deuxième pièce finie et meublée (`a12_bureau.py`, `a12_masquage.py`).
+**A12b** (2026-12-28) : chaise du bureau à dossier bas, points `diplomes` et `competences` (même script `a12_bureau.py`, `a12b_controle.py`, `a12b_apercus.py`).
 Elles s'appliquent à chaque script `aXX` et à
 l'application (§12). Toute exception est écrite ici et dans `JOURNAL.md`. Les valeurs « à valider à l'œil »
 sont signalées ; Kévin tranche.
@@ -61,6 +62,8 @@ importé, `main()` en erreur). À la fin, `python3 scripts/a09_masquage.py` (Pyt
 site `apercus/a11/site_*.png` ne viennent pas de la chaîne : `--zero` les garde.
 **Depuis A12**, `a12_bureau`, après `a08_personnage`, écrit `export/brut/bureau.glb` et `apercus/a12/` ; `bureau` est vérifié après `personnage`
 (mémoire de la scène bureau + personnage). À la fin, `python3 scripts/a12_masquage.py` (Python pur) contrôle les zones de clic du bureau.
+**Depuis A12b**, `a12_bureau` écrit dans `apercus/a12b/` ; `apercus/a12/`, où la chaise a son dossier haut, est une archive figée. Après `a12_masquage.py`,
+`python3 scripts/a12b_controle.py` (Python pur) mesure le personnage dans le bureau, puis `a12b_apercus` (Blender) rend le personnage assis et les variantes.
 Le salon et le personnage gardent leurs scripts et leurs aperçus d'A11. `bureau_test` (maquette d'A00b) reste dans la chaîne.
 **Valeurs figées (A04b)** : `a00b_test` et `a01_salon` sont des étapes archivées qui lisent encore la fenêtre du
 salon (et `a01_salon` son wp `fenetre`) ; pour que leurs sorties restent identiques au bit près, leur `main()`
@@ -128,6 +131,7 @@ Bibliothèque (`scripts/lib/`) :
 | `maison.py` | lecture de `maison.json` (version 2) : `pieces()`, `piece(nom)`, `elements(nom)`, `ouvertures(nom)`, `camera_piece(nom)`, `cadrage()`, `vers_camera()`, `exterieur()`, `controler(nom)` ; A01 : `etat(nom)`, `plinthes(nom)`, `menuiseries(nom)`, `points_de_passage(nom)`, `tailles_ao()`, `controler_finitions(nom)` ; A02 : `style_meubles()`, `meubles(nom)`, `boite_monde`, `place_guitare(nom)` ; A03 : `style_petits_objets()`, `petits_objets(nom)` ; seule source des dimensions des pièces et de l'extérieur ; sans Blender |
 | `meubles.py` | (A02) gros meubles d'une pièce, réutilisable (salon, bureau, chambre) : description pure en pavés par type (`parties`, `parties_monde` : canapé, fauteuil, tapis, bibliothèque, meuble à cases, meuble bas ; proportions de `style_meubles.modeles`), contrôles chiffrés de l'implantation (`controler`, `passages`), construction Blender d'un nœud par meuble (`construire`), UV du tapis, zones de clic (`zones_clic`) |
 | `petits_objets.py` | (A03) petits objets d'une pièce, réutilisable : description pure par type (guitare et support, téléviseur, console, manette, platine, vinyles et mangas rangés dans des cases ; proportions de `style_petits_objets.modeles`), atlas des tranches (`atlas`, `pixels_atlas`), nœuds (`noeuds`, `extras`), contrôles chiffrés sans Blender (`controler` : pose ± 1 mm, cases, aucun volume commun par séparation d'axes, wp et trajets à 0,3 m, accès, triangles, zones ; `visibilite`, `points_visibles` : lancer de rayons depuis la caméra), construction Blender (`construire`, `zones_clic`, `cuire_ao_commune`). A04 : types `tringle`, `rideaux` (morph target par `etats`), `affiche`, `plante`, `pochettes`, `jeux` ; supports `mur` et `tringle` ; `composition` (images abstraites générées) ; contrôles `masquage`, rideaux dans les deux états, distance au mur ; `construire` pose les shape keys et le lissage propre à chaque modèle (`lissage_deg`) |
+| `sieges.py` | (A12b) place assise d'un siège tourné d'un angle quelconque, recul du personnage lu dans `personnage.glb`, variantes de la chaise ; sans Blender |
 | `coupe.py` | (A01) construction commune aux pièces en coupe, déplacée d'`a00b_test.py` sans changement : dalle, murs en L percés, chanfreins, chapeau, LED et ses lumières, extras, cuisson et export (`cuire_et_exporter`, une taille d'AO par rôle, vitres masquées), aperçus (caméra de la pièce, lampes de la LED, silhouette, étiquettes) ; plus plinthes, menuiserie, vitres et image côte à côte |
 | `materiaux.py` | sources sans add-on, textures répétables cuites (méthode C09), teinte vers une moyenne cible, cache, matériaux PBR (`pbr_materiau`, `materiau_emissif`, `materiau_vitre`, `avec_ao`) ; A01 : lames de bois procédurales (`sol_lames`, `lames_plan`, `lames_resume`) ; A02 : bois, tissu et tapis des meubles (`bois_meuble`, `tissu`, `reglage_tapis`), cartes au choix par matériau (`cartes`), images non carrées |
 | `cuisson.py` | Cycles, UV répétées (`uv_repetees`) et uniques (`uv_uniques`), AO par objet (`ao_objets`, multi-matériaux) |
@@ -217,10 +221,12 @@ les murs, les chapeaux, les LED), menuiserie dans son trou (seul l'appui débord
 chevauchement entre ses 13 pièces, jour des battants positif.
 
 **Bureau (A12)**, repère de la pièce, m : bureau en L dans l'angle nord-ouest (`plan_ouest` 2,73 × 0,70, `plan_nord` 2,03 × 0,65, dessus à 0,74 ; même
-clé `ensemble` que `caisson` : aucun passage exigé entre eux, volumes communs toujours contrôlés), `chaise` (−0,56 ; 0,58) face à l'ouest, dossier haut et appui-tête (1,24 m), `pouf` Ø 0,64
+clé `ensemble` que `caisson` : aucun passage exigé entre eux, volumes communs toujours contrôlés), `chaise` (−0,56 ; 0,58) face à l'ouest, **A12b : dossier bas (0,76 m), sans appui-tête** (1,24 m en A12), `pouf` Ø 0,64
 (1,3 ; −0,75) face au sud, `tapis` rond Ø 1,9 (−0,5 ; 0,3). Diplômes au mur ouest (centres Y 0,06, 0,60, 1,14 ; bas à 1,42), panneau perforé et deux
 étagères au mur nord, plantes en (1,75 ; 1,72) et (−1,85 ; −1,5). Points de passage : `apparition` (0 ; −1,4), `bureau` (−1,2 ; −0,2, regard ouest), `chaise`
-et `pouf` (calculés, avec `assise` à 0,45 m) ; graphe `pouf` – `apparition` – `bureau` – `chaise`. Nouveaux types de meubles : `bureau_treteaux`,
+et `pouf` (calculés, avec `assise` à 0,45 m) ; graphe `pouf` – `apparition` – `bureau` – `chaise`, **A12b : prolongé par
+`diplomes`** (−1,195 ; 1,2, regard vers le milieu des trois diplômes, `rotation_deg` −60) **et `competences`** (−0,7 ; 1,245, regard nord). Un point debout devant une zone de clic
+porte le nom de sa `cible`. Nouveaux types de meubles : `bureau_treteaux`,
 `caisson_tiroirs`, `chaise_bureau`, `pouf`, `tapis_rond` ; un pavé peut être un cylindre (`cotes`) ou un pied incliné (`coins`), contrôlé par sa boîte.
 Nouveau support de petit objet : `objet` (posé sur une étagère, le rehausseur ou le tapis de souris). Seconde bande LED sur les plinthes (`pieces[].led_basse`),
 fusionnée dans `bureau__led` : même matériau, même `led_intensite`, aucune lumière `__lumiere_*` de plus. Le salon n'en a pas, ni la maquette `bureau_test`
@@ -445,7 +451,7 @@ plusieurs places viendront si besoin.
 la caméra. Dalles `bureau__ecran_1` (gauche vu de la chaise) et `bureau__ecran_2` : mêmes extras que `salon__ecran`, UV 0–1, un matériau chacune, mais **allumées** :
 `eteint` = false, image abstraite en `emissiveTexture` sur une base presque noire, extras `image` et `image_px`.
 Images des diplômes `bureau__diplome_<rang>_image` : extras des affiches (`affiche`, `image_px`, `ratio` 420:297…) plus `diplome` et `rang` (1 = sud, à gauche
-à l'écran). `bureau__tour_pc_vitre` : extra `vitre`. Aucun `__anim_`, aucun morph target.
+à l'écran). `bureau__tour_pc_vitre` : extra `vitre`. A12b : `bureau__wp_diplomes` et `bureau__wp_competences` portent `regard` et `rotation_y_deg`. Aucun `__anim_`, aucun morph target.
 
 **Supprimés en version 2** : murs à masquer côté caméra (`__mur_<côté>` et leur extra), surface du dessus de la
 pièce, numéro d'étage de la racine, `cadrage_m` (remplacé par `ortho_hauteur`), points de passage entre étages,
@@ -550,7 +556,7 @@ Budgets **par scène** (inchangés depuis A00 ; une scène = une pièce ou l'ext
 
 **Bureau (A12)** : structure 844, meubles 2 404, petits objets 2 974 / 3 000, soit **6 222 triangles dessinés** pour un plafond de **6 500** par pièce entière
 (`pieces[].budget_triangles`, proposé d'après les 6 488 du salon, à valider) ; `bureau.glb` 789 856 o ; textures 58,15 Mo, 59,55 avec le personnage,
-60,16 Mo avec la géométrie, sur 64.
+60,16 Mo avec la géométrie, sur 64. **A12b** : meubles 2 296, soit **6 114 triangles** ; `bureau.glb` 786 804 o ; textures et géométrie avec le personnage 60,15 Mo.
 
 Détail du salon A01 : couleur, normale et ORM du sol (3 × 1024²), couleur et normale du mur, ORM des briques
 (1024²), AO de `__statique` (1024²), AO de `__chapeau` et de `__fenetre` (256² chacune, ≈ 0,35 Mo) ; la vitre et
@@ -701,6 +707,9 @@ soit 20 px/m de densité médiane au lieu de 79 : suffisant pour un ombrage auss
   posés sur les faces le temps du rendu, jamais exportés. `site_*.png` : captures du site, faites à la main.
 - A12 (`apercus/a12/`, `a12_bureau.py`) : `bureau.png`, `bureau_nuit.png`, `bureau_nuit_cible.png` (avec des lumières d'aperçu absentes du GLB), `plan_bureau.png` (vue de dessus cotée : passages, points, zones),
   `gros_plan_bureau.png` (928 × 522, sinon plus de 600 Ko).
+  Archive figée depuis A12b.
+- A12b (`apercus/a12b/`) : mêmes vues qu'A12 ; par `a12b_apercus.py` : `avant.png` (chaise d'A12), `assis_jour.png` et `assis_nuit.png` (vue de la pièce, puis
+  vue rapprochée), `variantes_chaise.png` (quatre chaises et leurs chiffres).
 - Les aperçus sont **ouverts et décrits** dans le rapport de chaque étape.
 
 **Masquage par le siège** (A09, `pieces[].masquage_siege`, `scripts/a09_masquage.py`, lignes `MASQUAGE`) : maillages des GLB bruts
@@ -710,6 +719,12 @@ Autre place à l'essai, sans rien construire : `--fauteuil <x> <z>` (glTF).
 
 **Zones de clic du bureau** (A12, `pieces[].masquage_zones`, `scripts/a12_masquage.py`, lignes `MASQUAGE`) : même projection ; aucun pixel commun entre deux
 zones ; part de chaque zone cachée par le reste de la pièce ≤ `max` (10 %), et ≤ `max_avec_personnage` (25 %) avec le personnage assis sur la chaise ou le pouf.
+
+**Personnage dans le bureau** (A12b, `pieces[].controle_assise` et `variantes_chaise`, `scripts/a12b_controle.py`, lignes `ASSISE`, `MASQUAGE debout`, `PORTEE trajet`) :
+tête et buste visibles à **60 % au moins** chacun, au pire de quatre images de `lire` (100 % = ce qu'on en voit quand le personnage est seul) ; corps et manga dans la chaise de
+5 mm au plus et assise écrasée de 15 mm au plus sur `asseoir`, `lire` et `se_lever` (une pose toutes les 0,2 s) ; debout à un point qui porte le nom d'une zone, regard à 5° près du
+milieu de la zone, aucune zone cachée à plus de 25 % ; trajets depuis tous les autres points à 0,30 m au moins des meubles. Sinon `reconstruire.sh` s'arrête.
+La profondeur mesurée dans un pavé est plafonnée à la moitié de son épaisseur : 25 mm dans un dossier de 5 cm veut dire « au moins 25 mm ».
 
 ## §9 Export, optimisation, compression
 

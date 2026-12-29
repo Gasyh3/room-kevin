@@ -2,6 +2,24 @@
 
 Une entrée par étape : date, résumé, commande Blender, triangles, poids, écarts, leçons.
 
+## 2026-12-28 — A12b : chaise et points de passage du bureau
+
+**Résumé** : avec la chaise d'A12, on ne voyait que 12 % du buste du personnage assis, et sa tête traversait le dossier et l'appui-tête. Quatre chaises comparées ;
+retenue : dossier bas (0,76 m au lieu de 1,24), sans appui-tête, dossier et montant de 4 cm chacun au lieu de 5, montant collé au dos du dossier. Deux points debout de plus :
+`diplomes` et `competences`. Scripts `a12b_controle.py`, `a12b_apercus.py`, `lib/sieges.py`. CONVENTIONS §1, §2, §4, §5, §7, §8.
+
+**Commande** : `bash assets-3d/reconstruire.sh --zero` puis sans option ; preuves dans `docs/rapports/A12b.md`.
+
+**Mesures** : tête visible à 100 %, buste à 72,3 % ; aucune traversée sur `asseoir`, `lire`, `se_lever`. Zones cachées par le personnage debout : 0,16 % au plus.
+Trajets à 0,319 m au moins des meubles. 6 114 triangles dessinés / 6 500 ; `bureau.glb` 786 804 o. `salon.glb` et `personnage.glb` inchangés.
+
+**Écarts** : `avant.png` et les variantes utilisent des chaises sans AO.
+
+**Leçons** : (1) la tête du personnage dépasse de 1,5 cm derrière son dos : un dossier plus haut que ses épaules la touche dès qu'il s'assoit ; (2) l'assise du bureau
+avait 2 cm de profondeur libre de moins que celle du fauteuil : le buste entrait de 7 mm dans le dossier ; (3) tourner la chaise de 45° la rapproche à 0,525 m du
+bureau, sous les 0,6 m exigés ; (4) un arrondi plus grand que la moitié de l'épaisseur d'un pavé crée des triangles aplatis que l'optimisation supprime, et
+`verification.py` échoue : dossier de 4 cm, arrondi de 1,6 cm (`chanfrein_dossier`).
+
 ## 2026-12-26 — A12 : le bureau
 
 **Résumé** : deuxième pièce finie. Bureau en L sur tréteaux dans l'angle nord-ouest, caisson, deux écrans allumés sur rehausseur, tour PC vitrée, lampe allumée,

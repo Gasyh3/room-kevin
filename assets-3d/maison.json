@@ -149,10 +149,10 @@
       "caisson_tiroirs": { "tiroirs": 3, "ep_facade": 0.018, "saillie_poignee": 0.014, "poignee": [0.14, 0.012], "jeu": 0.006, "chanfrein": 0.003,
                            "description": "A12 : corps laqué blanc, façades de tiroirs en bois clair séparées de jeu, poignées noires (largeur, hauteur)" },
       "chaise_bureau": { "roulette": [0.045, 0.04, 0.055], "branche": [0.3, 0.04, 0.03], "moyeu_r": 0.032, "colonne_r": 0.022, "platine": [0.2, 0.2, 0.02],
-                         "assise_l": 0.54, "assise_ep": 0.075, "dossier_l": 0.5, "dossier_bas": 0.51, "appui_tete": [0.3, 0.14], "appui_tete_jeu": 0.035, "dossier_ep": 0.05, "coussin_dossier_ep": 0.05,
-                         "montant": [0.06, 0.03], "accoudoir": [0.045, 0.26, 0.025], "accoudoir_h": 0.64, "accoudoir_y": -0.02, "segments": 12,
-                         "chanfrein": 0.003, "chanfrein_coussin": 0.025, "segments_coussin": 2,
-                         "description": "A12 : chaise de bureau : piètement en croix à quatre roulettes (longueur, largeur, hauteur), colonne, assise (dessus à `assise`), dossier haut et appui-tête (largeur, hauteur ; `appui_tete_jeu` au-dessus du dossier) en tissu anthracite, accoudoirs noirs ; dossier_ep = montant arrière, coussin_dossier_ep = coussin (pose assise, maison.pose_assise)" },
+                         "assise_l": 0.54, "assise_ep": 0.075, "dossier_l": 0.5, "dossier_bas": 0.49, "appui_tete": null, "appui_tete_jeu": 0.0, "dossier_ep": 0.04, "coussin_dossier_ep": 0.04,
+                         "montant": [0.06, 0.03], "montant_prise": 0.6, "accoudoir": [0.045, 0.26, 0.025], "accoudoir_h": 0.64, "accoudoir_y": -0.02, "segments": 12,
+                         "chanfrein": 0.003, "chanfrein_coussin": 0.025, "chanfrein_dossier": 0.016, "segments_coussin": 2,
+                         "description": "A12 : chaise de bureau : piètement en croix à quatre roulettes (longueur, largeur, hauteur), colonne, assise (dessus à `assise`) et dossier en tissu anthracite, accoudoirs noirs ; A12b : dossier bas sans appui-tête (`appui_tete` null ; sinon largeur, hauteur, posé `appui_tete_jeu` au-dessus du dossier), montant collé au dos du dossier sur `montant_prise` de sa hauteur, `chanfrein_dossier` sous la moitié de son épaisseur (sinon triangles aplatis) ; dossier_ep = montant arrière, coussin_dossier_ep = coussin (pose assise, maison.pose_assise)" },
       "pouf": { "socle_h": 0.03, "socle_retrait": 0.04, "segments": 16, "chanfrein": 0.05, "segments_coussin": 3, "dossier_ep": 0.0, "coussin_dossier_ep": 0.0,
                 "description": "A12 : pouf rond en tissu sur socle noir ; pas de dossier : le point d'assise est au centre" },
       "tapis_rond": { "chanfrein": 0.003, "segments": 48, "description": "A12 : disque de l'épaisseur du tapis, motif sur le dessus (UV propres)" },
@@ -506,8 +506,10 @@
       "points_de_passage": [
         { "nom": "apparition", "position": [0.0, -1.4], "voisins": ["bureau", "pouf"], "note": "A12 : au sud, au bord du tapis, vue dégagée sur le bureau" },
         { "nom": "bureau", "position": [-1.2, -0.2], "rotation_deg": -90, "voisins": ["apparition", "chaise"], "note": "A12 : debout devant la branche ouest du bureau, regard vers -X" },
-        { "nom": "chaise", "devant_m": 0.325, "voisins": ["bureau"], "assise": "chaise", "note": "A12 : entre la chaise et le plateau ouest, sur l'axe de la chaise (position calculée depuis le siège)" },
-        { "nom": "pouf", "devant_m": 0.32, "voisins": ["apparition"], "assise": "pouf", "note": "A12 : au sud du pouf (position calculée depuis le siège)" }
+        { "nom": "chaise", "devant_m": 0.325, "voisins": ["bureau", "diplomes"], "assise": "chaise", "note": "A12 : entre la chaise et le plateau ouest, sur l'axe de la chaise (position calculée depuis le siège)" },
+        { "nom": "pouf", "devant_m": 0.32, "voisins": ["apparition"], "assise": "pouf", "note": "A12 : au sud du pouf (position calculée depuis le siège)" },
+        { "nom": "diplomes", "position": [-1.195, 1.2], "rotation_deg": -60, "voisins": ["chaise", "competences"], "note": "A12b : debout devant la branche ouest, regard vers le milieu des trois diplômes" },
+        { "nom": "competences", "position": [-0.7, 1.245], "rotation_deg": 180, "voisins": ["diplomes"], "note": "A12b : debout devant la branche nord, face au panneau perforé" }
       ],
       "meubles": [
         { "nom": "plan_ouest", "type": "bureau_treteaux", "dimensions": [2.73, 0.7, 0.74], "position": [-1.88, 0.865], "rotation_deg": 90, "contre": "ouest", "ensemble": "bureau_l", "ao_px": 512,
@@ -516,8 +518,8 @@
           "treteaux": [-0.35], "note": "A12 : branche nord du L, à 2 mm de la branche ouest ; un tréteau à l'ouest, le caisson porte l'autre bout" },
         { "nom": "caisson", "type": "caisson_tiroirs", "dimensions": [0.42, 0.6, 0.71], "position": [0.27, 1.905], "rotation_deg": 0, "ensemble": "bureau_l", "ao_px": 256,
           "note": "A12 : sous le bout est de la branche nord, dessus au contact du plateau" },
-        { "nom": "chaise", "type": "chaise_bureau", "dimensions": [0.66, 0.6, 1.24], "assise": 0.45, "position": [-0.56, 0.58], "rotation_deg": 270, "ao_px": 256,
-          "note": "A12 : devant le L, face aux deux écrans" },
+        { "nom": "chaise", "type": "chaise_bureau", "dimensions": [0.66, 0.6, 0.76], "assise": 0.45, "position": [-0.56, 0.58], "rotation_deg": 270, "ao_px": 256,
+          "note": "A12 : devant le L, face aux deux écrans ; A12b : dossier bas (1,24 m avant), pour voir le personnage assis de dos" },
         { "nom": "pouf", "type": "pouf", "dimensions": [0.64, 0.64, 0.45], "assise": 0.45, "position": [1.3, -0.75], "rotation_deg": 0, "ao_px": 256,
           "note": "A12 : pouf bas au sud-est ; assise à la hauteur de celles du salon (0,45 m) pour que la pose assise du personnage garde les pieds au sol" },
         { "nom": "tapis", "type": "tapis_rond", "dimensions": [1.9, 1.9, 0.01], "position": [-0.5, 0.3], "rotation_deg": 0, "ao_px": 256,
@@ -562,6 +564,22 @@
       "led_basse": { "z": 0.08, "hauteur": 0.02, "saillie": 0.012, "description": "A12 : seconde bande LED, posée sur les plinthes des deux murs de fond, fusionnée dans __led (même matériau, même led_intensite)" },
       "masquage_zones": { "pas_m": 0.004, "max": 0.1, "max_avec_personnage": 0.25, "clip": "lire", "images": 4,
                           "description": "A12 (scripts/a12_masquage.py) : part au plus de chaque zone de clic cachée à la caméra par le reste de la pièce, sans personnage puis avec lui assis (chaise ou pouf, union des images du clip)" },
+      "variantes_chaise": {
+        "siege": "chaise",
+        "liste": [
+          { "cle": "a12", "titre": "1. Chaise d'A12", "meuble": { "dimensions": [0.66, 0.6, 1.24] },
+            "modele": { "dossier_bas": 0.51, "chanfrein_dossier": 0.025, "appui_tete": [0.3, 0.14], "appui_tete_jeu": 0.035, "dossier_ep": 0.05, "coussin_dossier_ep": 0.05 } },
+          { "cle": "sans_appui_tete", "titre": "2. Sans appui-tête", "meuble": { "dimensions": [0.66, 0.6, 1.065] },
+            "modele": { "dossier_bas": 0.51, "chanfrein_dossier": 0.025, "dossier_ep": 0.05, "coussin_dossier_ep": 0.05 } },
+          { "cle": "dossier_bas", "titre": "3. Dossier bas (retenue)", "retenue": true },
+          { "cle": "trois_quarts", "titre": "4. Tournée de 45°", "meuble": { "dimensions": [0.66, 0.6, 1.24], "rotation_deg": 315 },
+            "modele": { "dossier_bas": 0.51, "chanfrein_dossier": 0.025, "appui_tete": [0.3, 0.14], "appui_tete_jeu": 0.035, "dossier_ep": 0.05, "coussin_dossier_ep": 0.05 } }
+        ],
+        "description": "A12b : chaises comparées (apercus/a12b/variantes_chaise.png) ; chaque variante remplace des valeurs du meuble et de son modèle ; la variante `retenue` n'en remplace aucune : c'est la chaise de la pièce"
+      },
+      "controle_assise": { "pas_m": 0.004, "min_visible": 0.6, "clip": "lire", "images": 4, "clips": ["asseoir", "lire", "se_lever"], "pas_temps_s": 0.2, "pas_points_m": 0.012,
+                           "os_buste": ["os_poitrine", "os_colonne_1", "os_colonne_2", "os_cou", "os_epaule_L", "os_epaule_R"], "clip_debout": "attente", "ecart_regard_deg": 5,
+                           "description": "A12b (scripts/a12b_controle.py) : part de la tête et du buste (triangles de ces os) visible à la caméra, au pire des images du clip ; personnage dans la chaise sur tous les clips assis (seuils personnage.animations.controles) ; points debout : zone de clic de même nom cachée au plus de masquage_zones.max_avec_personnage, regard à ecart_regard_deg près de son milieu" },
       "led_intensite": { "jour": 0.1, "crepuscule": 0.6, "nuit": 1.0 },
       "description": "Bureau (A12) : projets, diplômes, compétences ; 4,5 × 4,5 m utiles."
     },
