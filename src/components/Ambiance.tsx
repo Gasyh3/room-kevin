@@ -14,12 +14,13 @@ export const BOUTON_HAUT =
   "hover:bg-encre/10 flex h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-semibold max-[850px]:gap-1.5 max-[850px]:px-2 focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-sky-700";
 
 /**
- * Boutons du haut, à gauche : loin de la barre et du panneau. « Ambiance » d'abord, puis `children` ; sur un écran
- * étroit, ils se serrent, puis passent à la ligne ; couché, ils s'empilent dans le ciel, à côté du salon. Les choix
+ * Boutons du haut, à gauche : loin de la barre et du panneau. `avant`, « Ambiance », puis `children` ; sur un écran
+ * étroit, ils se serrent, puis passent à la ligne ; couché, ils s'empilent dans le ciel, à côté de
+ * la pièce, si la hauteur suffit : sinon la pile couvrirait « Mentions » et la barre. Les choix
  * tiennent sur une ligne, pour rester au-dessus du panneau d'un petit téléphone. Échap garde son effet sur le panneau et
  * la vue.
  */
-export function Ambiance({ children }: { children: ReactNode }) {
+export function Ambiance({ avant, children }: { avant: ReactNode; children: ReactNode }) {
   const cadre = useRef<HTMLDivElement>(null);
   const [ouvert, setOuvert] = useState(false);
   const choix = useHorloge((s) => s.choix);
@@ -42,9 +43,10 @@ export function Ambiance({ children }: { children: ReactNode }) {
   return (
     <div
       ref={cadre}
-      className="cote:max-w-[calc(55%-2rem)] pointer-events-none absolute top-2 left-2 min-[768px]:top-4 min-[768px]:left-4"
+      className="max-[1023px]:cote:max-w-[calc(55%-0.75rem)] pointer-events-none absolute top-2 left-2 min-[768px]:top-4 min-[768px]:left-4"
     >
-      <div className="couche:flex-col flex flex-wrap gap-2 max-[850px]:gap-1.5">
+      <div className="couche:[@media(min-height:340px)]:flex-col flex flex-wrap gap-2 max-[850px]:gap-1.5">
+        {avant}
         <div className={PASTILLE}>
           <button
             type="button"
@@ -59,7 +61,7 @@ export function Ambiance({ children }: { children: ReactNode }) {
         {/* Juste après son bouton pour le clavier, mais affiché sous toute la rangée. */}
         <div id={ID_CHOIX} hidden={!ouvert} className="couche:basis-auto order-last basis-full">
           <fieldset className={PASTILLE}>
-            <legend className="sr-only">Ambiance du salon</legend>
+            <legend className="sr-only">Ambiance de la pièce</legend>
             <div className="flex">
               {CHOIX.map(({ valeur, nom }) => (
                 <label

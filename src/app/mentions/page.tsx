@@ -86,8 +86,8 @@ export default function Mentions() {
           à l&apos;hébergeur, et à personne d&apos;autre.
         </p>
         <p>
-          L&apos;ambiance du salon suit l&apos;heure de ton appareil. Cette heure est lue dans ton navigateur
-          et n&apos;est pas envoyée.
+          L&apos;ambiance des pièces suit l&apos;heure de ton appareil. Cette heure est lue dans ton
+          navigateur et n&apos;est pas envoyée.
         </p>
         <p>Les liens vers d&apos;autres sites ne leur disent pas de quelle page tu viens.</p>
       </Partie>

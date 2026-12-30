@@ -1,11 +1,11 @@
 import { HOBBYS, type Titre } from "./hobbys";
 import { MENTIONS } from "./mentions";
-import type { Cible } from "./vues";
+import type { Cible, CibleSalon } from "./vues";
 
 type Presentation = "vignette" | "large";
 
 /** Vignette à gauche du texte, ou image sur toute la largeur et texte dessous. */
-const PRESENTATIONS: Record<Cible, Presentation> = {
+const PRESENTATIONS: Record<CibleSalon, Presentation> = {
   jeux_video: "large",
   manga: "vignette",
   musique: "vignette",
@@ -26,8 +26,18 @@ const IMAGES: Record<Presentation, string> = {
 const LIEN =
   "relative -my-3 flex min-h-11 w-fit items-center text-sm underline underline-offset-2 rounded focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-sky-700";
 
-/** Une fiche de la liste : l'image, le lien et le mot de Kévin sont facultatifs. */
-export function Fiche({ titre, presentation }: { titre: Titre; presentation: Presentation }) {
+const avecTitres = (cible: Cible): cible is CibleSalon => cible in HOBBYS;
+
+/** Une fiche de la liste : l'image, le lien et le mot de Kévin sont facultatifs. `niveau` : celui de son titre. */
+export function Fiche({
+  titre,
+  presentation,
+  niveau: Niveau = "h3",
+}: {
+  titre: Titre;
+  presentation: Presentation;
+  niveau?: "h3" | "h4";
+}) {
   const { image, lien, mot } = titre;
   return (
     <li className={FICHES[presentation]}>
@@ -43,7 +53,7 @@ export function Fiche({ titre, presentation }: { titre: Titre; presentation: Pre
         />
       )}
       <div className="min-w-0 wrap-break-word">
-        <h3 className="leading-snug font-semibold">{titre.titre}</h3>
+        <Niveau className="leading-snug font-semibold">{titre.titre}</Niveau>
         {/* Sur la ligne du détail, quand il y a la place ; la marge négative agrandit la cible sans écarter le texte. */}
         <div className="flex flex-wrap items-center justify-between gap-x-3">
           <p className="text-encre/75 text-sm">{titre.detail}</p>
@@ -61,19 +71,30 @@ export function Fiche({ titre, presentation }: { titre: Titre; presentation: Pre
   );
 }
 
-/** Titres d'une zone, dans son panneau ou, `sansCartes`, dans la version texte : ni image ni lien. */
-export function Contenu({ cible, sansCartes = false }: { cible: Cible; sansCartes?: boolean }) {
+function Titres({ cible, sansCartes }: { cible: CibleSalon; sansCartes: boolean }) {
   const titres = sansCartes
     ? HOBBYS[cible].map((t) => ({ ...t, image: undefined, lien: undefined }))
     : HOBBYS[cible];
   return (
+    // `role` : sans puces, Safari n'annonce plus une liste.
+    <ul role="list" className="flex flex-col gap-4 min-[768px]:gap-6">
+      {titres.map((titre) => (
+        <Fiche
+          key={titre.titre}
+          titre={titre}
+          presentation={PRESENTATIONS[cible]}
+          niveau={sansCartes ? "h4" : "h3"}
+        />
+      ))}
+    </ul>
+  );
+}
+
+/** Contenu d'une zone, dans son panneau ou, `sansCartes`, dans la version texte : ni image ni lien. */
+export function Contenu({ cible, sansCartes = false }: { cible: Cible; sansCartes?: boolean }) {
+  return (
     <>
-      {/* `role` : sans puces, Safari n'annonce plus une liste. */}
-      <ul role="list" className="flex flex-col gap-4 min-[768px]:gap-6">
-        {titres.map((titre) => (
-          <Fiche key={titre.titre} titre={titre} presentation={PRESENTATIONS[cible]} />
-        ))}
-      </ul>
+      {avecTitres(cible) ? <Titres cible={cible} sansCartes={sansCartes} /> : <p>Contenu à venir.</p>}
       {!sansCartes && (
         // Page rechargée : la 3D quitte la mémoire.
         <a href={MENTIONS} className={`${LIEN} text-encre/75 mt-2 -mb-3`}>

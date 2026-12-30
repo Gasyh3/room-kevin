@@ -1,4 +1,5 @@
 import { FACTEUR_MARCHE } from "./clips";
+import { PIECES, SCENE_DEPART, type SceneDisponible } from "./scenes";
 import { ENSEMBLE } from "./vues";
 
 export interface Parametres {
@@ -32,6 +33,13 @@ export function lireParametres(
 /** Vrai avec un `?clip=` connu : ce clip tourne en boucle, le personnage ne suit pas les zones. */
 export const estEssai = (recherche: string, clipsConnus: readonly string[]) =>
   clipsConnus.includes(new URLSearchParams(recherche).get("clip") ?? "");
+
+/** Lit `?piece=` ; toute autre valeur donne le salon. `?clip=` aussi : la page d'essai se sert de ses points de passage. */
+export function lirePiece(recherche: string): SceneDisponible {
+  const p = new URLSearchParams(recherche);
+  if (p.has("clip")) return SCENE_DEPART;
+  return PIECES.find((nom) => nom === p.get("piece")) ?? SCENE_DEPART;
+}
 
 /** Lit `?vue=` : la cible d'une zone de la scène ; toute autre valeur donne la vue d'ensemble. */
 export function lireVue(recherche: string, cibles: readonly string[]): string {

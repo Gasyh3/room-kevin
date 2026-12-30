@@ -13,7 +13,7 @@ interface Place {
   y: number;
 }
 
-/** Survol et clic des zones du salon. */
+/** Survol et clic des zones de la pièce. */
 export function Interaction({ visee, eclairage }: { visee: Visee; eclairage: Eclairage }) {
   const get = useThree((s) => s.get);
   /** Dernière place de la souris ou du stylet dans la fenêtre ; `null` au doigt et hors de l'écran 3D. */

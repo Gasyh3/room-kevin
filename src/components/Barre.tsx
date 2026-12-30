@@ -60,7 +60,8 @@ export function Barre({ scene }: { scene: SceneDisponible }) {
       aria-label="Vues"
       className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
     >
-      <div className="pointer-events-auto relative flex max-w-full items-center gap-2">
+      {/* Écran très étroit : « Découvrir » passe au-dessus, sinon le nom de la zone recouvre les flèches. */}
+      <div className="pointer-events-auto relative flex max-w-full items-center justify-center gap-2 max-[374px]:flex-wrap-reverse">
         <div className="flex min-w-0 items-center gap-1 rounded-full bg-white/90 p-1 shadow-md">
           <button
             type="button"
@@ -73,7 +74,7 @@ export function Barre({ scene }: { scene: SceneDisponible }) {
           <p
             aria-live="polite"
             aria-atomic="true"
-            className="w-24 min-w-0 text-center leading-tight font-semibold"
+            className="pointer-events-none w-24 min-w-0 text-center leading-tight font-semibold max-[639px]:text-sm max-[639px]:tracking-tight max-[389px]:text-xs min-[640px]:w-31"
           >
             {ensemble ? SCENES[scene].nom : nomZone(vue)}
             {ensemble && <span className="sr-only">, vue d&apos;ensemble</span>}

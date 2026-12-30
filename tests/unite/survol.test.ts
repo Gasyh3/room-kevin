@@ -71,6 +71,30 @@ describe("éclairage d'une zone", () => {
     eclairage.avancer(null, 0, true);
     expect(aspect(a1)).toEqual(repos);
   });
+  it("ce qui brille déjà (écran, tour) garde son émission, au survol comme après", () => {
+    const image = new Texture();
+    const allume = new MeshStandardMaterial({
+      color: "#000000",
+      emissive: "#ffffff",
+      emissiveMap: image,
+      emissiveIntensity: 1.7,
+    });
+    const ecran = boite("ecran", allume, 0, 0);
+    const socle = boite("socle", new MeshStandardMaterial({ color: "#101010" }), 1, 0);
+    const eclairage = new Eclairage([{ cible: "a", noeuds: [ecran, socle] }], AMBIANCES.nuit.survol);
+    const emission = () => {
+      const m = materiauDe(ecran);
+      return [m.emissive.getHexString(), m.emissiveIntensity, m.emissiveMap];
+    };
+    const repos = aspect(socle);
+    expect(emission()).toEqual(["ffffff", 1.7, image]);
+    eclairage.avancer("a", 0, true);
+    expect(emission()).toEqual(["ffffff", 1.7, image]);
+    aspect(socle).forEach((v, i) => expect(v).toBeGreaterThan(repos[i]!));
+    eclairage.regler(AMBIANCES.jour.survol);
+    eclairage.avancer(null, 0, true);
+    expect(emission()).toEqual(["ffffff", 1.7, image]);
+  });
   it("transition courte, instantanée si mouvement réduit", () => {
     const { a1, eclairage } = monter();
     const repos = aspect(a1)[0]!;

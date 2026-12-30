@@ -57,6 +57,7 @@ for (const [width, height] of [
   [390, 844],
   [320, 568],
   [844, 390],
+  [568, 320],
 ] as const)
   test(`${width} × ${height} : lien dans le ciel du salon, qui ne cache rien, absent des zones`, async ({
     page,

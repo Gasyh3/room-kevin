@@ -1,16 +1,18 @@
 // Tous les réglages des trois ambiances. Points de départ : assets-3d/CONVENTIONS.md §12, puis réglés sur captures.
 
+import type { SceneDisponible } from "./scenes";
+
 type Couleur = `#${string}`;
 type Point = readonly [number, number, number];
 
-/** Noms des ambiances : ce sont aussi les clés de `led_intensite` dans les extras du salon. */
+/** Noms des ambiances : ce sont aussi les clés de `led_intensite` dans les extras des pièces. */
 export type NomAmbiance = "jour" | "crepuscule" | "nuit";
 
 export interface Reglages {
   nom: string;
   /** Heure de début, incluse ; l'ambiance dure jusqu'au début de la suivante. */
   debut: `${number}:${number}`;
-  /** Ciel autour du salon, brouillard et fond de la page. */
+  /** Ciel autour de la pièce, brouillard et fond de la page. */
   fond: Couleur;
   /** Texte posé directement sur le fond (« Chargement… »). */
   texte: Couleur;
@@ -73,8 +75,14 @@ export const NOMS_AMBIANCES = Object.keys(AMBIANCES) as NomAmbiance[];
 /** Passage d'une ambiance à l'autre, en secondes. */
 export const DUREE_TRANSITION = 1.5;
 
-/** Place de la lampe d'appoint, en mètres : entre le personnage et le premier plan. Commune, pour qu'elle ne se déplace pas. */
-export const PLACE_APPOINT: Point = [0.3, 2, 2];
+/**
+ * Place de la lampe d'appoint dans chaque pièce, en mètres : entre le personnage et le premier plan. Commune aux trois
+ * ambiances, pour qu'elle ne se déplace pas.
+ */
+export const PLACE_APPOINT: Record<SceneDisponible, Point> = {
+  salon: [0.3, 2, 2],
+  bureau: [0.9, 1.6, 1.6],
+};
 
 /** Distances du brouillard, communes : la caméra se place d'après `pres`, et le salon reste devant. */
 export const BROUILLARD = { pres: 20, loin: 34 } as const;

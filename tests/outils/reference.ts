@@ -5,13 +5,14 @@ import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "meshoptimizer";
 import { Box3, Matrix4, Quaternion, Vector3 } from "three";
 import type { ExtrasPersonnage, Point } from "../../src/lib/extras";
+import type { SceneDisponible } from "../../src/lib/scenes";
 
 type Triplet = [number, number, number];
 type Quadruplet = [number, number, number, number];
 
 export const CLIPS = ["attente", "marche", "marche_manga", "prendre_manga", "asseoir", "lire", "se_lever"];
 
-export async function lireGlb(nom: "salon" | "personnage"): Promise<Document> {
+export async function lireGlb(nom: SceneDisponible | "personnage"): Promise<Document> {
   await MeshoptDecoder.ready;
   return new NodeIO()
     .registerExtensions(ALL_EXTENSIONS)
@@ -129,15 +130,15 @@ const huitCoins = ({ min, max }: { min: readonly number[]; max: readonly number[
   );
 
 /** Zones de clic que l'application propose. Celle de la guitare reste dans le modèle, mais l'objet n'est qu'un décor. */
-export const zonesDeClic = (salon: Document): Node[] =>
-  salon
+export const zonesDeClic = (piece: Document): Node[] =>
+  piece
     .getRoot()
     .listNodes()
     .filter((n) => n.getExtras().cliquable && n.getExtras().cible !== "guitare");
 
 /** Huit coins de chaque zone de clic, lus dans le GLB sans three. */
-export async function coinsDesZones(): Promise<Record<string, Point[]>> {
-  const zones = zonesDeClic(await lireGlb("salon"));
+export async function coinsDesZones(piece: SceneDisponible = "salon"): Promise<Record<string, Point[]>> {
+  const zones = zonesDeClic(await lireGlb(piece));
   return Object.fromEntries(
     zones.map((n) => {
       return [n.getExtras().cible as string, huitCoins(getBounds(n))];
@@ -145,13 +146,15 @@ export async function coinsDesZones(): Promise<Record<string, Point[]>> {
   );
 }
 
-/** Huit coins de tout ce qui se voit dans le salon : murs, sol et meubles. */
-export async function coinsDuSalon(): Promise<Point[]> {
+/** Huit coins de tout ce qui se voit dans la pièce : murs, sol et meubles. */
+export async function coinsDeLaPiece(piece: SceneDisponible): Promise<Point[]> {
   const boite = new Box3();
-  for (const n of (await lireGlb("salon")).getRoot().listNodes()) {
+  for (const n of (await lireGlb(piece)).getRoot().listNodes()) {
     if (!n.getMesh() || n.getExtras().cliquable) continue;
     const { min, max } = getBounds(n);
     boite.union(new Box3(new Vector3(...min), new Vector3(...max)));
   }
   return huitCoins({ min: boite.min.toArray(), max: boite.max.toArray() });
 }
+
+export const coinsDuSalon = () => coinsDeLaPiece("salon");

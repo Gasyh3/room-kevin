@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { lireVue } from "@/lib/parametres";
-import { SCENE_DEPART, SCENES } from "@/lib/scenes";
-import { ENSEMBLE, estCible, estDecor, nomZone, ordonner, voisine } from "@/lib/vues";
+import { PIECES, SCENE_DEPART, SCENES } from "@/lib/scenes";
+import { ciblesDe, ENSEMBLE, estCible, estDecor, nomZone, ordonner, voisine } from "@/lib/vues";
 import urls from "@/genere/modeles.json";
+import { lireGlb, zonesDeClic } from "../outils/reference";
 
 const CIBLES = ["jeux_video", "manga", "musique"];
 const boite = { min: [0, 0, 0], max: [1, 1, 1] } as const;
@@ -14,6 +15,17 @@ describe("ordre des vues", () => {
   });
   it("noms affichés", () => {
     expect(CIBLES.map(nomZone)).toEqual(["Jeux vidéo", "Manga", "Musique"]);
+  });
+  it("bureau : ses trois zones, nommées, dans l'ordre de la navigation", () => {
+    expect(ciblesDe("bureau")).toEqual(["projets", "diplomes", "competences"]);
+    expect(ciblesDe("bureau").map(nomZone)).toEqual(["Projets", "Diplômes", "Compétences"]);
+  });
+  it.each(PIECES)("%s : chaque zone du GLB a un nom, et chaque nom sa zone", async (piece) => {
+    const zones = zonesDeClic(await lireGlb(piece)).map((n) => ({
+      cible: n.getExtras().cible as string,
+      boite,
+    }));
+    expect(ordonner(zones).map((z) => z.cible)).toEqual(ciblesDe(piece));
   });
   it("refuse une zone sans nom", () => {
     expect(() => ordonner([{ cible: "piano", boite }])).toThrow("piano");
@@ -55,10 +67,10 @@ describe("lecture de ?vue=", () => {
 });
 
 describe("registre des scènes", () => {
-  it("quatre scènes, seul le salon est disponible", () => {
+  it("quatre scènes ; salon et bureau disponibles, dans cet ordre, et on arrive au salon", () => {
     expect(Object.keys(SCENES)).toEqual(["salon", "bureau", "chambre", "exterieur"]);
-    const disponibles = Object.entries(SCENES).filter(([, s]) => s.disponible);
-    expect(disponibles.map(([nom]) => nom)).toEqual([SCENE_DEPART]);
+    expect(PIECES).toEqual(["salon", "bureau"]);
+    expect(SCENE_DEPART).toBe("salon");
   });
   it("une scène est disponible si, et seulement si, son modèle est livré", () => {
     for (const [nom, { disponible }] of Object.entries(SCENES)) expect(nom in urls, nom).toBe(disponible);

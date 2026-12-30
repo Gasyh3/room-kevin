@@ -4,7 +4,10 @@ import { scriptAmorce } from "@/app/amorce";
 import { AMBIANCES, DUREE_TRANSITION, OMBRES, type NomAmbiance, NOMS_AMBIANCES } from "@/lib/ambiance";
 import { Atmosphere, type Decor } from "@/lib/atmosphere";
 import { ambianceA, ambianceVoulue, useHorloge } from "@/lib/horloge";
+import type { Point } from "@/lib/extras";
 import { limiterPortee } from "@/lib/portee";
+import { PIECES } from "@/lib/scenes";
+import { lireGlb } from "../outils/reference";
 
 const a = (heure: string) => new Date(`2026-12-23T${heure}:00`);
 
@@ -104,6 +107,7 @@ describe("transition", () => {
       rideaux: { maillage, forme: 0 },
       boite: new Box3(new Vector3(-3, 0, -3), new Vector3(3, 3, 3)),
       cible: new Object3D(),
+      appoint: [0, 2, 0],
     };
     const atmosphere = new Atmosphere(decor, depart);
     const soleil = atmosphere.lumieres.children[0] as DirectionalLight;
@@ -185,6 +189,55 @@ describe("transition", () => {
               expect(Math.abs(c)).toBeLessThan(1);
     }
   });
+});
+
+describe("d'une pièce à l'autre", () => {
+  const decorDe = (cote: number, x: number, appoint: Point, leds: Decor["leds"] = []): Decor => {
+    const cible = new Object3D();
+    cible.position.set(x, 1, 0);
+    cible.updateMatrixWorld();
+    const boite = new Box3(new Vector3(x - cote, 0, -cote), new Vector3(x + cote, 3, cote));
+    return { leds, boite, cible, appoint };
+  };
+  it("mêmes lumières, lampe d'appoint à la place de la pièce, ombres sur toute la pièce, sans transition", () => {
+    const forces: number[] = [];
+    const led = { facteurs: { jour: 0, crepuscule: 0.5, nuit: 0.8 }, regler: (f: number) => forces.push(f) };
+    const atmosphere = new Atmosphere(decorDe(3, 0, [0, 2, 0]), "jour");
+    const avant = [...atmosphere.lumieres.children];
+    atmosphere.avancer("nuit", 0, false);
+    atmosphere.avancer("nuit", 0.3, false);
+    // Changement de pièce au milieu d'un changement d'ambiance.
+    atmosphere.entrer(decorDe(4, 1, [0.9, 1.6, 1.6], [led]));
+    expect(atmosphere.enTransition).toBe(false);
+    expect(forces.at(-1)).toBe(0.8);
+    expect(atmosphere.lumieres.children).toEqual(avant);
+    expect(atmosphere.lumieres.children[2]!.position.toArray()).toEqual([0.9, 1.6, 1.6]);
+    const { camera } = (atmosphere.lumieres.children[0] as DirectionalLight).shadow;
+    for (const x of [-3, 5])
+      for (const y of [0, 3])
+        for (const z of [-4, 4])
+          for (const c of new Vector3(x, y, z).project(camera).toArray()) expect(Math.abs(c)).toBeLessThan(1);
+  });
+  it("rideaux : 1 la nuit même sans rideaux dans la pièce, sans erreur", () => {
+    const atmosphere = new Atmosphere(decorDe(3, 0, [0, 2, 0]), "nuit");
+    expect(atmosphere.rideaux).toBe(1);
+  });
+  it.each(PIECES)(
+    "%s : une LED au moins par ambiance, et la même portée que les autres pièces",
+    async (piece) => {
+      const lumieres = (await lireGlb(piece))
+        .getRoot()
+        .listNodes()
+        .filter((n) => n.getName().startsWith(`${piece}__lumiere_`))
+        .map((n) => n.getExtras() as { portee_m: number; led_intensite: Record<string, number> });
+      expect(lumieres.length).toBeGreaterThan(0);
+      // La portée entre dans le programme des matériaux, gardé d'une pièce à l'autre.
+      for (const { portee_m, led_intensite } of lumieres) {
+        expect(portee_m).toBe(6);
+        expect(Object.keys(led_intensite).sort()).toEqual([...NOMS_AMBIANCES].sort());
+      }
+    },
+  );
 });
 
 describe("portée des LED", () => {

@@ -145,7 +145,7 @@ test("clavier : toutes les commandes dans l'ordre, contour visible, textes contr
   await page.getByRole("button", { name: "Découvrir", exact: true }).click();
   await page.locator("[role=dialog]").evaluate((p) => Promise.all(p.getAnimations().map((a) => a.finished)));
   const suite: string[] = [];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 12; i++) {
     await page.keyboard.press("Tab");
     const { nom, contour } = await page.evaluate(() => {
       const e = document.activeElement!;
@@ -166,6 +166,8 @@ test("clavier : toutes les commandes dans l'ordre, contour visible, textes contr
     "Zone suivante",
     "Vue d'ensemble",
     "Découvrir",
+    "Salon",
+    "Bureau",
     "Ambiance",
     "Mettre les animations en pause",
     "Version texte",

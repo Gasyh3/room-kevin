@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estEssai, lireParametres } from "@/lib/parametres";
+import { estEssai, lireParametres, lirePiece } from "@/lib/parametres";
 import { FACTEUR_MARCHE } from "@/lib/clips";
 import { CLIPS } from "../outils/reference";
 
@@ -47,5 +47,25 @@ describe("page d'essai", () => {
     ["?clip=danser", false],
   ])("« %s » : %s", (recherche, essai) => {
     expect(estEssai(recherche, ["attente", "lire"])).toBe(essai);
+  });
+});
+
+describe("lecture de ?piece=", () => {
+  it.each([
+    ["", "salon"],
+    ["?piece=salon", "salon"],
+    ["?piece=bureau", "bureau"],
+    ["?piece=bureau&vue=projets", "bureau"],
+    ["?vue=projets&piece=bureau", "bureau"],
+    // Pas encore livrée, inconnue, mal écrite : le salon.
+    ["?piece=chambre", "salon"],
+    ["?piece=", "salon"],
+    ["?piece=Bureau", "salon"],
+    ["?piece=constructor", "salon"],
+    // La page d'essai des clips se sert des points du salon.
+    ["?piece=bureau&clip=lire", "salon"],
+    ["?piece=bureau&clip=inconnu", "salon"],
+  ])("« %s » : %s", (recherche, piece) => {
+    expect(lirePiece(recherche)).toBe(piece);
   });
 });

@@ -1,11 +1,13 @@
-// Lancé par `npm run captures` : images de docs/captures/p09/ (non versionné).
+// Lancé par `npm run captures` : images de docs/captures/p10/ (non versionné).
 import { expect, type Page, test } from "@playwright/test";
 import { imagesPosees, JEUX } from "../outils/faces";
 import { mesurerSurfaces } from "../outils/lisibilite";
+import type { SceneDisponible } from "../../src/lib/scenes";
+import { ciblesDe } from "../../src/lib/vues";
 import { ouvrir } from "../outils/page";
 import { relever } from "../outils/visibles";
 
-const DOSSIER = "docs/captures/p09";
+const DOSSIER = "docs/captures/p10";
 const HEURES = { jour: "12:00", crepuscule: "19:00", nuit: "23:00" };
 const AMBIANCES = Object.keys(HEURES) as (keyof typeof HEURES)[];
 const GRAND = [1920, 1080] as const;
@@ -17,10 +19,11 @@ async function preparer(
   ambiance: keyof typeof HEURES,
   vue = "ensemble",
   avant = async () => {},
+  piece: SceneDisponible = "salon",
 ) {
   // Chargée en petit, agrandie une fois figée : le rendu logiciel d'un salon animé en grand prend tout le processeur.
   await page.setViewportSize({ width: 480, height: 270 });
-  const { problemes } = await ouvrir(page, `/?vue=${vue}`, HEURES[ambiance]);
+  const { problemes } = await ouvrir(page, `/?piece=${piece}&vue=${vue}`, HEURES[ambiance]);
   await page.evaluate(() => window.__room!.figer(0));
   await imagesPosees(page);
   await avant();
@@ -46,6 +49,37 @@ for (const ambiance of AMBIANCES)
         expect(problemes).toEqual([]);
       });
     }
+
+/** Le bureau : chaque vue, le personnage arrivé, panneau fermé puis ouvert. */
+for (const [width, height] of [GRAND, TELEPHONE, [844, 390]] as const)
+  test.describe(`bureau ${width}x${height}`, () => {
+    if (width !== GRAND[0]) test.use({ screen: { width, height }, isMobile: true, hasTouch: true });
+    for (const ambiance of AMBIANCES)
+      for (const vue of ["ensemble", ...ciblesDe("bureau")])
+        test(`bureau, ${ambiance}_${vue}_${width}x${height}`, async ({ page }) => {
+          const zone = vue !== "ensemble";
+          const arriver = () => page.evaluate((t) => window.__room!.figer(t), zone ? 25 : 0);
+          const problemes = await preparer(page, [width, height], ambiance, vue, arriver, "bureau");
+          const nom = `${DOSSIER}/bureau_${ambiance}_${vue}_${width}x${height}`;
+          await page.screenshot({ path: `${nom}.png` });
+          if (zone) {
+            await page.getByRole("button", { name: "Découvrir", exact: true }).click();
+            await page.waitForFunction(() => !window.__room!.enTransition);
+            await page.waitForTimeout(500);
+            await page.screenshot({ path: `${nom}_panneau.png` });
+          }
+          expect(problemes).toEqual([]);
+        });
+  });
+
+test("bureau en échec : le message", async ({ page }) => {
+  await preparer(page, TELEPHONE, "jour");
+  await page.route("**/modeles/bureau.*", (r) => r.fulfill({ status: 404 }));
+  await page.getByRole("button", { name: "Bureau", exact: true }).click();
+  await page.getByText("Le bureau n'a pas pu être chargé.").waitFor();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${DOSSIER}/echec_bureau_390x844.png` });
+});
 
 /** Instants de la visite, en secondes depuis l'apparition : [zone, instant, panneau ouvert]. */
 const VISITE: Record<string, [string, number, boolean]> = {
@@ -148,7 +182,7 @@ for (const [width, height] of [TELEPHONE, [844, 390], [768, 1024]] as const)
     test(`version texte, ${width}x${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.goto("/?texte");
-      await page.getByRole("heading", { name: "Musique" }).waitFor();
+      await page.getByRole("heading", { name: "Compétences" }).waitFor();
       await page.screenshot({ path: `${DOSSIER}/apres_${width}x${height}_texte.png`, fullPage: true });
     });
   });

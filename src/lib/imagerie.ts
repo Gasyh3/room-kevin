@@ -8,14 +8,14 @@ import {
   TextureLoader,
 } from "three";
 import { HOBBYS, type Titre } from "./hobbys";
-import type { Salon } from "./modeles";
+import type { Piece } from "./modeles";
 
 /** Durée de chaque jeu à la télé, en secondes. */
 export const DUREE_JEU = 5;
 /** Taille de la texture de la télé, en pixels. */
 export const TAILLE_TELE = { largeur: 720, hauteur: 405 } as const;
 
-type Faces = Pick<Salon, "pochettes" | "ecran">;
+type Faces = Pick<Piece, "pochettes" | "ecran">;
 type Titres = Record<"musique" | "jeux_video", readonly Titre[]>;
 
 /** Les UV des faces suivent glTF : v = 0 en haut. */
@@ -101,6 +101,7 @@ export class Imagerie {
     // Le matériau copié peut porter la lueur d'un survol en cours.
     materiau.emissive.set("black");
     materiau.toneMapped = false;
+    (face.material as MeshStandardMaterial).dispose();
     face.material = materiau;
   }
 
@@ -124,6 +125,7 @@ export class Imagerie {
     this.dessiner();
     // Ni lumière, ni ombre, ni tone mapping : l'écran émet les couleurs exactes de l'image.
     const { side, shadowSide } = ecran.material as MeshStandardMaterial;
+    (ecran.material as MeshStandardMaterial).dispose();
     ecran.material = new MeshBasicMaterial({ map: this.tele.texture, side, shadowSide, toneMapped: false });
     changer();
   }

@@ -10,6 +10,8 @@ export const DUREE_ECLAIRAGE = 0.18;
 interface Eclaire {
   materiau: MeshStandardMaterial;
   couleur: Color;
+  /** Émet déjà dans le modèle (écran allumé, tour) : le survol n'y touche pas. */
+  brille: boolean;
 }
 
 interface ZoneAEclairer {
@@ -41,8 +43,13 @@ export class Eclairage {
           const m = o as Mesh;
           if (m.isMesh) m.material = copier(m.material as Material);
         });
-      const materiaux = [...copies.values()].map((m) => ({ materiau: m, couleur: m.color.clone() }));
-      for (const { materiau } of materiaux) {
+      const materiaux = [...copies.values()].map((m) => ({
+        materiau: m,
+        couleur: m.color.clone(),
+        brille: m.emissive.getHex() > 0,
+      }));
+      for (const { materiau, brille } of materiaux) {
+        if (brille) continue;
         materiau.emissive.copy(LUEUR);
         materiau.emissiveIntensity = 0;
       }
@@ -74,9 +81,9 @@ export class Eclairage {
   }
 
   private appliquer({ niveau, materiaux }: { niveau: number; materiaux: Eclaire[] }) {
-    for (const { materiau, couleur } of materiaux) {
+    for (const { materiau, couleur, brille } of materiaux) {
       materiau.color.copy(couleur).multiplyScalar(1 + (this.force.gain - 1) * niveau);
-      materiau.emissiveIntensity = this.force.lueur * niveau;
+      if (!brille) materiau.emissiveIntensity = this.force.lueur * niveau;
     }
   }
 }

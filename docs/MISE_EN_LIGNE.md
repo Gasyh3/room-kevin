@@ -103,7 +103,8 @@ Un iPhone (Safari) et un Android (Chrome) si possible. Noter l'appareil et ce qu
 - [ ] « Réduire les animations » activé dans les réglages : aucun mouvement de caméra, personnage posé.
 - [ ] VoiceOver ou TalkBack : les boutons sont nommés, l'arrivée du personnage est annoncée.
 - [ ] Texte agrandi au maximum : les boutons restent utilisables.
-- [ ] « Version texte », puis « Voir le salon en 3D ».
+- [ ] « Bureau », puis « Salon », plusieurs fois : fondu sans éclair blanc. En combien de secondes la première fois, puis au retour ?
+- [ ] « Version texte », puis « Voir les pièces en 3D ».
 - [ ] « Mentions », puis « Revenir au salon ». Si tu actives un outil de mesure de Vercel (Analytics, Speed Insights), la partie
       « Données » de cette page devient fausse : la corriger d'abord.
 

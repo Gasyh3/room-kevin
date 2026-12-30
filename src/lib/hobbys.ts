@@ -1,4 +1,4 @@
-import type { Cible } from "./vues";
+import type { CibleSalon } from "./vues";
 
 export interface Image {
   /** Adresse dans `public/`. */
@@ -19,8 +19,8 @@ export interface Titre {
   lien?: string;
 }
 
-/** Titres de chaque zone, dans l'ordre d'affichage. Une `cible` oubliée est une erreur de type. */
-export const HOBBYS: Record<Cible, readonly Titre[]> = {
+/** Titres de chaque zone du salon, dans l'ordre d'affichage. Une `cible` oubliée est une erreur de type. */
+export const HOBBYS: Record<CibleSalon, readonly Titre[]> = {
   jeux_video: [
     {
       titre: "Elden Ring",

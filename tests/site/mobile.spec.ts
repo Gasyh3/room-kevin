@@ -4,7 +4,8 @@ import { commandes } from "../outils/controles";
 import { imagesPosees } from "../outils/faces";
 import { ouvrir } from "../outils/page";
 import { cadre, corpsEntier, deuxImages, hautBarre } from "../outils/places";
-import { coinsDesZones, coinsDuSalon } from "../outils/reference";
+import { ciblesDe } from "../../src/lib/vues";
+import { coinsDeLaPiece, coinsDesZones, coinsDuSalon } from "../outils/reference";
 
 const expect = attendre.configure({ timeout: 20_000 });
 
@@ -52,6 +53,8 @@ for (const [width, height, ombres] of [
         "Zone précédente",
         "Zone suivante",
         "Vue d'ensemble",
+        "Salon",
+        "Bureau",
         "Ambiance",
         "Mettre les animations en pause",
         "Version texte",
@@ -94,18 +97,22 @@ for (const [width, height, ombres] of [
     });
   });
 
-for (const [width, height, vue] of [
-  [390, 844, "musique"],
-  [844, 390, "musique"],
-  [768, 1024, "musique"],
+for (const [width, height, vue, piece] of [
+  [390, 844, "musique", "salon"],
+  [844, 390, "musique", "salon"],
+  [768, 1024, "musique", "salon"],
+  ...ciblesDe("bureau").flatMap((vue) => [
+    [390, 844, vue, "bureau"] as const,
+    [844, 390, vue, "bureau"] as const,
+  ]),
 ] as const)
   test.describe(`vue ${vue}, ${width} × ${height}`, () => {
     test.use({ viewport: { width, height }, screen: { width, height }, isMobile: true, hasTouch: true });
     test("personnage arrivé et zone entiers, hors des boutons et au-dessus de la barre ou du panneau", async ({
       page,
     }) => {
-      const { problemes } = await ouvrir(page, `/?vue=${vue}`);
-      const zone = (await coinsDesZones())[vue]!;
+      const { problemes } = await ouvrir(page, `/?piece=${piece}&vue=${vue}`);
+      const zone = (await coinsDesZones(piece))[vue]!;
       await page.evaluate(() => window.__room!.figer(25));
       await deuxImages(page);
       expect(await page.evaluate(() => window.__room!.personnage)).toMatchObject({
@@ -114,7 +121,7 @@ for (const [width, height, vue] of [
       });
       const barre = await hautBarre(page);
       const boutons = (await commandes(page)).filter((c) => c.bottom < barre);
-      expect(boutons).toHaveLength(3);
+      expect(boutons).toHaveLength(5);
       for (const [qui, place] of [
         ["personnage", await corpsEntier(page)],
         [vue, await cadre(page, zone)],
@@ -144,6 +151,29 @@ for (const [width, height, vue] of [
       expect(problemes).toEqual([]);
     });
   });
+
+test.describe("bureau entier au doigt", () => {
+  test.use({ screen: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test("vue d'ensemble : toute la pièce, au-dessus de la barre, debout et couché", async ({ page }) => {
+    const { problemes } = await ouvrir(page, "/?piece=bureau");
+    await page.evaluate(() => window.__room!.figer(0));
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction((l) => document.querySelector("canvas")!.clientWidth === l, width);
+      await deuxImages(page);
+      const [barre, bureau] = [await hautBarre(page), await cadre(page, await coinsDeLaPiece("bureau"))];
+      console.log(`${width}x${height} bureau :`, JSON.stringify(bureau), "barre", barre);
+      expect(bureau.left).toBeGreaterThan(0);
+      expect(bureau.right).toBeLessThan(width);
+      expect(bureau.top).toBeGreaterThan(0);
+      expect(bureau.bottom).toBeLessThan(barre);
+    }
+    expect(problemes).toEqual([]);
+  });
+});
 
 test.describe("téléphone tourné pendant la visite", () => {
   test.use({

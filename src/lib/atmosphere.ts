@@ -10,9 +10,10 @@ import {
   PointLight,
   Vector3,
 } from "three";
-import { AMBIANCES, BROUILLARD, DUREE_TRANSITION, type NomAmbiance, OMBRES, PLACE_APPOINT } from "./ambiance";
+import { AMBIANCES, BROUILLARD, DUREE_TRANSITION, type NomAmbiance, OMBRES } from "./ambiance";
+import type { Point } from "./extras";
 
-/** LED du salon : une lumière, ou la bande qui brille. */
+/** LED de la pièce : une lumière, ou la bande qui brille. */
 export interface Led {
   /** `led_intensite` des extras. */
   facteurs: Record<string, number>;
@@ -29,6 +30,8 @@ export interface Decor {
   boite: Box3;
   /** Point visé par le soleil. */
   cible: Object3D;
+  /** Place de la lampe d'appoint. */
+  appoint: Point;
 }
 
 type Etat = { [cle: string]: number | readonly number[] | Etat };
@@ -48,7 +51,7 @@ function etatDe(nom: NomAmbiance, leds: readonly Led[]) {
     ciel: { haut: rvb(ciel.haut), bas: rvb(ciel.bas), intensite: ciel.intensite },
     leds: leds.map(({ facteurs }) => {
       const facteur = facteurs[nom];
-      if (facteur === undefined) throw new Error(`led_intensite.${nom} absent du salon`);
+      if (facteur === undefined) throw new Error(`led_intensite.${nom} absent de la pièce`);
       return facteur;
     }),
     gainLed,
@@ -69,7 +72,7 @@ function melanger<E extends Etat | number | readonly number[]>(a: E, b: E, part:
 }
 
 /**
- * Lumières, ciel et rideaux du salon. Les lumières sont les mêmes dans les trois ambiances, éteintes au besoin : en
+ * Lumières, ciel et rideaux. Les lumières sont les mêmes dans les trois ambiances et d'une pièce à l'autre : en
  * ajouter ou en retirer une ferait recompiler tous les matériaux, donc un à-coup à chaque changement.
  */
 export class Atmosphere {
@@ -79,25 +82,32 @@ export class Atmosphere {
   private readonly soleil = new DirectionalLight();
   private readonly ciel = new HemisphereLight();
   private readonly appoint = new PointLight();
-  private etat: EtatAmbiance;
-  private depart: EtatAmbiance;
+  private etat!: EtatAmbiance;
+  private depart!: EtatAmbiance;
   private temps = DUREE_TRANSITION;
 
   constructor(
-    private readonly decor: Decor,
+    private decor: Decor,
     private but: NomAmbiance,
     readonly tailleOmbres: number = OMBRES.taille,
   ) {
     const { soleil, ciel, appoint } = this;
-    soleil.target = decor.cible;
     soleil.castShadow = true;
     soleil.shadow.mapSize.set(tailleOmbres, tailleOmbres);
     soleil.shadow.bias = OMBRES.biais;
     soleil.shadow.normalBias = OMBRES.biaisNormale;
     soleil.shadow.radius = OMBRES.rayon;
-    appoint.position.set(...PLACE_APPOINT);
     this.lumieres.add(soleil, ciel, appoint);
-    this.etat = this.depart = etatDe(but, decor.leds);
+    this.entrer(decor);
+  }
+
+  /** Éclaire cette pièce, dans l'ambiance voulue et sans transition. */
+  entrer(decor: Decor) {
+    this.decor = decor;
+    this.soleil.target = decor.cible;
+    this.appoint.position.set(...decor.appoint);
+    this.temps = DUREE_TRANSITION;
+    this.etat = this.depart = etatDe(this.but, decor.leds);
     this.appliquer();
   }
 

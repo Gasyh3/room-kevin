@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { ciblesDe } from "../../src/lib/vues";
 import { coinsDesZones } from "../outils/reference";
 import { commandes } from "../outils/controles";
 import { ouvrir } from "../outils/page";
@@ -286,15 +287,16 @@ for (const [width, height] of [
   });
 }
 
-for (const [width, height, vue] of [
-  [1024, 768, "musique"],
-  [1280, 720, "musique"],
-  [1920, 1080, "musique"],
+for (const [width, height, vue, piece] of [
+  [1024, 768, "musique", "salon"],
+  [1280, 720, "musique", "salon"],
+  [1920, 1080, "musique", "salon"],
+  ...ciblesDe("bureau").map((vue) => [1280, 720, vue, "bureau"] as const),
 ] as const)
   test(`vue ${vue}, panneau ouvert, ${width} × ${height} : personnage et zone entiers, hors du panneau`, async ({
     page,
   }) => {
-    const { problemes } = await ouvrir(page, `/?vue=${vue}`);
+    const { problemes } = await ouvrir(page, `/?piece=${piece}&vue=${vue}`);
     await page.evaluate(() => window.__room!.figer(25));
     await page.setViewportSize({ width, height });
     await bouton(page, "Découvrir").click();
@@ -308,10 +310,10 @@ for (const [width, height, vue] of [
     const barre = await hautBarre(page);
     const panneau = await page.evaluate(() => innerWidth - window.__room!.panneau.reserve.droite);
     const boutons = (await commandes(page)).filter((c) => c.bottom < barre && c.right < panneau);
-    expect(boutons).toHaveLength(3);
+    expect(boutons).toHaveLength(5);
     for (const [qui, place] of [
       ["personnage", await corpsEntier(page)],
-      [vue, await cadre(page, (await coinsDesZones())[vue]!)],
+      [vue, await cadre(page, (await coinsDesZones(piece))[vue]!)],
     ] as const) {
       console.log(`${width}x${height} ${qui} :`, JSON.stringify(place), "panneau", panneau, "barre", barre);
       expect(place.left, qui).toBeGreaterThan(0);

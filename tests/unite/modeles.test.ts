@@ -22,18 +22,24 @@ beforeEach(() => {
   racine = mkdtempSync(join(tmpdir(), "modeles-"));
   mkdirSync(join(racine, "assets-3d/export"), { recursive: true });
   writeFileSync(source("salon"), "salon v1");
+  writeFileSync(source("bureau"), "bureau v1");
   writeFileSync(source("personnage"), "personnage v1");
 });
 afterEach(() => rmSync(racine, { recursive: true }));
 
 describe("script des modèles", () => {
-  it("copie les deux GLB sous un nom qui porte leur SHA et écrit modeles.json", () => {
+  it("copie les trois GLB sous un nom qui porte leur SHA et écrit modeles.json", () => {
     const urls = preparerModeles(racine);
     const salon = `salon.${sha("salon v1")}.glb`;
+    const bureau = `bureau.${sha("bureau v1")}.glb`;
     const personnage = `personnage.${sha("personnage v1")}.glb`;
-    expect(urls).toEqual({ salon: `/modeles/${salon}`, personnage: `/modeles/${personnage}` });
+    expect(urls).toEqual({
+      salon: `/modeles/${salon}`,
+      bureau: `/modeles/${bureau}`,
+      personnage: `/modeles/${personnage}`,
+    });
     expect(JSON.parse(readFileSync(join(racine, "src/genere/modeles.json"), "utf8"))).toEqual(urls);
-    expect(copies()).toEqual([personnage, salon]);
+    expect(copies()).toEqual([bureau, personnage, salon]);
     expect(readFileSync(join(racine, "public/modeles", salon), "utf8")).toBe("salon v1");
   });
 
@@ -41,7 +47,11 @@ describe("script des modèles", () => {
     preparerModeles(racine);
     writeFileSync(source("salon"), "salon v2");
     preparerModeles(racine);
-    expect(copies()).toEqual([`personnage.${sha("personnage v1")}.glb`, `salon.${sha("salon v2")}.glb`]);
+    expect(copies()).toEqual([
+      `bureau.${sha("bureau v1")}.glb`,
+      `personnage.${sha("personnage v1")}.glb`,
+      `salon.${sha("salon v2")}.glb`,
+    ]);
   });
 
   it("échoue en nommant la source absente, sans toucher aux copies", () => {

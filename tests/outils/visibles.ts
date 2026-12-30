@@ -15,6 +15,7 @@ import {
   Vector3,
 } from "three";
 import type { ExtrasZone } from "../../src/lib/extras";
+import type { SceneDisponible } from "../../src/lib/scenes";
 import { lireGlb, zonesDeClic } from "./reference";
 
 export interface Pixel {
@@ -33,7 +34,8 @@ export interface ZoneGlb {
 export function zonesGlb(doc: Document): ZoneGlb[] {
   return zonesDeClic(doc).map((n) => {
     const { cible, objets, meuble } = n.getExtras() as unknown as ExtrasZone;
-    return { cible, noeuds: [...objets, ...(meuble ? [meuble] : [])].map((r) => `salon__${r}`) };
+    const [piece] = n.getName().split("__");
+    return { cible, noeuds: [...objets, ...(meuble ? [meuble] : [])].map((r) => `${piece}__${r}`) };
   });
 }
 
@@ -57,8 +59,8 @@ function maillage(noeud: Node, primitive: Primitive): Mesh {
 }
 
 /** Relève la caméra de la page (déjà arrêtée) et rend le nœud vu à chaque pixel, `null` pour le ciel ; `sauf` : nœuds ignorés. */
-export async function relever(page: Page) {
-  const salon = await lireGlb("salon");
+export async function relever(page: Page, piece: SceneDisponible = "salon") {
+  const salon = await lireGlb(piece);
   const objets = salon
     .getRoot()
     .listNodes()

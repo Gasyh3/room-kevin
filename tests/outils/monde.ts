@@ -3,7 +3,7 @@ import { type Document, getBounds, type Node } from "@gltf-transform/core";
 import { Box3, Matrix4, Triangle, Vector3 } from "three";
 import type { Point } from "../../src/lib/extras";
 import { lireMonde, type Monde, type Pose } from "../../src/lib/visite";
-import { extrasPersonnage, noeudGlb, poser, zonesDeClic } from "./reference";
+import { extrasPersonnage, poser, zonesDeClic } from "./reference";
 
 export function mondeGlb(salon: Document, personnage: Document): Monde {
   const noeuds = salon.getRoot().listNodes();
@@ -17,7 +17,7 @@ export function mondeGlb(salon: Document, personnage: Document): Monde {
       milieu: min.map((v, i) => (v + max[i]!) / 2) as unknown as Point,
     };
   });
-  const { azimut_deg } = noeudGlb(salon, "salon__camera_cible").getExtras();
+  const { azimut_deg } = noeuds.find((n) => n.getName().endsWith("__camera_cible"))!.getExtras();
   return lireMonde(points, zones, extrasPersonnage(personnage), ((azimut_deg as number) * Math.PI) / 180);
 }
 
@@ -30,11 +30,11 @@ export interface Bloc {
   sommets: Float64Array;
 }
 
-/** Meubles et objets posés au sol. Sans le tapis, sur lequel il marche. */
+/** Meubles et objets posés au sol. Sans les tapis, sur lesquels il marche. */
 export function blocs(salon: Document): Bloc[] {
   const auSol = (n: Node) => {
     const { meuble, type, support } = n.getExtras();
-    return (meuble === true && type !== "tapis") || support === "sol";
+    return (meuble === true && !String(type).startsWith("tapis")) || support === "sol";
   };
   return salon
     .getRoot()
@@ -150,4 +150,19 @@ export function degagement([x, , z]: Point, meubles: readonly Bloc[]): { nom: st
       m: Math.hypot(Math.max(0, min.x - x, x - max.x), Math.max(0, min.z - z, z - max.z)),
     }))
     .reduce((a, b) => (a.m < b.m ? a : b));
+}
+
+/** Distance d'un point à la matière d'un meuble, vue de dessus : juste aussi pour un bureau en L, que sa boîte remplit. */
+export function distanceAuSol([x, , z]: Point, { triangles }: Bloc): number {
+  const p = new Vector3(x, 0, z);
+  const [plat, proche] = [new Triangle(), new Vector3()];
+  const aPlat = (de: Vector3, vers: Vector3) => vers.set(de.x, 0, de.z);
+  return Math.min(
+    ...triangles.map(({ a, b, c }) => {
+      aPlat(a, plat.a);
+      aPlat(b, plat.b);
+      aPlat(c, plat.c);
+      return plat.closestPointToPoint(p, proche).distanceTo(p);
+    }),
+  );
 }

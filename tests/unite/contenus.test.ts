@@ -4,13 +4,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Contenu, Fiche } from "@/lib/contenus";
 import { HOBBYS, type Titre } from "@/lib/hobbys";
-import { type Cible, CIBLES, nomZone } from "@/lib/vues";
+import { PIECES, SCENES } from "@/lib/scenes";
+import { type CibleSalon, ciblesDe, nomZone } from "@/lib/vues";
 import { VersionTexte } from "@/components/VersionTexte";
 import { zonesGlb } from "../outils/visibles";
 import { lireGlb } from "../outils/reference";
 import { LIENS, lignes, TEXTES } from "../outils/textes";
 
-const cibles = Object.keys(HOBBYS) as Cible[];
+const cibles = Object.keys(HOBBYS) as CibleSalon[];
 const tous: Titre[] = cibles.flatMap((c) => [...HOBBYS[c]]);
 const fiche = (titre: Titre) =>
   renderToStaticMarkup(createElement(Fiche, { titre, presentation: "vignette" }));
@@ -34,10 +35,23 @@ describe("contenu des panneaux", () => {
       expect(html).not.toContain("style=");
     }
   });
-  it("version texte : toutes les zones dans l'ordre de la navigation, tous les titres, aucune image", () => {
+  it("bureau : chaque zone annonce son contenu à venir, avec les droits, sans fiche ni image", async () => {
+    const zones = zonesGlb(await lireGlb("bureau")).map((z) => z.cible);
+    expect(ciblesDe("bureau").toSorted()).toEqual(zones.sort());
+    for (const cible of ciblesDe("bureau")) {
+      const html = renderToStaticMarkup(createElement(Contenu, { cible }));
+      expect(html).toContain("<p>Contenu à venir.</p>");
+      expect(html).toContain('href="/mentions"');
+      expect(html).not.toMatch(/<li|<img|<h3/);
+    }
+  });
+  it("version texte : pièces, puis zones dans l'ordre de la navigation, tous les titres, aucune image", () => {
     const html = renderToStaticMarkup(createElement(VersionTexte));
-    const attendu = CIBLES.flatMap((c) => [nomZone(c), ...lignes(c)]);
-    const textes = [...html.matchAll(/<(?:h2|h3|p)[^>]*>([^<]*)</g)].map((m) => m[1]);
+    const attendu = PIECES.flatMap((p) => [
+      SCENES[p].nom,
+      ...ciblesDe(p).flatMap((c) => [nomZone(c), ...lignes(c)]),
+    ]);
+    const textes = [...html.matchAll(/<(?:h[2-4]|p)[^>]*>([^<]*)</g)].map((m) => m[1]);
     expect(textes.slice(1)).toEqual(attendu);
     expect(tous.every((t) => textes.includes(t.titre))).toBe(true);
     expect(html).not.toMatch(/<img|style=|images\/|https:|uitare/);

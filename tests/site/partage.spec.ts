@@ -7,7 +7,7 @@ test("partage : titre, description, icônes et image d'aperçu", async ({ page, 
     page.locator(`meta[property="${nom}"], meta[name="${nom}"]`).getAttribute("content");
   await expect(page).toHaveTitle("Kevin's Room");
   const description = await meta("description");
-  expect(description).toContain("Le salon de Kévin en 3D");
+  expect(description).toContain("Le salon et le bureau de Kévin en 3D");
   expect(description).toContain("les jeux vidéo, les mangas et la musique");
   expect(description).not.toContain("guitare");
   for (const reseau of ["og", "twitter"]) {

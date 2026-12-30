@@ -7,7 +7,7 @@ export default function Accueil() {
       <h1 className="salon:sr-only text-3xl font-semibold">Kevin&apos;s Room</h1>
       <Vitrine />
       <noscript>
-        <p className="mt-2">Le salon en 3D a besoin de JavaScript. Voici la version texte.</p>
+        <p className="mt-2">La 3D a besoin de JavaScript. Voici la version texte.</p>
       </noscript>
       <VersionTexte />
     </main>

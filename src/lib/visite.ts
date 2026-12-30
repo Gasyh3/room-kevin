@@ -8,11 +8,15 @@ import type { Cible } from "./vues";
 // d'après la pose, la place et la zone voulue. Le dernier choix gagne donc toujours, à n'importe quel moment.
 
 /**
- * Point de passage où il s'arrête pour chaque zone sans geste. La zone manga suit les extras de ses clips.
+ * Point de passage où il s'arrête pour chaque zone sans geste. La zone manga suit les extras de ses clips. Il regarde où
+ * disent les extras du point ; à défaut, vers la zone.
  */
 export const POINT_PAR_ZONE: Record<Exclude<Cible, "manga">, string> = {
   jeux_video: "tele",
   musique: "sud_fauteuil",
+  projets: "bureau",
+  diplomes: "diplomes",
+  competences: "competences",
 };
 export const ZONE_MANGA: Cible = "manga";
 const DEPART = "apparition";
@@ -28,7 +32,10 @@ export interface Monde {
   capDepart: number;
   /** Zone → point d'arrêt et regard. Pour la zone manga : devant la bibliothèque. */
   arrets: Readonly<Record<string, { point: string; cap: number }>>;
-  approche: { cap: number; sens: 1 | -1; arret: number };
+  /** Devant le fauteuil ; `null` dans une pièce sans zone manga. */
+  approche: { cap: number; sens: 1 | -1; arret: number } | null;
+  /** Sièges à éviter du bras en faisant demi-tour. Vide au salon : ses trajets passent loin d'eux, ou s'y assoient. */
+  sieges: readonly Sol[];
   fondu: number;
   /** Moitié du cycle de marche : seuls instants, avec 0, où la marche peut s'arrêter pour un fondu. */
   demiCycle: number;
@@ -43,7 +50,7 @@ interface NoeudLu {
   position: Point;
 }
 
-/** `points` : nœuds `wp` du salon ; `zones` : cible et milieu de chaque zone de clic. */
+/** `points` : nœuds `wp` de la pièce ; `zones` : cible et milieu de chaque zone de clic. */
 export function lireMonde(
   points: readonly NoeudLu[],
   zones: readonly { cible: string; milieu: Point }[],
@@ -53,35 +60,45 @@ export function lireMonde(
   const radians = (degres: number) => (degres * Math.PI) / 180;
   const auSol = ([x, , z]: Point): Sol => [x, z];
   const noms = new Map<string, string>();
+  const regards = new Map<string, unknown>();
   const graphe: Record<string, { place: Sol; voisins: string[] }> = {};
+  const sieges: Sol[] = [];
   for (const n of points) {
     const { wp, voisins } = lireExtras<{ wp: string; voisins: string[] }>(n, ["wp", "voisins"]);
     noms.set(n.name, wp);
+    regards.set(wp, n.userData.rotation_y_deg);
     graphe[wp] = { place: auSol(n.position), voisins: [...voisins] };
+    const { assise } = n.userData as { assise?: { point: Point } };
+    if (assise) sieges.push(auSol(assise.point));
   }
   const pointDe = (noeud: string | undefined) => {
     const nom = noms.get(noeud ?? "");
-    if (nom === undefined) throw new Error(`Point de passage absent du salon : ${noeud}`);
+    if (nom === undefined) throw new Error(`Point de passage absent de la pièce : ${noeud}`);
     return nom;
   };
   const { approche_fauteuil: approche, animations: clips, marche_tenue_s: tenues } = personnage;
-  const depuis = pointDe(approche.depuis);
-  graphe[depuis]!.voisins.push(APPROCHE);
-  graphe[APPROCHE] = { place: auSol(approche.position), voisins: [depuis] };
+  const avecManga = zones.some(({ cible }) => cible === ZONE_MANGA);
+  if (avecManga) {
+    const depuis = pointDe(approche.depuis);
+    graphe[depuis]!.voisins.push(APPROCHE);
+    graphe[APPROCHE] = { place: auSol(approche.position), voisins: [depuis] };
+  }
 
   const { duree_s, vitesse_m_s } = clips.marche!;
   const demiCycle = duree_s / 2;
   if (vitesse_m_s === undefined || tenues.join() !== [0, demiCycle].join())
     throw new Error(`Marche : instants d'arrêt imprévus (${tenues.join(", ")})`);
 
-  const etagere = clips.prendre_manga?.lieu;
-  const regard = points.find((n) => n.name === etagere)?.userData.rotation_y_deg;
-  if (typeof regard !== "number") throw new Error(`Regard absent sur ${etagere}`);
   const arrets = Object.fromEntries(
     zones.map(({ cible, milieu }) => {
-      if (cible === ZONE_MANGA) return [cible, { point: pointDe(etagere), cap: radians(regard) }];
-      const point = POINT_PAR_ZONE[cible as keyof typeof POINT_PAR_ZONE];
+      const manga = cible === ZONE_MANGA;
+      const point = manga
+        ? pointDe(clips.prendre_manga?.lieu)
+        : POINT_PAR_ZONE[cible as keyof typeof POINT_PAR_ZONE];
       if (!graphe[point]) throw new Error(`Aucun point de passage pour la zone ${cible}`);
+      const regard = regards.get(point);
+      if (typeof regard === "number") return [cible, { point, cap: radians(regard) }];
+      if (manga) throw new Error(`Regard absent sur ${point}`);
       return [cible, { point, cap: capVers(graphe[point].place, auSol(milieu)) }];
     }),
   );
@@ -91,11 +108,14 @@ export function lireMonde(
     clips,
     capDepart,
     arrets,
-    approche: {
-      cap: radians(approche.rotation_y_deg),
-      sens: approche.demi_tour === "gauche" ? 1 : -1,
-      arret: approche.arret_marche_s,
-    },
+    approche: avecManga
+      ? {
+          cap: radians(approche.rotation_y_deg),
+          sens: approche.demi_tour === "gauche" ? 1 : -1,
+          arret: approche.arret_marche_s,
+        }
+      : null,
+    sieges: avecManga ? [] : sieges,
     fondu: personnage.fondu_marche_s,
     demiCycle,
     demiPas: vitesse_m_s * demiCycle,
@@ -161,6 +181,10 @@ const PRECISION = 1e-9;
 const ANGLE_MIN = 0.01;
 /** Au-delà de cet angle, deux pas sur place au lieu d'un. */
 const ANGLE_UN_PAS = (100 * Math.PI) / 180;
+/** Au-delà, les deux sens se valent à l'œil. */
+const DEMI_TOUR = (170 * Math.PI) / 180;
+/** Du corps au milieu d'un siège, en mètres : plus loin, le bras ne l'atteint pas. */
+const PRES_DU_SIEGE = 1;
 
 /** Un coin pris trop court, après un changement de route, ne fait pas tourner plus vite. En radians par seconde. */
 const ROTATION_MAX = 6;
@@ -205,6 +229,14 @@ function tourner(etat: Etat, cap: number, monde: Monde, sens?: 1 | -1): Tour {
 
 const tourne = (etat: Etat, cap: number) => Math.abs(angleEntre(etat.cap, cap)) > ANGLE_MIN;
 
+/** Demi-tour près d'un siège : par le côté qui lui tourne le dos, sinon un bras le touche. Ailleurs, au plus court. */
+function sensDemiTour({ place, cap }: Etat, vers: number, { sieges }: Monde): 1 | -1 | undefined {
+  if (Math.abs(angleEntre(cap, vers)) < DEMI_TOUR) return undefined;
+  const siege = sieges.find((s) => ecart(place, s) < PRES_DU_SIEGE);
+  if (!siege) return undefined;
+  return angleEntre(capVers(place, siege), cap) < 0 ? -1 : 1;
+}
+
 /** Marche jusqu'à `vers`, depuis l'instant `demis` du cycle. */
 function marcher(etat: Etat, vers: string, demis: number, monde: Monde): Marche {
   const { noms } = chemin(monde.graphe, etat.place, etat.proches, vers);
@@ -212,7 +244,7 @@ function marcher(etat: Etat, vers: string, demis: number, monde: Monde): Marche 
   const voulu = demis + courbe.longueur / monde.demiPas;
   let fin = Math.max(Math.round(voulu), Math.ceil(demis + PRECISION));
   // Au fauteuil, un seul instant convient : à l'autre, un bras ou un pied le touche.
-  if (vers === APPROCHE && fin % 2 !== Math.round(monde.approche.arret / monde.demiCycle))
+  if (vers === APPROCHE && fin % 2 !== Math.round(monde.approche!.arret / monde.demiCycle))
     fin += voulu > fin || fin - 1 <= demis ? 1 : -1;
   return { type: "marche", courbe, vers, s: 0, demis, cadence: (fin - demis) / courbe.longueur };
 }
@@ -231,7 +263,7 @@ function depart(
   const { cap } = courbe.a(0);
   if (!tourne(etat, cap)) return jauger(marche);
   // Il se tourne en faisant ses premiers pas : pivoter sur place devant la bibliothèque y enfoncerait un bras.
-  const tour = tourner(etat, cap, monde);
+  const tour = tourner(etat, cap, monde, sensDemiTour(etat, cap, monde));
   const metres = Math.min(monde.vitesse * tour.duree, courbe.finDroite / 2);
   const { place, proches } = courbe.a(metres);
   const suite = marcher({ ...etat, place, proches }, vers, (demis + tour.pas) % 2, monde);
@@ -258,8 +290,8 @@ function prochain(etat: Etat, monde: Monde): Geste {
     if (auPoint(etat, APPROCHE, monde)) {
       // Le demi-tour va toujours au bout : à mi-chemin, un bras est au-dessus du fauteuil.
       if (image.clip !== "asseoir") return fondre("asseoir");
-      if (tourne(etat, monde.approche.cap))
-        return tourner(etat, monde.approche.cap, monde, monde.approche.sens);
+      const { cap, sens } = monde.approche!;
+      if (tourne(etat, cap)) return tourner(etat, cap, monde, sens);
       if (lire) return { type: "jouer", suite: debutDe("lire") };
     }
     if (lire) return partir(etat, "marche_manga", APPROCHE, monde);
@@ -413,7 +445,7 @@ export function poserEn(etat: Etat, zone: string | null, monde: Monde): Etat {
     geste: BOUCLE,
     image: debutDe(manga ? "lire" : "attente"),
     place: monde.graphe[point]!.place,
-    cap: manga ? monde.approche.cap : arret.cap,
+    cap: manga ? monde.approche!.cap : arret.cap,
     proches: [point],
     zone: voulue,
   };

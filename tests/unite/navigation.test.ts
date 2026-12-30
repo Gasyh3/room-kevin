@@ -92,3 +92,37 @@ describe("pause et arrivée du personnage", () => {
     expect(vues).toEqual(["manga", null]);
   });
 });
+
+describe("changement de pièce", () => {
+  it("la demande ne change que la pièce voulue ; vue, zones et panneau attendent la nouvelle pièce", () => {
+    nav().decouvrir("manga");
+    const { cibles } = nav();
+    nav().changerPiece("bureau");
+    expect(nav().piece).toBe("bureau");
+    expect({ ...etat(), cibles: nav().cibles }).toEqual({ vue: "manga", panneau: true, cibles });
+  });
+  it("à l'arrivée : ensemble, panneau fermé, personnage sans zone, rien en survol ni en mouvement", () => {
+    nav().decouvrir("manga");
+    nav().survoler("manga");
+    nav().ouvrir(["projets", "diplomes"], ENSEMBLE);
+    expect(nav()).toMatchObject({
+      vue: ENSEMBLE,
+      visite: null,
+      panneau: false,
+      survol: null,
+      enTransition: false,
+    });
+    nav().avancer(-1);
+    expect(nav().vue).toBe("diplomes");
+    nav().avancer(1);
+    expect(nav().vue).toBe("projets");
+  });
+  it("échec : la pièce voulue redevient celle affichée, avec son message, effacé à la demande suivante", () => {
+    nav().changerPiece("bureau");
+    nav().resterDans("salon", "Le bureau n'a pas pu être chargé.");
+    expect(nav()).toMatchObject({ piece: "salon", avis: "Le bureau n'a pas pu être chargé." });
+    nav().changerPiece("bureau");
+    expect(nav()).toMatchObject({ piece: "bureau", avis: null });
+    nav().changerPiece("salon");
+  });
+});

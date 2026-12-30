@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const NOMS = ["salon", "personnage"];
+const NOMS = ["salon", "bureau", "personnage"];
 
 /**
  * @param {string} racine dossier du dépôt

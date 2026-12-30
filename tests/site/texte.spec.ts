@@ -2,25 +2,30 @@ import { expect as attendre, type Page, test } from "@playwright/test";
 import { HOBBYS } from "../../src/lib/hobbys";
 import { commandes, contrastes } from "../outils/controles";
 import { surveiller } from "../outils/page";
+import { PIECES, SCENES } from "../../src/lib/scenes";
+import { ciblesDe, nomZone } from "../../src/lib/vues";
 import { lignes, TEXTES } from "../outils/textes";
 
 const expect = attendre.configure({ timeout: 20_000 });
 
-const NOMS = { jeux_video: "Jeux vidéo", manga: "Manga", musique: "Musique" };
-/** Zones et titres, dans l'ordre de la page. */
-const ATTENDU = Object.entries(NOMS).flatMap(([cible, nom]) => [
-  nom,
-  ...TEXTES[cible]!.map(([titre]) => titre),
+/** Pièces, zones et titres, dans l'ordre de la page. */
+const ATTENDU = PIECES.flatMap((piece) => [
+  SCENES[piece].nom,
+  ...ciblesDe(piece).flatMap((cible) => [nomZone(cible), ...(TEXTES[cible] ?? []).map(([titre]) => titre)]),
 ]);
-const texte3D = "Voir le salon en 3D";
+const A_VENIR = "Contenu à venir.";
+const TITRES = "h2:visible, h3:visible, h4:visible";
+const texte3D = "Voir les pièces en 3D";
 
 /** Tous les titres et détails sont visibles, et la page défile jusqu'au dernier. */
 async function verifierTexte(page: Page) {
-  const titres = page.locator("h2:visible, h3:visible");
+  const titres = page.locator(TITRES);
   await expect(titres).toHaveText(ATTENDU);
   for (const titre of Object.values(HOBBYS).flat())
     await expect(page.getByRole("heading", { name: titre.titre, exact: true })).toBeVisible();
-  for (const cible of Object.keys(NOMS))
+  // Les trois zones du bureau.
+  await expect(page.getByText(A_VENIR, { exact: true })).toHaveCount(ciblesDe("bureau").length);
+  for (const cible of ciblesDe("salon"))
     for (const ligne of lignes(cible)) await expect(page.getByText(ligne, { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Kevin's Room" })).toBeVisible();
   await expect(page.getByText("Chargement…")).toBeHidden();
@@ -39,7 +44,7 @@ function lourdes(page: Page): string[] {
   return liste;
 }
 
-test("?texte : complète, sans 3D ni image, lisible à 320 px, puis aller-retour avec le salon", async ({
+test("?texte : complète, sans 3D ni image, lisible à 320 px, puis aller-retour avec la 3D", async ({
   page,
 }) => {
   const demandes = lourdes(page);
@@ -58,7 +63,7 @@ test("?texte : complète, sans 3D ni image, lisible à 320 px, puis aller-retour
   await expect(page.getByRole("link", { name: texte3D })).toBeFocused();
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__room?.pret, null, { timeout: 60_000 });
-  await expect(page.locator("h2:visible, h3:visible")).toHaveCount(0);
+  await expect(page.locator(TITRES)).toHaveCount(0);
   await page.getByRole("link", { name: "Version texte" }).click();
   await expect(page).toHaveURL(/\/\?texte$/);
   await verifierTexte(page);
@@ -73,7 +78,7 @@ test.describe("sans JavaScript", () => {
       await page.goto(adresse);
       await verifierTexte(page);
       // `getByText` ne regarde pas dans `<noscript>`.
-      await expect(page.locator("noscript p")).toHaveText(/^Le salon en 3D a besoin de JavaScript/);
+      await expect(page.locator("noscript p")).toHaveText(/^La 3D a besoin de JavaScript/);
       await expect(page.locator("noscript p")).toBeVisible();
       await expect(page.getByRole("link", { name: texte3D })).toBeHidden();
     }

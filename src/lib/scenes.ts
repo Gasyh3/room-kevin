@@ -8,7 +8,7 @@ export interface DescriptionScene {
 
 export const SCENES = {
   salon: { nom: "Salon", disponible: true },
-  bureau: { nom: "Bureau", disponible: false },
+  bureau: { nom: "Bureau", disponible: true },
   chambre: { nom: "Chambre", disponible: false },
   exterieur: { nom: "Extérieur", disponible: false },
 } as const satisfies Record<string, DescriptionScene>;
@@ -23,6 +23,11 @@ type Disponible<N extends NomScene> = N extends NomScene
 
 /** Scènes que l'application peut charger : demander une scène indisponible est une erreur de type. */
 export type SceneDisponible = Disponible<NomScene>;
+
+/** Pièces proposées au visiteur, dans l'ordre du sélecteur. */
+export const PIECES = (Object.keys(SCENES) as NomScene[]).filter(
+  (nom): nom is SceneDisponible => SCENES[nom].disponible,
+);
 
 /** Scène affichée à l'ouverture du site. */
 export const SCENE_DEPART: SceneDisponible = "salon";

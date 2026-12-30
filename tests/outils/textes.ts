@@ -1,5 +1,5 @@
 import { HOBBYS } from "../../src/lib/hobbys";
-import type { Cible } from "../../src/lib/vues";
+import type { CibleSalon } from "../../src/lib/vues";
 
 /** Textes attendus dans chaque panneau, recopiés de la consigne P04 : titre, puis détail. */
 export const TEXTES: Record<string, readonly (readonly [string, string])[]> = {
@@ -43,7 +43,9 @@ export const LIENS: Record<string, readonly string[]> = {
 
 /** Texte du panneau, sans son titre, ses liens ni son bouton, une ligne par élément. Les mots de Kévin viennent des données. */
 export function lignes(cible: string): string[] {
-  const titres = TEXTES[cible]!;
-  const mots = HOBBYS[cible as Cible].map(({ mot }) => (mot ? [`«\u00a0${mot}\u00a0»`] : []));
+  const titres = TEXTES[cible];
+  // Zones du bureau : leur contenu vient à P11.
+  if (!titres) return ["Contenu à venir."];
+  const mots = HOBBYS[cible as CibleSalon].map(({ mot }) => (mot ? [`«\u00a0${mot}\u00a0»`] : []));
   return titres.flatMap((t, i) => [...t, ...mots[i]!]);
 }

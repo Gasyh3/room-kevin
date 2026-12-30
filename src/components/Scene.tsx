@@ -1,8 +1,9 @@
 "use client";
 
 import { OrthographicCamera } from "@react-three/drei";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Canvas, type RootState, useFrame, useThree } from "@react-three/fiber";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AgXToneMapping, type OrthographicCamera as CameraOrtho, SRGBColorSpace, Vector3 } from "three";
 import { BROUILLARD } from "@/lib/ambiance";
 import { tailleOmbres } from "@/lib/appareil";
@@ -20,19 +21,20 @@ import { Eclairage } from "@/lib/eclairage";
 import { ambianceVoulue, teinterPage, useHorloge } from "@/lib/horloge";
 import { Imagerie } from "@/lib/imagerie";
 import { Lecteur } from "@/lib/lecteur";
-import { chargerModeles, type Personnage, type Salon } from "@/lib/modeles";
+import { chargerPersonnage, chargerPiece, liberer, type Personnage, type Piece } from "@/lib/modeles";
 import { mouvementReduit } from "@/lib/mouvement";
 import { useNavigation } from "@/lib/navigation";
 import { estEssai, lireParametres, lireVue } from "@/lib/parametres";
 import { publierRoom } from "@/lib/room";
-import { SCENE_DEPART } from "@/lib/scenes";
+import { type SceneDisponible, SCENES } from "@/lib/scenes";
 import { Trajet } from "@/lib/trajet";
 import { Visee } from "@/lib/visee";
 import { ZONE_MANGA } from "@/lib/visite";
-import type { Cible } from "@/lib/vues";
+import { type Cible, ENSEMBLE } from "@/lib/vues";
 import { Ambiance, BOUTON_HAUT, PASTILLE } from "./Ambiance";
 import { Annonce } from "./Annonce";
 import { Barre } from "./Barre";
+import { ChoixPiece } from "./ChoixPiece";
 import { ContextePerdu } from "./ContextePerdu";
 import { Interaction } from "./Interaction";
 import { LienMentions } from "./LienMentions";
@@ -41,47 +43,80 @@ import { Panneau } from "./Panneau";
 import { PauseAnimations } from "./PauseAnimations";
 import { Repli } from "./Repli";
 
-interface Contenu {
-  salon: Salon;
+/** Gardés d'une pièce à l'autre : le personnage, et les lumières avec leur carte d'ombres. */
+interface Garde {
   personnage: Personnage;
   lecteur: Lecteur;
-  visee: Visee;
-  eclairage: Eclairage;
-  imagerie: Imagerie;
   atmosphere: Atmosphere;
 }
 
-async function preparer(): Promise<Contenu> {
-  const { salon, personnage } = await chargerModeles(SCENE_DEPART);
+interface Contenu extends Garde {
+  piece: Piece;
+  visee: Visee;
+  eclairage: Eclairage;
+  imagerie: Imagerie;
+}
+
+function garder(piece: Piece, personnage: Personnage): Garde {
   const noms = personnage.clips.map((c) => c.name);
   const marches = noms.filter((n) => personnage.extras.animations[n]?.vitesse_m_s !== undefined);
   const { search } = window.location;
   const lecteur = new Lecteur(
     personnage,
-    salon,
+    piece,
     lireParametres(search, noms, marches),
     estEssai(search, noms),
   );
-  const atmosphere = new Atmosphere(salon.decor, ambianceVoulue(useHorloge.getState()), tailleOmbres());
+  const atmosphere = new Atmosphere(piece.decor, ambianceVoulue(useHorloge.getState()), tailleOmbres());
+  return { personnage, lecteur, atmosphere };
+}
+
+/** Charge une pièce sans rien changer à l'image. `garde` : ce qui vient de la pièce d'avant. */
+async function preparer(nom: SceneDisponible, garde: Garde | null): Promise<Contenu> {
+  const [piece, personnage] = await Promise.all([
+    chargerPiece(nom),
+    garde?.personnage ?? chargerPersonnage(),
+  ]);
+  const { lecteur, atmosphere } = garde ?? garder(piece, personnage);
   return {
-    salon,
+    piece,
     personnage,
     lecteur,
-    visee: new Visee(salon.scene, salon.zones, personnage.support),
-    eclairage: new Eclairage(salon.zones, atmosphere.survol),
-    imagerie: new Imagerie(salon),
     atmosphere,
+    visee: new Visee(piece.scene, piece.zones, personnage.support),
+    eclairage: new Eclairage(piece.zones, atmosphere.survol),
+    imagerie: new Imagerie(piece),
   };
 }
 
+/** Fin réelle du fondu, même si la machine prend du retard ; tout de suite s'il est interrompu ou absent. */
+const finFondu = (cadre: HTMLElement | null) =>
+  Promise.allSettled(cadre?.getAnimations().map((a) => a.finished) ?? []);
+
+const leNom = (piece: SceneDisponible) => SCENES[piece].nom.toLowerCase();
+
+/** Change de pièce d'un coup, avant toute image : la nouvelle s'installe et l'ancienne quitte la carte graphique. */
+function Passage({ contenu }: { contenu: Contenu }) {
+  const affiche = useRef(contenu);
+  useLayoutEffect(() => {
+    if (affiche.current === contenu) return;
+    const { piece, lecteur, atmosphere } = contenu;
+    lecteur.entrer(piece);
+    atmosphere.entrer(piece.decor);
+    liberer(affiche.current.piece);
+    affiche.current = contenu;
+  }, [contenu]);
+  return null;
+}
+
 /** Zones où il s'arrête à côté : sur un petit écran, ou panneau ouvert, une image serrée sur la zone le couperait. */
-const ZONES_A_COTE: readonly Cible[] = ["musique"];
+const ZONES_A_COTE: readonly Cible[] = ["musique", "projets", "diplomes", "competences"];
 
 /**
  * Caméra orthographique, d'azimut et d'élévation fixes : seuls changent le point visé et la hauteur visible. Dans la
  * vue Manga, elle suit le personnage dès qu'il quitte la bibliothèque avec son tome.
  */
-function Camera({ salon, lecteur }: { salon: Salon; lecteur: Lecteur }) {
+function Camera({ piece, lecteur }: { piece: Piece; lecteur: Lecteur }) {
   const camera = useRef<CameraOrtho>(null);
   const trajet = useRef<Trajet>(null);
   const invalidate = useThree((s) => s.invalidate);
@@ -96,7 +131,7 @@ function Camera({ salon, lecteur }: { salon: Salon; lecteur: Lecteur }) {
   const appliquer = useCallback(
     ({ centre, hauteur }: Cadre) => {
       if (!camera.current) return;
-      const { cible, vers, distance } = salon.camera;
+      const { cible, vers, distance } = piece.camera;
       const point = new Vector3(...centre);
       // La caméra glisse dans un plan fixe : la profondeur de chaque objet, donc le brouillard, ne change pas.
       const recul = distance + cible.position.clone().sub(point).dot(vers);
@@ -108,16 +143,16 @@ function Camera({ salon, lecteur }: { salon: Salon; lecteur: Lecteur }) {
       // Sans attendre la prochaine image : un clic vise avec la caméra telle qu'elle est.
       camera.current.updateMatrixWorld();
     },
-    [salon, height],
+    [piece, height],
   );
 
   /** Ce que la caméra doit montrer maintenant. */
   const viser = useCallback((): Cadre => {
-    const { cible, vers, orthoHauteur } = salon.camera;
+    const { cible, vers, orthoHauteur } = piece.camera;
     const ecran = { largeur: width, hauteur: height, barre, panneau };
     const petit = estPetit(width, height);
     const suivi = lecteur.suivi(vue);
-    const boite = suivi ?? salon.zones.find((z) => z.cible === vue)?.boite;
+    const boite = suivi ?? piece.zones.find((z) => z.cible === vue)?.boite;
     if (boite) {
       // Petit écran : la bibliothèque et tout le trajet, sinon il part de derrière la barre.
       if (petit && vue === ZONE_MANGA && !suivi && !panneau)
@@ -129,11 +164,11 @@ function Camera({ salon, lecteur }: { salon: Salon; lecteur: Lecteur }) {
       return cadrerBoite(boite, vers.toArray(), place, lecteur.corpsArrive(aCote));
     }
     if (petit) {
-      const { min, max } = salon.decor.boite;
+      const { min, max } = piece.decor.boite;
       return cadrerSerre({ min: min.toArray(), max: max.toArray() }, vers.toArray(), ecran, MARGE_SERREE);
     }
     return { centre: cible.position.toArray(), hauteur: hauteurVisible(orthoHauteur, width, height) };
-  }, [salon, lecteur, vue, barre, panneau, width, height]);
+  }, [piece, lecteur, vue, barre, panneau, width, height]);
 
   useLayoutEffect(() => {
     const cadre = viser();
@@ -164,7 +199,7 @@ function Camera({ salon, lecteur }: { salon: Salon; lecteur: Lecteur }) {
 
 /** Lumières, ciel et rideaux : suivent l'heure du visiteur, ou son choix. */
 function Lumieres({ contenu, pret }: { contenu: Contenu; pret: boolean }) {
-  const { salon, atmosphere, eclairage } = contenu;
+  const { piece, atmosphere, eclairage } = contenu;
   const invalidate = useThree((s) => s.invalidate);
   const voulue = useHorloge(ambianceVoulue);
 
@@ -193,7 +228,7 @@ function Lumieres({ contenu, pret }: { contenu: Contenu; pret: boolean }) {
       <primitive attach="background" object={atmosphere.fond} />
       <primitive attach="fog" object={atmosphere.brouillard} />
       <primitive object={atmosphere.lumieres} />
-      <primitive object={salon.lumieres} />
+      <primitive key={piece.lumieres.uuid} object={piece.lumieres} />
     </>
   );
 }
@@ -203,9 +238,9 @@ const IMAGES_DE_CHARGEMENT = 3;
 
 function Animation({ contenu, onPret }: { contenu: Contenu; onPret: () => void }) {
   const images = useRef(0);
-  const { lecteur, personnage, imagerie, atmosphere } = contenu;
+  const { piece, lecteur, personnage, imagerie, atmosphere } = contenu;
   useFrame(({ gl, scene, camera, setFrameloop, invalidate }, delta) => {
-    // Les premières images comptent le temps du chargement : le personnage ne part qu'une fois le salon affiché.
+    // Les premières images comptent le temps du chargement : le personnage ne part qu'une fois la pièce affichée.
     const partir = images.current > IMAGES_DE_CHARGEMENT;
     const { visite, pause, signalerArrivee } = useNavigation.getState();
     lecteur.avancer(partir ? delta : 0, visite, mouvementReduit(), pause);
@@ -214,8 +249,10 @@ function Animation({ contenu, onPret }: { contenu: Contenu; onPret: () => void }
     if (imagerie.avancer(pause ? 0 : delta, mouvementReduit())) invalidate();
     // Première image entièrement dessinée : on relève les compteurs, puis on retire « Chargement… ».
     images.current += 1;
+    if (images.current < 2) invalidate();
     if (images.current === 2) {
       publierRoom(
+        piece.nom,
         lecteur,
         imagerie,
         atmosphere,
@@ -229,7 +266,7 @@ function Animation({ contenu, onPret }: { contenu: Contenu; onPret: () => void }
         },
       );
       onPret();
-      // Le salon est affiché : les images peuvent partir sans le retarder.
+      // La pièce est affichée : les images peuvent partir sans le retarder.
       void imagerie.charger(invalidate);
     }
   });
@@ -238,42 +275,77 @@ function Animation({ contenu, onPret }: { contenu: Contenu; onPret: () => void }
 
 export default function Scene() {
   const [contenu, setContenu] = useState<Contenu | null>(null);
+  /** Dernière pièce dont une image entière est dessinée. */
+  const [dessine, setDessine] = useState<Contenu | null>(null);
+  /** Pièce que l'on quitte, en fondu. */
+  const [sortie, setSortie] = useState<Contenu | null>(null);
   const [echec, setEchec] = useState<string | null>(null);
-  const [pret, setPret] = useState(false);
+  const voulue = useNavigation((s) => s.piece);
+  const avis = useNavigation((s) => s.avis);
+  const pret = dessine !== null;
+  const rendu = useRef<RootState>(null);
+  const cadre = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (contenu?.piece.nom === voulue) return;
     let abandonne = false;
-    let lecteur: Lecteur | undefined;
-    preparer().then(
-      (c) => {
-        lecteur = c.lecteur;
-        if (abandonne) return;
-        const cibles = c.salon.zones.map((z) => z.cible);
-        useNavigation.getState().ouvrir(cibles, lireVue(window.location.search, cibles));
-        setContenu(c);
-      },
-      (erreur: unknown) => {
-        if (abandonne) return;
-        console.error(erreur);
-        setEchec("Le salon n'a pas pu être chargé. Recharge la page pour réessayer.");
-      },
-    );
+    const venir = async () => {
+      const suivant = await preparer(voulue, contenu);
+      // Matériaux compilés à côté, pièce d'avant encore à l'écran : sinon l'image se fige à l'arrivée.
+      if (rendu.current && !abandonne) {
+        const { gl, camera, scene } = rendu.current;
+        await gl.compileAsync(suivant.piece.scene, camera, scene);
+      }
+      if (contenu && !abandonne && !mouvementReduit()) {
+        // Dans la page tout de suite : le fondu a commencé quand on en attend la fin.
+        flushSync(() => setSortie(contenu));
+        await finFondu(cadre.current);
+      }
+      // Un autre choix est arrivé entre-temps : celle-ci ne s'affichera pas.
+      if (abandonne) return liberer(suivant.piece);
+      const cibles = suivant.piece.zones.map((z) => z.cible);
+      const vue = contenu ? ENSEMBLE : lireVue(window.location.search, cibles);
+      useNavigation.getState().ouvrir(cibles, vue);
+      setContenu(suivant);
+    };
+    venir().catch((erreur: unknown) => {
+      if (abandonne) return;
+      console.error(erreur);
+      const message = `Le ${leNom(voulue)} n'a pas pu être chargé.`;
+      if (contenu) useNavigation.getState().resterDans(contenu.piece.nom, message);
+      else setEchec(`${message} Recharge la page pour réessayer.`);
+    });
     return () => {
       abandonne = true;
-      lecteur?.arreter();
+      setSortie(null);
     };
-  }, []);
+  }, [voulue, contenu]);
 
   if (echec) return <Repli>{echec}</Repli>;
+
+  const enRoute = contenu !== null && contenu.piece.nom !== voulue;
+  const voile = pret && (contenu !== dessine || (enRoute && contenu === sortie));
+  const message = enRoute ? `Chargement du ${leNom(voulue)}…` : avis;
 
   return (
     <>
       {contenu && (
-        <div className="absolute inset-0" role="img" aria-label="Le salon de Kévin, avec son personnage">
+        <div
+          ref={cadre}
+          // Fondu vers le ciel de la page, puis depuis lui : 0,25 s chacun.
+          className={`absolute inset-0 transition-opacity duration-250 motion-reduce:transition-none ${voile ? "motion-safe:opacity-0" : ""}`}
+          // Pendant le fondu, un clic ne vise plus rien.
+          inert={voile}
+          role="img"
+          aria-label={`Le ${leNom(contenu.piece.nom)} de Kévin, avec son personnage`}
+        >
           {/* « percentage » = PCFShadowMap, l'ombre douce de three r187 (PCFSoftShadowMap n'existe plus). */}
           <Canvas
             shadows="percentage"
             dpr={[1, 2]}
+            onCreated={(etat) => {
+              rendu.current = etat;
+            }}
             gl={{
               antialias: true,
               toneMapping: AgXToneMapping,
@@ -281,24 +353,35 @@ export default function Scene() {
               outputColorSpace: SRGBColorSpace,
             }}
           >
-            {/* Avant la caméra : elle suit la place qu'il a dans cette image. */}
-            <Animation contenu={contenu} onPret={() => setPret(true)} />
-            <Camera salon={contenu.salon} lecteur={contenu.lecteur} />
+            <Passage contenu={contenu} />
+            {/* Tout ce qui dépend de la pièce repart de zéro avec elle. */}
+            <Fragment key={contenu.piece.scene.uuid}>
+              {/* Avant la caméra : elle suit la place qu'il a dans cette image. */}
+              <Animation
+                contenu={contenu}
+                onPret={() => {
+                  setDessine(contenu);
+                  // Déjà un autre choix : elle reste cachée jusqu'à lui.
+                  if (useNavigation.getState().piece !== contenu.piece.nom) setSortie(contenu);
+                }}
+              />
+              <Camera piece={contenu.piece} lecteur={contenu.lecteur} />
+              <primitive object={contenu.piece.scene} />
+              <Interaction visee={contenu.visee} eclairage={contenu.eclairage} />
+            </Fragment>
             <Lumieres contenu={contenu} pret={pret} />
-            <primitive object={contenu.salon.scene} />
             <primitive object={contenu.personnage.support} />
             <ContextePerdu
               onPerdu={() => setEchec("L'affichage 3D s'est arrêté. Recharge la page pour le relancer.")}
             />
-            <Interaction visee={contenu.visee} eclairage={contenu.eclairage} />
           </Canvas>
         </div>
       )}
       {contenu && (
         <>
           <Panneau />
-          <Barre scene={SCENE_DEPART} />
-          <Ambiance>
+          <Barre scene={contenu.piece.nom} />
+          <Ambiance avant={<ChoixPiece />}>
             <PauseAnimations />
             <div className={PASTILLE}>
               {/* Page rechargée : c'est `amorce.ts` qui choisit la version, et la 3D quitte la mémoire. */}
@@ -306,6 +389,17 @@ export default function Scene() {
               <a href="/?texte" className={BOUTON_HAUT}>
                 Version texte
               </a>
+            </div>
+            {/* Toujours dans la page : un lecteur d'écran n'annonce que ce qui change dedans. */}
+            <div role="status" className="basis-full">
+              {message && (
+                // Un chargement court n'affiche rien : le message n'apparaît qu'après un instant.
+                <p
+                  className={`${PASTILLE} px-4 py-2 text-sm transition-opacity delay-300 motion-reduce:transition-none starting:opacity-0`}
+                >
+                  {message}
+                </p>
+              )}
             </div>
           </Ambiance>
           <LienMentions />

@@ -2,15 +2,20 @@ import type { Document } from "@gltf-transform/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { angleEntre, chemin, Courbe, RAYON_VIRAGE } from "@/lib/parcours";
 import { avancer, estArrive, etatInitial, type Monde, poseDe } from "@/lib/visite";
-import { type Bloc, blocs, corps, degagement, enfoncement, mondeGlb } from "../outils/monde";
+import { type Bloc, blocs, corps, degagement, distanceAuSol, enfoncement, mondeGlb } from "../outils/monde";
 import { lireGlb, noeudGlb } from "../outils/reference";
 
 let personnage: Document;
 let salon: Document;
 let monde: Monde;
 let meubles: Bloc[];
+let bureau: Document;
 beforeAll(async () => {
-  [salon, personnage] = await Promise.all([lireGlb("salon"), lireGlb("personnage")]);
+  [salon, bureau, personnage] = await Promise.all([
+    lireGlb("salon"),
+    lireGlb("bureau"),
+    lireGlb("personnage"),
+  ]);
   monde = mondeGlb(salon, personnage);
   meubles = blocs(salon);
 });
@@ -141,6 +146,88 @@ describe("trajets dans le salon", () => {
         `changement d'avis : enfoncement ${(pire.m * 1000).toFixed(1)} mm (${pire.nom}, ${pire.cas})`,
       );
       expect(pire.m).toBeLessThan(0.005);
+    },
+  );
+});
+
+describe("trajets dans le bureau", () => {
+  const BUREAU = { projets: "bureau", diplomes: "diplomes", competences: "competences" };
+  const zones = Object.keys(BUREAU) as (keyof typeof BUREAU)[];
+
+  it("part de l'apparition, marche au point de chaque zone et s'y tourne selon le regard des extras", () => {
+    const monde = mondeGlb(bureau, personnage);
+    const apparition = noeudGlb(bureau, "bureau__wp_apparition").getWorldTranslation();
+    poseDe(etatInitial(monde), monde).position.forEach((v, i) => expect(v).toBeCloseTo(apparition[i]!, 6));
+    for (const zone of zones) {
+      const clips = new Set<string>();
+      let etat = etatInitial(monde);
+      for (let t = 0; t < 30 && !(t > 0 && estArrive(etat, monde)); t += 1 / 30) {
+        etat = avancer(etat, zone, 1 / 30, monde);
+        clips.add(etat.image.clip);
+      }
+      const point = noeudGlb(bureau, `bureau__wp_${BUREAU[zone]}`);
+      const { position, rotationY, mangas } = poseDe(etat, monde);
+      const [x, , z] = point.getWorldTranslation();
+      expect(position[0], zone).toBeCloseTo(x, 6);
+      expect(position[2], zone).toBeCloseTo(z, 6);
+      const regard = ((point.getExtras().rotation_y_deg as number) * Math.PI) / 180;
+      expect(angleEntre(rotationY, regard), zone).toBeCloseTo(0, 6);
+      // Ni assise, ni manga : la pose assise au bureau n'est pas de cette étape.
+      expect([...clips].sort()).toEqual(["attente", "marche"]);
+      expect(etat.image.clip).toBe("attente");
+      expect(mangas).toEqual([]);
+    }
+  });
+
+  it(
+    "aucun membre dans un meuble, corps entier dans la pièce, en changeant d'avis aussi",
+    { timeout: 60_000 },
+    () => {
+      const monde = mondeGlb(bureau, personnage);
+      const meubles = blocs(bureau);
+      const { emprise } = noeudGlb(bureau, "bureau__racine").getExtras() as {
+        emprise: { x: [number, number]; y: [number, number] };
+      };
+      const pire = { nom: "aucun", m: 0, cas: "" };
+      let marge = Infinity;
+      let axe = Infinity;
+      const suivre = (de: string | null, vers: string, puis: string, instant: number) => {
+        let etat = avancer(etatInitial(monde), de, 60, monde);
+        // Changement d'avis : seuls le demi-tour et ses premiers pas sont nouveaux.
+        const [debut, fin] = puis === vers ? [0, 30] : [instant, instant + 1.5];
+        for (let t = 0; t < fin; t += 1 / 15) {
+          etat = avancer(etat, t < instant ? vers : puis, 1 / 15, monde);
+          if (t < debut) continue;
+          if (estArrive(etat, monde)) break;
+          const pose = poseDe(etat, monde);
+          const sommets = corps(personnage, pose);
+          for (const v of sommets)
+            marge = Math.min(
+              marge,
+              v.x - emprise.x[0],
+              emprise.x[1] - v.x,
+              -v.z - emprise.y[0],
+              emprise.y[1] + v.z,
+            );
+          for (const b of meubles) axe = Math.min(axe, distanceAuSol(pose.position, b));
+          const { nom, m } = enfoncement(sommets, meubles);
+          if (m > pire.m) Object.assign(pire, { nom, m, cas: `${de} → ${vers} → ${puis} à ${instant} s` });
+        }
+      };
+      for (const de of [null, ...zones])
+        for (const vers of zones.filter((z) => z !== de)) {
+          suivre(de, vers, vers, 0);
+          // Tous les 0,2 s : un demi-tour raté dure plus longtemps que cela.
+          for (const puis of zones.filter((z) => z !== vers))
+            for (let instant = 0.3; instant < 4.4; instant += 0.2) suivre(de, vers, puis, instant);
+        }
+      console.log(
+        `bureau : enfoncement ${(pire.m * 1000).toFixed(1)} mm (${pire.nom}, ${pire.cas}), marge aux bords ${marge.toFixed(3)} m, axe du corps à ${axe.toFixed(3)} m du meuble le plus proche`,
+      );
+      expect(pire.m).toBeLessThan(0.005);
+      expect(marge).toBeGreaterThan(0);
+      // Rayon du personnage dans les contrôles d'A02 et d'A12b.
+      expect(axe).toBeGreaterThan(0.3);
     },
   );
 });

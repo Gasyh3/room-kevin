@@ -1,8 +1,14 @@
 import { create } from "zustand";
 import type { Reserve } from "./cadrage";
+import { lirePiece } from "./parametres";
+import type { SceneDisponible } from "./scenes";
 import { ENSEMBLE, voisine } from "./vues";
 
 interface Navigation {
+  /** Dernière pièce demandée. Change dès la demande ; l'image suit, une fois la pièce chargée. */
+  piece: SceneDisponible;
+  /** Pourquoi la dernière pièce demandée n'est pas venue ; `null` : rien à dire. */
+  avis: string | null;
   /** Cibles des zones de la scène affichée, dans l'ordre de la navigation. */
   cibles: string[];
   /** `ensemble` ou la cible d'une zone. Change dès la demande, avant la fin du mouvement. */
@@ -25,6 +31,10 @@ interface Navigation {
   arrivee: string | null;
   /** Animations en pause : la télé garde le jeu en cours, le personnage se fige une fois arrivé. */
   pause: boolean;
+  changerPiece: (piece: SceneDisponible) => void;
+  /** La pièce demandée ne vient pas : on reste dans celle-ci. */
+  resterDans: (piece: SceneDisponible, avis: string) => void;
+  /** Une pièce s'affiche, panneau fermé, avec ces zones. */
   ouvrir: (cibles: string[], vue: string) => void;
   /** Change de vue. Le panneau suit d'une zone à l'autre et se ferme avec la vue d'ensemble. */
   aller: (vue: string) => void;
@@ -44,6 +54,8 @@ interface Navigation {
 }
 
 export const useNavigation = create<Navigation>()((set, get) => ({
+  piece: lirePiece(globalThis.location?.search ?? ""),
+  avis: null,
   cibles: [],
   vue: ENSEMBLE,
   visite: null,
@@ -55,6 +67,8 @@ export const useNavigation = create<Navigation>()((set, get) => ({
   reserve: { droite: 0, bas: 0 },
   arrivee: null,
   pause: false,
+  changerPiece: (piece) => set({ piece, avis: null }),
+  resterDans: (piece, avis) => set({ piece, avis }),
   ouvrir: (cibles, vue) =>
     set({
       cibles,

@@ -1,4 +1,5 @@
 import type { Boite } from "./cadrage";
+import { PIECES, type SceneDisponible } from "./scenes";
 
 /** Vue de toute la scène : le cadrage de `<scène>__camera_cible`. Les autres vues portent la `cible` de leur zone. */
 export const ENSEMBLE = "ensemble";
@@ -9,12 +10,12 @@ export interface Zone {
   boite: Boite;
 }
 
-/** Nom affiché de chaque `cible`. L'ordre des lignes est celui de la navigation. */
-const NOMS_PAR_CIBLE = {
-  jeux_video: "Jeux vidéo",
-  manga: "Manga",
-  musique: "Musique",
-} as const;
+/** Nom affiché de chaque `cible`, pièce par pièce. L'ordre des lignes est celui de la navigation. */
+const NOMS_PAR_PIECE = {
+  salon: { jeux_video: "Jeux vidéo", manga: "Manga", musique: "Musique" },
+  bureau: { projets: "Projets", diplomes: "Diplômes", competences: "Compétences" },
+} as const satisfies Record<SceneDisponible, Record<string, string>>;
+type Noms = typeof NOMS_PAR_PIECE;
 
 /** Zones de clic du modèle que l'application ignore : leurs objets sont de simples décors. */
 const DECORS: readonly string[] = ["guitare"];
@@ -22,12 +23,16 @@ const DECORS: readonly string[] = ["guitare"];
 export const estDecor = (cible: string) => DECORS.includes(cible);
 
 /** Zones que l'application sait nommer. */
-export type Cible = keyof typeof NOMS_PAR_CIBLE;
+export type Cible = { [P in keyof Noms]: keyof Noms[P] }[keyof Noms];
+export type CibleSalon = keyof Noms["salon"];
 
-/** Dans l'ordre de la navigation. */
-export const CIBLES = Object.keys(NOMS_PAR_CIBLE) as Cible[];
+/** Zones d'une pièce, dans l'ordre de la navigation. */
+export const ciblesDe = (piece: SceneDisponible) => Object.keys(NOMS_PAR_PIECE[piece]) as Cible[];
 
-const NOMS = new Map<string, string>(Object.entries(NOMS_PAR_CIBLE));
+/** Toutes les zones, pièce après pièce. */
+export const CIBLES = PIECES.flatMap(ciblesDe);
+
+const NOMS = new Map<string, string>(Object.values(NOMS_PAR_PIECE).flatMap((noms) => Object.entries(noms)));
 
 export const estCible = (vue: string): vue is Cible => NOMS.has(vue);
 

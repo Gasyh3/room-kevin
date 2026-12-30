@@ -8,6 +8,7 @@ import type { Imagerie } from "./imagerie";
 import type { Lecteur, Mesures } from "./lecteur";
 import { mouvementReduit } from "./mouvement";
 import { useNavigation } from "./navigation";
+import type { SceneDisponible } from "./scenes";
 
 interface Compte {
   avecOmbres: number;
@@ -17,6 +18,8 @@ interface Compte {
 /** `window.__room` : état lu par les tests et les captures. */
 export interface Room {
   pret: boolean;
+  /** Pièce affichée, dès sa première image. */
+  piece: SceneDisponible;
   clip: string;
   vitesse: number;
   clips: string[];
@@ -74,6 +77,7 @@ function compter(gl: WebGLRenderer, scene: Scene, camera: Camera): Pick<Room, "a
 }
 
 export function publierRoom(
+  piece: SceneDisponible,
   lecteur: Lecteur,
   imagerie: Imagerie,
   atmosphere: Atmosphere,
@@ -85,6 +89,7 @@ export function publierRoom(
 ) {
   window.__room = {
     pret: true,
+    piece,
     clip: lecteur.parametres.clip,
     vitesse: lecteur.parametres.vitesse,
     clips,
